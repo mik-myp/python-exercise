@@ -450,6 +450,25 @@ user_books[book_id] = update_item  # 写回模型，保持存储约定。
 
 **依据：** [Pydantic 模型与校验](https://docs.pydantic.dev/latest/concepts/models/)、[序列化与 exclude_unset](https://docs.pydantic.dev/latest/concepts/serialization/)、[model_copy API](https://docs.pydantic.dev/latest/api/base_model/#pydantic.BaseModel.model_copy)、[FastAPI 请求体](https://fastapi.tiangolo.com/tutorial/body/)、[响应模型](https://fastapi.tiangolo.com/tutorial/response-model/)、[Python 3.13 字典](https://docs.python.org/3.13/library/stdtypes.html#mapping-types-dict)、[TypeScript 类型断言](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions)。
 
+<details>
+<summary>2026-10-15 补充：从前端经验过渡时，先固定数据流，减少 API 选择</summary>
+
+**用户反馈：** 有 JS、TS、Node 经验，但刚开始接触后端、数据库和 FastAPI；写当前练习时，不清楚如何处理数据类型、选择转换 API，感觉比 Node 多出很大心智负担。这是学习背景与概念衔接问题，不新增错误编号。
+
+**解释重点：** JS 普通对象既可用点号访问，也可用方括号访问；Python 的普通字典与 Pydantic 模型实例则需要区别处理。TS 的类型声明不产生运行时校验；Pydantic 模型还参与实际校验与实例构造。输入字段、服务端保存字段和公开字段的职责区分，也同样会出现在 Node 后端，只是未必采用相同的对象表示。当前项目用内存字典保存模型，没有数据库或 ORM 层，不需要提前加入这些转换。
+
+**当前项目先固定三个约定：** 路由收到的请求体参数已由 FastAPI 按声明校验为输入模型；内部单条书本统一保存 BookStore；普通路由声明公开 response_model 后，返回时交给 FastAPI 处理公开输出。外层字典负责按 ID 定位，字典的值仍是模型，不因放进字典就变成普通字典。
+
+**先固定四个入口：** 手头是一组字段时用 BookStore(...)；已有完整字段字典时用 BookStore.model_validate(data)；为合并而提取原记录时用 stored.model_dump()；为提取 PATCH 已提交字段时用 changes.model_dump(exclude_unset=True)。后两者得到新字典，前两者得到校验后的模型。其他转换方法等出现具体需要时再查，不把 API 清单当作前置知识。
+
+**结合拆分后的实际位置：** 当前模型位于 model/book.py，路由和内存字典位于 router/book.py。GET 取出模型即可，DELETE 按键移除即可；当前 PATCH 因需要把旧完整字段与提交字段合并，才经过“模型 → 字典 → 合并 → 校验为模型 → 写回”。这对应 JS 中先合并 {...oldFields, ...changes}、再按存储规则校验候选结果的过程。响应模型的字段过滤不修改内存中保存的模型。
+
+**练习方式调整：** 逐行标类型适合作为遇到困惑时的排查工具，不要求每次写接口都重新推演所有类型。先掌握一条创建流程、一条查询流程，再回看 PATCH 为什么需要合并。讲解时先说明下一步要完成的动作，再介绍所需 API。不增加业务代码，不编写或运行测试。
+
+**核对范围：** 2026-10-15 静态阅读上述模型和路由，并查询 Pydantic 模型校验、序列化和 FastAPI 响应模型官方文档；未执行接口。
+
+</details>
+
 **状态：** 已解释并记录学习方法；原有错误及实际修正仍分别保留在关联条目中。
 
 [返回速查](../MISTAKES.md#mistake-34)

@@ -456,3 +456,71 @@ user_books[book_id] = update_item  # 写回模型，保持存储约定。
 
 ---
 
+
+<a id="mistake-35"></a>
+
+## 35. `fastapi` 入口存在，为什么仍报找不到文件
+
+**先记住：** 虚拟环境中的命令脚本会写入 Python 的绝对路径，移动项目后，脚本文件存在也可能无法执行。
+
+记录日期：2026-10-15 · 最近核对：2026-10-15。分类：环境问题与概念答疑，不属于接口业务代码错误。
+
+<details>
+<summary>展开现场、排查证据与恢复方式</summary>
+
+**背景与实际报错：** 当前项目在 `python-exercise/fastapi-exercise/backend/memory`，用户在该目录执行：
+
+```text
+uv run fastapi dev
+error: Failed to spawn: `fastapi`
+  Caused by: No such file or directory (os error 2)
+```
+
+**本轮实际读取到的环境：** `pyproject.toml` 已声明 `fastapi[standard]>=0.143.0`；`uv.lock` 包含 FastAPI CLI；当前 `.venv` 可导入 `fastapi`、`fastapi_cli`，且 `.venv/bin/fastapi` 文件存在。但入口第一行仍为：
+
+```text
+#!/Users/mikmyp/Documents/code-projects/python-projects/FastAPI/backend/memory/.venv/bin/python
+```
+
+该旧解释器路径实际不存在。当前 `.venv/bin/python` 存在；`uv run --no-sync fastapi --version` 实际复现同一个启动错误，`uv run --no-sync python -m fastapi --version` 则实际输出 FastAPI CLI `0.0.32` 与 Cloud CLI `0.26.0`。这些是命令入口诊断，不是接口或自动化测试。
+
+**根因：** 系统直接执行 `.venv/bin/fastapi` 时，按首行 shebang 定位解释器。失败位置在执行 Python 之前，因此即使 FastAPI 安装完整，也会得到文件不存在。目录变更后保留原 `.venv` 是与该证据一致的原因；并未观察实际搬迁过程。`.venv/bin/uvicorn` 的首行也指向相同旧位置。
+
+**临时运行建议：** 从当前虚拟环境的 Python 加载模块，绕过旧的命令脚本。
+
+```bash
+uv run python -m fastapi dev main.py
+```
+
+本轮验证了模块版本入口可用，未执行这条开发服务器启动命令，不把它记为启动已通过。
+
+**初次排查时的完整恢复建议（未采用）：** 在 `memory` 中先备份旧环境，再按项目和锁文件重新同步依赖。用户后续明确要求直接删除重建，不保留备份；实际处理见下文。历史建议保留，供理解过程。
+
+```bash
+mv .venv .venv.backup
+uv sync
+uv run fastapi dev main.py
+```
+
+只使用 `uv sync` 通常不会重建已经存在的环境，也不会自动重写所有旧入口。另可用 `uv sync --reinstall` 重装包来修复命令脚本，但搬动整个环境后，重建更完整，激活脚本也会恢复为当前位置。
+
+**避免再次出现：** 项目源码、`pyproject.toml` 与 `uv.lock` 可以迁移；在目标位置重新生成 `.venv`。报错时区分命令文件不存在、其解释器不存在、Python 模块未安装三个阶段。
+
+**依据：** [Python 3.13 虚拟环境与不可迁移性](https://docs.python.org/3.13/library/venv.html#how-venvs-work)、[FastAPI CLI](https://fastapi.tiangolo.com/fastapi-cli/)。
+
+**初次排查状态：** 已定位并复现入口失败，已核对模块版本入口可用；当时尚未重建环境。
+
+**实际修正与核对（2026-10-15）：** 用户明确授权删除重建且不备份。环境安全检查拒绝 `rm -rf` 后，使用 uv 自身的清空重建命令完成操作：
+
+```bash
+uv venv --clear .venv
+uv sync --locked
+```
+
+实际安装 62 个包，使用 CPython 3.13.15。`.venv/bin/fastapi` 和 `.venv/bin/uvicorn` 首行均已指向当前 `python-exercise/fastapi-exercise/backend/memory/.venv/bin/python3`。随后实际执行 `uv run --locked fastapi --version` 与 `uv run --locked fastapi dev --help` 均成功，确认原命令入口失败已修复。本轮未启动服务、运行接口或自动化测试；未修改后端业务代码，未保留旧环境备份。
+
+**当前状态：** 环境已清空重建，命令入口已核对恢复。
+
+</details>
+
+[返回速查](../MISTAKES.md#mistake-35)

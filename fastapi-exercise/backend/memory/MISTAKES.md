@@ -1,0 +1,154 @@
+# FastAPI 学习错题本
+
+创建：2026-10-14 · 最近更新：2026-10-15（模型与数据转换答疑）
+
+**先看一句话，想起不清楚的地方，再点标题看错例。** 每次只读当前用到的一组即可。
+
+[模型与输入](#auth) · [登录与 JWT](#jwt) · [书单问题](#books) · [概念答疑](#concepts)
+
+01–13 的注册、登录历史记录核对于 **2026-10-14**。**2026-10-15 最新静态复查：32 的删除成功响应与目标不存在处理已修正；第三、第四轮当前按练习计划未发现剩余必改问题。** 15、16、25、31、33 保持已修正，04、14、17、26、29 及 30 的初始化、取值问题已修正；27 为设计选择，28 为可选建议，18 保留历史状态。未运行接口或测试。
+
+后续唯一依据：[内存书单后端练习计划](../../docs/superpowers/plans/2026-10-14-memory-books-api.md)。历史条目中的旧要求如与计划不一致，以后续更正为准。
+
+当前存储选择为用户 ID → 书本 ID → `BookStore`，书本 ID 使用 `str(uuid4())`；练习计划与辅助说明已同步。历史现场和历次核对结论继续保留。
+
+<a id="auth"></a>
+
+## 模型与输入
+
+- <a id="mistake-01"></a>**[01 · 声明存模型，实际存字典](mistakes/registration-login.md#mistake-01)**  
+  类型标注不会转换数据；存入和读取时要使用同一种表示。
+
+- <a id="mistake-02"></a>**[02 · 把模型字段写进参数类型](mistakes/registration-login.md#mistake-02)**  
+  参数类型写 `UserCreate`，取值时才写 `user.username`。
+
+- <a id="mistake-03"></a>**[03 · 把整份字典当作位置参数](mistakes/registration-login.md#mistake-03)**  
+  构造普通模型用具名字段或 `**data`；校验字典可用 `model_validate`。
+
+- <a id="mistake-04"></a>**[04 · 字符串缺少业务约束（书本场景已修正）](mistakes/registration-login.md#mistake-04)**  
+  书名、作者已补回 `min_length=1`，去空白后的空字符串会被拒绝。
+
+- <a id="mistake-05"></a>**[05 · 查重去了空白，保存却没去](mistakes/registration-login.md#mistake-05)**  
+  函数里的局部赋值不会修改调用方；查询和保存必须使用同一个值。
+
+- <a id="mistake-06"></a>**[06 · 注册和登录处理用户名不一致](mistakes/registration-login.md#mistake-06)**  
+  注册模型的规则不会自动应用到登录表单，两边需要保持一致。
+
+- <a id="mistake-07"></a>**[07 · 转成字典后仍使用 .id](mistakes/registration-login.md#mistake-07)**  
+  `model_dump()` 得到字典，之后要用 `["id"]`，或直接读取原模型。
+
+<a id="jwt"></a>
+
+## 登录与 JWT
+
+- <a id="mistake-08"></a>**[08 · 把整个用户对象放进 sub](mistakes/registration-login.md#mistake-08)**  
+  `sub` 使用字符串标识；解码不会恢复自己的 Pydantic 模型。
+
+- <a id="mistake-09"></a>**[09 · 过期声明的名字和值都写错](mistakes/registration-login.md#mistake-09)**  
+  键名是 `exp`，值表示到期时刻；`timedelta` 只表示时长。
+
+- <a id="mistake-10"></a>**[10 · 验证过期，却没要求声明存在](mistakes/registration-login.md#mistake-10)**  
+  字段存在时检查它，与要求字段必须存在，是两项配置。
+
+- <a id="mistake-11"></a>**[11 · 所有认证失败都说“已过期”](mistakes/registration-login.md#mistake-11)**  
+  共用异常的文案要覆盖签名无效、用户不存在等不同原因。
+
+- <a id="mistake-12"></a>**[12 · 只给一处 401 补了响应头](mistakes/registration-login.md#mistake-12)**  
+  每个手动创建的异常各自配置，不会自动共享 `headers`。
+
+- <a id="mistake-13"></a>**[13 · 直接复制公开的签名密钥](mistakes/registration-login.md#mistake-13)**  
+  使用自己的秘密；同一实例签发和验证时共用同一份密钥。
+
+<a id="books"></a>
+
+## 书单问题
+
+- <a id="mistake-14"></a>**[14 · 创建和查询使用不同类型的 ID（已修正）](mistakes/books.md#mistake-14)**  
+  当前采用用户选定的 `str(uuid4())`；生成值、模型字段与查询参数统一为字符串。
+
+- <a id="mistake-15"></a>**[15 · PATCH 仍要求创建时的必填字段（已修正）](mistakes/books.md#mistake-15)**  
+  已支持可省略输入、只提取已提交字段、拒绝显式 null，空更新返回原记录。
+
+- <a id="mistake-16"></a>**[16 · 更新写回与模型存储不一致（已修正）](mistakes/books.md#mistake-16)**  
+  当前从完整记录合并、校验并保存 BookStore，保留 ID 与归属；历史现场仍保留。
+
+- <a id="mistake-17"></a>**[17 · 把 filter 当列表，直接切片或求长度（本轮已修正）](mistakes/books.md#mistake-17)**  
+  用户已先转为列表再求长度；`any()` 只作可选简化。
+
+- <a id="mistake-18"></a>**[18 · 把 skip 当页码，约束也写错](mistakes/books.md#mistake-18)**  
+  跳过条数用 `[skip:skip + limit]`；数值上界用 `le`。
+
+- <a id="mistake-25"></a>**[25 · 书名、作者组合查重（创建与更新均已修正）](mistakes/books.md#mistake-25)**  
+  更新已检查合并后的最终组合，排除自身，冲突发生在写回之前。
+
+- <a id="mistake-26"></a>**[26 · 查询直接返回存储模型（配置已修正）](mistakes/books.md#mistake-26)**  
+  创建、单本查询和列表已声明公开响应模型，限制内部归属字段输出。
+
+- <a id="mistake-27"></a>**[27 · 额外输入的处理选择（已解释）](mistakes/books.md#mistake-27)**  
+  计划不强制额外字段返回 422；不采用客户端的 ID 和归属即可，撤回必须使用 forbid 的要求。
+
+- <a id="mistake-28"></a>**[28 · 作者长度限制的取舍（可选建议）](mistakes/books.md#mistake-28)**  
+  计划要求非空，没有规定上限；更宽的作者长度是建议，不作为必改问题。
+
+- <a id="mistake-29"></a>**[29 · 创建成功状态码仍为默认值（已修正）](mistakes/books.md#mistake-29)**  
+  创建路由已显式设置 `status_code=201`。
+
+- <a id="mistake-30"></a>**[30 · 书本容器与索引如何选择（已采用，转换遗漏已修正）](mistakes/books.md#mistake-30)**  
+  当前使用用户 ID → 书本 ID → 模型，初始化与创建、查询取值已同步。
+
+- <a id="mistake-31"></a>**[31 · PATCH 取书与路径定位（已修正）](mistakes/books.md#mistake-31)**  
+  已使用当前用户与路径 ID 取值，并以 store_book is None 判断不存在。
+
+- <a id="mistake-32"></a>**[32 · DELETE 返回与状态码不符合约定（已修正）](mistakes/books.md#mistake-32)**  
+  已在删除前处理不存在，成功使用 204 空响应，不再返回模型或 bool。
+
+- <a id="mistake-33"></a>**[33 · 列表没有按 ID 字符串排序（已修正）](mistakes/books.md#mistake-33)**  
+  当前已使用 sorted(..., key=lambda b: b.id)，原遗漏与实际修正均保留。
+
+<a id="concepts"></a>
+
+## 概念答疑
+
+- <a id="mistake-19"></a>**[19 · Annotated 和 Field 是什么关系](mistakes/concepts.md#mistake-19)**  
+  `Annotated` 附加元数据，`Field` 提供字段配置，两者可以一起用。
+
+- <a id="mistake-20"></a>**[20 · 何时使用位置参数或关键字参数](mistakes/concepts.md#mistake-20)**  
+  看具体函数签名；不能按模型字段顺序推断调用方式。
+
+- <a id="mistake-21"></a>**[21 · 字典里的 UUID 为什么没变](mistakes/concepts.md#mistake-21)**  
+  外层对象类型和字段值类型分开看；Python 字典不等于 JSON 文本。
+
+- <a id="mistake-22"></a>**[22 · 两个认证头分别由谁发送](mistakes/concepts.md#mistake-22)**  
+  `Authorization` 在请求中携带令牌，`WWW-Authenticate` 在响应中说明认证方案。
+
+- <a id="mistake-23"></a>**[23 · 空的 Field() 是否需要保留](mistakes/concepts.md#mistake-23)**  
+  没有额外配置时可直接写类型；这属于可选简化。
+
+- <a id="mistake-24"></a>**[24 · tokenUrl 是否会创建登录接口](mistakes/concepts.md#mistake-24)**  
+  它声明取令牌的地址，实际登录路由仍需自己实现。
+
+- <a id="mistake-34"></a>**[34 · 从 TypeScript 理解模型、字典与转换](mistakes/concepts.md#mistake-34)**<br>
+  先区分数据职责、单条数据的表示与多条记录的容器，再按转换方向选方法。
+
+<a id="lookup"></a>
+
+## 按现象找
+
+- 报“没有属性”：看 **01、07、21**。
+- 注册正常、登录找不到用户：看 **05、06**。
+- JWT 编码或验证不符合预期：看 **08–10、13**。
+- PATCH 只传状态却报缺字段：看 **15**；进入函数后报错：看 **31**。
+- 更新后数据没变化，或后续创建报没有属性：看 **16**。
+- 删除报错但记录已消失：看 **32**；列表顺序不符合约定：看 **33**。
+- 创建后查询不到：看 **14**；书名、作者可以为空：看 **04**。
+- 不知道该用模型、字典还是列表，或何时转换：看 **34**。
+
+[打开完整现象索引](mistakes/README.md#lookup)
+
+<a id="entry-template"></a>
+
+## 后续怎么记
+
+发现时保留错误代码；你修改后，我再追加实际修正，原错例一直保留。旧代码缺失时，用明确标注的模拟案例说明。
+
+新增问题同步更新本页的速查入口和对应详情。阅读规则、依赖版本、记录模板与参考资料见[阅读说明与维护](mistakes/README.md)。

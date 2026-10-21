@@ -1,0 +1,102 @@
+{
+  "downloaded_on": "2026-10-20",
+  "overview_url": "https://cs50.harvard.edu/sql/psets/0/",
+  "license_url": "https://cs50.harvard.edu/sql/license/",
+  "problems": [
+    {
+      "name": "cyberchase",
+      "problem_url": "https://cs50.harvard.edu/sql/psets/0/cyberchase/",
+      "download_url": "https://cdn.cs50.net/sql/2024/x/psets/0/cyberchase.zip",
+      "archive_sha256": "e1a2245ee73706679e868305b4290c027da1d41cd9684c9dc3817c4331f1d1d8",
+      "database_file": "cyberchase/cyberchase.db",
+      "database_bytes": 20480,
+      "database_sha256": "257bf5730ee19bc2baf95f511121021850addfc677f2f7d709ac731758290f68",
+      "table": "episodes",
+      "row_count": 140,
+      "answer_files": [
+        "1.sql",
+        "2.sql",
+        "3.sql",
+        "4.sql",
+        "5.sql",
+        "6.sql",
+        "7.sql",
+        "8.sql",
+        "9.sql",
+        "10.sql",
+        "11.sql",
+        "12.sql",
+        "13.sql"
+      ]
+    },
+    {
+      "name": "views",
+      "problem_url": "https://cs50.harvard.edu/sql/psets/0/views/",
+      "download_url": "https://cdn.cs50.net/sql/2024/x/psets/0/views.zip",
+      "archive_sha256": "fb2bd3a347b64fe413fdb74e2977e4cefd4f130ecb4ed11c32dec7589a07a4c7",
+      "database_file": "views/views.db",
+      "database_bytes": 16384,
+      "database_sha256": "60887b71afb7b6efe634910d534bae6d45b7b24080ce78ae32df20745c4fdb46",
+      "table": "views",
+      "row_count": 72,
+      "answer_files": [
+        "1.sql",
+        "2.sql",
+        "3.sql",
+        "4.sql",
+        "5.sql",
+        "6.sql",
+        "7.sql",
+        "8.sql",
+        "9.sql",
+        "10.sql"
+      ]
+    },
+    {
+      "name": "normals",
+      "problem_url": "https://cs50.harvard.edu/sql/psets/0/normals/",
+      "download_url": "https://cdn.cs50.net/sql/2024/x/psets/0/normals.zip",
+      "archive_sha256": "8a2d44276705cd8d4828b8e56fa0fa53fd29b51a2e48361aef88a05c9c7fa642",
+      "database_file": "normals/normals.db",
+      "database_bytes": 71135232,
+      "database_sha256": "f211e5056e31263558ee7a07e566bb07a55731af9da586bc7f8f76f3945080e6",
+      "table": "normals",
+      "row_count": 41088,
+      "answer_files": [
+        "1.sql",
+        "2.sql",
+        "3.sql",
+        "4.sql",
+        "5.sql",
+        "6.sql",
+        "7.sql",
+        "8.sql",
+        "9.sql",
+        "10.sql"
+      ]
+    },
+    {
+      "name": "players",
+      "problem_url": "https://cs50.harvard.edu/sql/psets/0/players/",
+      "download_url": "https://cdn.cs50.net/sql/2024/x/psets/0/players.zip",
+      "archive_sha256": "c09c81641f9fd7b4742b6e91ffd6c10083b92216ff8586589477b8d45d8d3089",
+      "database_file": "players/players.db",
+      "database_bytes": 1597440,
+      "database_sha256": "0ada8db1d228504b3e17d9d2f40cbd9a13125b5f9ea7ca99105a7e71f4cf148c",
+      "table": "players",
+      "row_count": 20769,
+      "answer_files": [
+        "1.sql",
+        "2.sql",
+        "3.sql",
+        "4.sql",
+        "5.sql",
+        "6.sql",
+        "7.sql",
+        "8.sql",
+        "9.sql",
+        "10.sql"
+      ]
+    }
+  ]
+}

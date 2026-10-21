@@ -1,0 +1,7 @@
+# 官方数据库保留在本地，通过 sources.json 和 README 中的地址恢复。
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.zip
+output.txt

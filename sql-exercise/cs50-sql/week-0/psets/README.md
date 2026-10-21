@@ -74,7 +74,7 @@ wc -l output.txt
 | Players | [第 10 题](players/README.md#第-10-题ai-拟题) | 筛选指定首次出场期间内、身高至少 75 英寸的球员，列出最高的 10 人 |
 | 36 Views | [第 10 题](views/README.md#第-10-题ai-拟题) | 筛选亮度至少 0.5 的北斋作品，列出熵最高的 5 幅 |
 
-当前进度见根目录的[学习背景](../../../../学习背景.md)。检查记录分别见 [Cyberchase](cyberchase/review.md)、[Normals](normals/review.md)、[Players](players/review.md) 和 [Views](views/review.md)。
+当前进度见根目录的[学习背景](../../../../学习背景.md)。检查结果直接在对话中反馈，不再生成独立检查记录文档。
 
 ## 下载来源与数据库管理
 

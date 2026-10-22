@@ -1,0 +1,188 @@
+{
+  "downloaded_on": "2026-10-21",
+  "week": 0,
+  "lecture_url": "https://cs50.harvard.edu/sql/weeks/0/",
+  "download_url": "https://cdn.cs50.net/sql/2023/x/lectures/0/src0.zip",
+  "archive_sha256": "409a9cff224232700f24cdea5b9fa47454b91e5babee5c9965bffb712da7290e",
+  "archive_bytes": 22587,
+  "original_archive_root": "src0/",
+  "excluded_metadata_files": [
+    "src0/.DS_Store"
+  ],
+  "files": [
+    {
+      "path": "3-NULL.sql",
+      "bytes": 207,
+      "sha256": "f18f7f6a7e745330cf14a99364e3e8b45464ed7ab8f552d581d6df856caf75fb",
+      "local_bytes": 293,
+      "local_sha256": "79faf371080cc9166409661fadd13096b0d54e5ff418e93b1f035280d08b0615",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "9-aggregate.sql",
+      "bytes": 747,
+      "sha256": "496def99b69c18a46bf1de3d178cbcb977bbaa0fdc255a60d3969d111230482b",
+      "local_bytes": 896,
+      "local_sha256": "d16d3b3899b2b20073c813b07affea40ec6cd4b1c5b26cfe09b45238e11ad26d",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "6-range.sql",
+      "bytes": 593,
+      "sha256": "d18035dbe804edffa093bbb9cbf6bae474b9f526307c0905f3e78e36519c8427",
+      "local_bytes": 687,
+      "local_sha256": "9826423e9965989def0fc6bb5e6eb55dabf60c15c517d5744724cba9d0f085ed",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "0-SELECT.sql",
+      "bytes": 384,
+      "sha256": "0e3cb1dde2ae80ce9a595697794496dc525073f7e5cc387cc6b8e5f4d0e93684",
+      "local_bytes": 384,
+      "local_sha256": "89f2a7960dcf61942183a3da5e896d440280785c3a8ded6840ee823e38a894f9",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "2-WHERE.sql",
+      "bytes": 707,
+      "sha256": "2b5ef39eff5f45d6e2a1637a549678040bb46d7a32fbdc734865829ad633272d",
+      "local_bytes": 759,
+      "local_sha256": "c8756b5713cdda19cc83c3e6189103daf37d6956a356739a092e0040bc737e06",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "5-compound.sql",
+      "bytes": 426,
+      "sha256": "67255561c2d06052ba5030eabdb713a8596a5db46eb23bfc922bd7bc3e139883",
+      "local_bytes": 529,
+      "local_sha256": "aaaaf748be878607c629aba3a826d14b3d127cf557f94c7a87c3db64906b2ff7",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "4-LIKE.sql",
+      "bytes": 433,
+      "sha256": "47a83262f9ad8b94a275c4c4854815e93efbcbcdf6320ea7fa0516eda397451f",
+      "local_bytes": 516,
+      "local_sha256": "4d544484bab2740762a25be82d5a35b3b51c0cd42c1cc3178fd165435d9b7433",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "1-LIMIT.sql",
+      "bytes": 158,
+      "sha256": "f1ba6ff4f5629a20829e01a660b222d48d4e3d7733b87cb2eacc557461383e66",
+      "local_bytes": 158,
+      "local_sha256": "f7acb818fb2bdf33c560ae86fd3716242c7ee4a85d419c26ea438351f92ecbb8",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "7-dates.sql",
+      "bytes": 259,
+      "sha256": "f9c825839c42d94181e42c72d40f0b6382965579d2321d901718d55a5f9d349b",
+      "local_bytes": 347,
+      "local_sha256": "81495e8da1ce29224ad18be9e93c1427ba71512b4109fa21cdada1cf152e5edd",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "longlist.db",
+      "bytes": 20480,
+      "sha256": "069b7d418c0a468fb739c6551b32cdabf360b302acb310cd41c17c05c6e6867a",
+      "tables": {
+        "longlist": 78
+      }
+    },
+    {
+      "path": "8-ORDER BY.sql",
+      "bytes": 484,
+      "sha256": "cb06ced93b34cd9f7667f3eafaf542c4e3978b90c4985ab814c52c1099d0f47f",
+      "local_bytes": 623,
+      "local_sha256": "fe5623809c8d7dcda8f92c582aeb0a3b4a6a5a9756a9c62f81afa94984e2aeb0",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "longlist.csv",
+      "bytes": 9614,
+      "sha256": "e7b1d5c54051a906590d7aa42704427345a9efc6e3ffc649f8ee578a2831209b"
+    },
+    {
+      "path": "NULL.sql",
+      "bytes": 280,
+      "sha256": "e97165fadfffc5d89d5b010e0088cc132147ee23e2e9752cbbc27fe99f269cd3",
+      "local_bytes": 363,
+      "local_sha256": "39cb8e5484c05de5d2c75e5df560c29b1847ac3e38696ac5b89a0024a4320d8d",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "SELECT.sql",
+      "bytes": 433,
+      "sha256": "5ce8014dc782fbafb5488442279d7054115f3e55a8c9483cc04317993c9e97d8",
+      "local_bytes": 456,
+      "local_sha256": "8d178a4c87d705a17430ea03b876ed42e9cce268b148638d4a70b8341038f8a0",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "range.sql",
+      "bytes": 704,
+      "sha256": "6fcc7b80231c16103adc062284c321c981f09d79a557dae8a974be4f00fa650f",
+      "local_bytes": 744,
+      "local_sha256": "0cb9a53161090a2e0cc919d49de7a7d1b0261d64d9db3bf107cfb987c65d822b",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "ORDER BY.sql",
+      "bytes": 550,
+      "sha256": "0015f65154cc29c1f6a04382dce331d039ca674877fd651b58510f4a5efc1955",
+      "local_bytes": 688,
+      "local_sha256": "d68a5e11fac88d4e35ef13d4178ad87f85aa2580502521e18d70ac98f891ff85",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "compound.sql",
+      "bytes": 511,
+      "sha256": "31565faa06acb79054021a558f674ede3e897792948608adf9d22fa7e3cf5dc1",
+      "local_bytes": 575,
+      "local_sha256": "c834777ab6181b3f62ab409a16bc741000c93461dd6b9fae5a398d0cd570da4d",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "aggregate.sql",
+      "bytes": 834,
+      "sha256": "4a10663599f301c2950a04bba1fa3cb81741820cbd069e7b15493d93ae8089bc",
+      "local_bytes": 969,
+      "local_sha256": "71bf000590ff715594d7b863f5f52e490a8e7d155365eee9946911cbcba94ae5",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "WHERE.sql",
+      "bytes": 684,
+      "sha256": "5001a9214808226d3977c2fafcef81055a04aaa000a2664780fa4a2cc8b2a375",
+      "local_bytes": 702,
+      "local_sha256": "7040d7a2eee5901e74439844b789aa3b9753f7962fd7eb9cf4c3ff7914aabd92",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "LIMIT.sql",
+      "bytes": 236,
+      "sha256": "8a9f2fb7d529066f766aed468583fac4cb9fbc20afeeb705369d3a57c1a7a81d",
+      "local_bytes": 232,
+      "local_sha256": "e97f96348e60fc3ee0152cf1a377903220d93f126d2d42ccf4bab68716c3d086",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "LIKE.sql",
+      "bytes": 501,
+      "sha256": "dbad9f0fc9d52f87d657914669c46f778804ab44c4ee49e23960df43819f0fa8",
+      "local_bytes": 588,
+      "local_sha256": "6a2c5893eb13e3585533003358aa0ac60d843c76eb9eaff9fea91034dc257d9a",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "csv/longlist.csv",
+      "bytes": 9614,
+      "sha256": "e7b1d5c54051a906590d7aa42704427345a9efc6e3ffc649f8ee578a2831209b"
+    }
+  ],
+  "local_adaptation": {
+    "updated_on": "2026-10-21",
+    "description": "SQL 文件中的英文注释已结合实际查询译为中文；查询语句保持不变。原注释与查询不符时，中文注释按实际 SQL 表述。files 中的 bytes 和 sha256 保留官方原文件信息，译后文件另记 local_bytes 与 local_sha256。"
+  }
+}

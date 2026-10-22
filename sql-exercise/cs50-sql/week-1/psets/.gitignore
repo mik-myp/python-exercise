@@ -1,0 +1,7 @@
+# 官方数据库留在本地，下载来源与校验值见 sources.json。
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.zip
+output.txt

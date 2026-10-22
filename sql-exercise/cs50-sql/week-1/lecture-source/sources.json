@@ -1,0 +1,176 @@
+{
+  "downloaded_on": "2026-10-21",
+  "week": 1,
+  "lecture_url": "https://cs50.harvard.edu/sql/weeks/1/",
+  "download_url": "https://cdn.cs50.net/sql/2023/x/lectures/1/src1.zip",
+  "archive_sha256": "e1827dcf0c9af01cf16404a5318b9f9018cccdb4be0d3014403fdca4acc4fa0f",
+  "archive_bytes": 2142901,
+  "original_archive_root": "src1/",
+  "excluded_metadata_files": [],
+  "files": [
+    {
+      "path": "authors.csv",
+      "bytes": 2387,
+      "sha256": "1b382ae4030ea5565473a4b0a92375157d788f4195c7f0f1ba036d10a8c889f9"
+    },
+    {
+      "path": "authored.csv",
+      "bytes": 545,
+      "sha256": "0f65aecbfa04698c2a2d8279f5327d3013c71d2f3a225cb3a386c56228c0ff23"
+    },
+    {
+      "path": "groups.sql",
+      "bytes": 596,
+      "sha256": "0eea2b0214a25f4a026f75c5a5f13a1882c0fb26e84717f6e94012f0904c9727",
+      "local_bytes": 697,
+      "local_sha256": "7f8295706932ab774cb0eb7abbf5c5e6489bd4ec2624d72381338fce2fcee477",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "joins.sql",
+      "bytes": 901,
+      "sha256": "5032c679493854b0d8b1665196f12a83e6c5c16caa158ff025fc5ca59d04b7a0",
+      "local_bytes": 1006,
+      "local_sha256": "e3bde308ea859bfc2817bf773f5c4058c20b9fd08a12af96e264e3438ebce84e",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "sets.sql",
+      "bytes": 1786,
+      "sha256": "aa10bc16b4ad672db04f6127d651a467d3e6753e073c2216e4d712f09c42d86d",
+      "local_bytes": 2042,
+      "local_sha256": "214648f683c9ea3eacc181f9fd9715a8f1f5411894c4fc1d52fbf87bc378c49b",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "ratings.csv",
+      "bytes": 4218842,
+      "sha256": "e539c968727907402b6f71942233f54bfa93262bbbbe59be09739a5be0ca1cba"
+    },
+    {
+      "path": "books.csv",
+      "bytes": 5464,
+      "sha256": "565d20e1ea7cef01541eb85f420966c13207457ce81d6a4061c5d09b529eadea"
+    },
+    {
+      "path": "migrations.csv",
+      "bytes": 137,
+      "sha256": "73f8139539031cd9f0444ba11ce6a5718c07295ac23efb58ab54464267123ac5"
+    },
+    {
+      "path": "nested.sql",
+      "bytes": 1866,
+      "sha256": "6e731a62d93130a218c832941cad8c56b7574a24ced9717f88fe70ec7536ed83",
+      "local_bytes": 2022,
+      "local_sha256": "70b61a74abd9848a7095627fbd9667c3d686ed1dcd256ce9d02feb3e88c15c59",
+      "local_changes": "仅翻译 SQL 注释"
+    },
+    {
+      "path": "translators.csv",
+      "bytes": 1440,
+      "sha256": "9e685a1db7f8c6e38d1acf79b3cb2802d72e1d72c7e97c087e4f98176f9b5158"
+    },
+    {
+      "path": "sea_lions.db",
+      "bytes": 12288,
+      "sha256": "cb6e3d99b2422d771492ec49b010e57907b7ecfc6f926e6e555e0add56759a19",
+      "tables": {
+        "sea_lions": 6,
+        "migrations": 8
+      }
+    },
+    {
+      "path": "translated.csv",
+      "bytes": 611,
+      "sha256": "4cb50f7c4a34b6df1c68177f07c0906263713f1a3cf145cce55e71b07895b158"
+    },
+    {
+      "path": "sea_lions.csv",
+      "bytes": 228,
+      "sha256": "9520d228c2af5ec8360f22c37a1bbc42ba4ff9c6d00ff9631ff510756e88681e"
+    },
+    {
+      "path": "publishers.csv",
+      "bytes": 610,
+      "sha256": "9af3101fb6c94ab71a7f513323c5cc62425395f83765258e5366d8e044ed12fc"
+    },
+    {
+      "path": "longlist.db",
+      "bytes": 6709248,
+      "sha256": "49893e4f755b704c03874f0b884c41a0a9d7c5d745fe129d0b4a9799953d1496",
+      "tables": {
+        "authors": 72,
+        "authored": 78,
+        "books": 78,
+        "publishers": 33,
+        "ratings": 604173,
+        "translators": 74,
+        "translated": 87
+      }
+    },
+    {
+      "path": "longlist.csv",
+      "bytes": 9614,
+      "sha256": "e7b1d5c54051a906590d7aa42704427345a9efc6e3ffc649f8ee578a2831209b"
+    },
+    {
+      "path": "src1.pdf",
+      "bytes": 33754,
+      "sha256": "04995eb8bb3600ca372274eff3377a14fd371d6af858cd7938321e4e63886da2"
+    },
+    {
+      "path": "csv/authors.csv",
+      "bytes": 2387,
+      "sha256": "1b382ae4030ea5565473a4b0a92375157d788f4195c7f0f1ba036d10a8c889f9"
+    },
+    {
+      "path": "csv/authored.csv",
+      "bytes": 545,
+      "sha256": "0f65aecbfa04698c2a2d8279f5327d3013c71d2f3a225cb3a386c56228c0ff23"
+    },
+    {
+      "path": "csv/ratings.csv",
+      "bytes": 4218842,
+      "sha256": "e539c968727907402b6f71942233f54bfa93262bbbbe59be09739a5be0ca1cba"
+    },
+    {
+      "path": "csv/books.csv",
+      "bytes": 5464,
+      "sha256": "565d20e1ea7cef01541eb85f420966c13207457ce81d6a4061c5d09b529eadea"
+    },
+    {
+      "path": "csv/migrations.csv",
+      "bytes": 137,
+      "sha256": "73f8139539031cd9f0444ba11ce6a5718c07295ac23efb58ab54464267123ac5"
+    },
+    {
+      "path": "csv/translators.csv",
+      "bytes": 1440,
+      "sha256": "9e685a1db7f8c6e38d1acf79b3cb2802d72e1d72c7e97c087e4f98176f9b5158"
+    },
+    {
+      "path": "csv/translated.csv",
+      "bytes": 611,
+      "sha256": "4cb50f7c4a34b6df1c68177f07c0906263713f1a3cf145cce55e71b07895b158"
+    },
+    {
+      "path": "csv/sea_lions.csv",
+      "bytes": 228,
+      "sha256": "9520d228c2af5ec8360f22c37a1bbc42ba4ff9c6d00ff9631ff510756e88681e"
+    },
+    {
+      "path": "csv/publishers.csv",
+      "bytes": 610,
+      "sha256": "9af3101fb6c94ab71a7f513323c5cc62425395f83765258e5366d8e044ed12fc"
+    },
+    {
+      "path": "csv/longlist.csv",
+      "bytes": 9614,
+      "sha256": "e7b1d5c54051a906590d7aa42704427345a9efc6e3ffc649f8ee578a2831209b"
+    }
+  ],
+  "local_adaptation": {
+    "updated_on": "2026-10-21",
+    "description": "SQL 文件中的英文注释已结合实际查询译为中文；查询语句保持不变。原注释与查询不符时，中文注释按实际 SQL 表述。files 中的 bytes 和 sha256 保留官方原文件信息，译后文件另记 local_bytes 与 local_sha256。"
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "downloaded_on": "2026-10-21",
+  "overview_url": "https://cs50.harvard.edu/sql/psets/1/",
+  "license_url": "https://cs50.harvard.edu/sql/license/",
+  "problems": [
+    {
+      "name": "packages",
+      "download_url": "https://cdn.cs50.net/sql/2024/x/psets/1/packages.zip",
+      "archive_bytes": 1198417,
+      "archive_sha256": "8458154b2d9d9f15cd4980f3dffd7013fd72f4c12d6959fb5d9833256a6a266f",
+      "problem_url": "https://cs50.harvard.edu/sql/psets/1/packages/",
+      "database_file": "packages/packages.db",
+      "database_bytes": 3076096,
+      "database_sha256": "f954090fb04889a184b22519d553cb686d66df169c4644161e1d386defd2a9b6",
+      "tables": {
+        "addresses": 10000,
+        "drivers": 20,
+        "packages": 10000,
+        "scans": 50385
+      },
+      "answer_files": [
+        "log.sql",
+        "answers.txt"
+      ]
+    },
+    {
+      "name": "dese",
+      "download_url": "https://cdn.cs50.net/sql/2024/x/psets/1/dese.zip",
+      "archive_bytes": 66220,
+      "archive_sha256": "e230c1d8bb42bcd2a9ceed6fa3368aca6dd574547108488e8c2cfa72769d060c",
+      "problem_url": "https://cs50.harvard.edu/sql/psets/1/dese/",
+      "database_file": "dese/dese.db",
+      "database_bytes": 225280,
+      "database_sha256": "9fab7f4eb2a88004b710550002bb9df7543d3f381d997ada689c445b7198e541",
+      "tables": {
+        "districts": 520,
+        "expenditures": 396,
+        "graduation_rates": 392,
+        "schools": 1837,
+        "staff_evaluations": 348
+      },
+      "answer_files": [
+        "1.sql",
+        "2.sql",
+        "3.sql",
+        "4.sql",
+        "5.sql",
+        "6.sql",
+        "7.sql",
+        "8.sql",
+        "9.sql",
+        "10.sql",
+        "11.sql",
+        "12.sql",
+        "13.sql"
+      ]
+    },
+    {
+      "name": "moneyball",
+      "download_url": "https://cdn.cs50.net/sql/2024/x/psets/1/moneyball.zip",
+      "archive_bytes": 2559089,
+      "archive_sha256": "ae6c7123f89e6f24142a9c11e677ed80d906bb67a6418c2da1d1f998612fb6e5",
+      "problem_url": "https://cs50.harvard.edu/sql/psets/1/moneyball/",
+      "database_file": "moneyball/moneyball.db",
+      "database_bytes": 5320704,
+      "database_sha256": "40021e60e2e121fed9d10554bd30c5f230fde3f0c0d622998238c44609bdc9a0",
+      "tables": {
+        "performances": 81989,
+        "players": 15622,
+        "salaries": 13959,
+        "teams": 148
+      },
+      "answer_files": [
+        "1.sql",
+        "2.sql",
+        "3.sql",
+        "4.sql",
+        "5.sql",
+        "6.sql",
+        "7.sql",
+        "8.sql",
+        "9.sql",
+        "10.sql",
+        "11.sql",
+        "12.sql"
+      ]
+    }
+  ]
+}

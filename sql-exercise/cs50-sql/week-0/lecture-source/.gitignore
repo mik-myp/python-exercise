@@ -1,0 +1,7 @@
+# 课堂数据库在本地保留，按 sources.json 中的官方地址恢复。
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.zip
+.DS_Store

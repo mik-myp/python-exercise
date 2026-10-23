@@ -1,0 +1,11 @@
+-- ### 3. 每小时阅读页数（AI 原创）
+--
+-- - **一行代表**：一次能计算阅读速度的学习时段；不是学习者统计。
+-- - **输出列及顺序**：`session_id` → `pages_per_hour`；同名原字段直接输出，改名与计算列按上述别名输出。
+-- - **筛选与计算**：仅保留 actual_minutes 大于 0 且 pages_read 已知的记录，pages_read 为 0 也要保留。pages_per_hour = pages_read × 60 ÷ actual_minutes，实数计算，ROUND 到 2 位小数。id 别名 session_id。
+-- - **NULL 与零值**：actual_minutes 为 NULL 或 0 均排除，避免零分母；pages_read 为 NULL 排除；quality 不影响。
+-- - **排序与范围**：舍入后的 pages_per_hour 降序，同值 session_id 升序；不限数量，不需要按舍入前值排序。
+-- - **固定数据下的预期形状**：12 行 × 2 列（AI 本地验证值，仅提示形状，不能代替完整结果检查）。
+--
+-- 请在下方自行作答：
+

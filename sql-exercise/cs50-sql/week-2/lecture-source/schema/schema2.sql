@@ -1,0 +1,30 @@
+-- 添加主键和外键表约束
+-- 用于创建 mbta.db 的表结构
+
+-- 删除已存在的旧表
+DROP TABLE IF EXISTS "riders";
+DROP TABLE IF EXISTS "stations";
+DROP TABLE IF EXISTS "visits";
+DROP TABLE IF EXISTS "swipes";
+DROP TABLE IF EXISTS "cards";
+
+-- 按更新后的结构创建表
+CREATE TABLE "riders" (
+    "id" INTEGER,
+    "name" TEXT,
+    PRIMARY KEY("id")
+);
+
+CREATE TABLE "stations" (
+    "id" INTEGER,
+    "name" TEXT,
+    "line" TEXT,
+    PRIMARY KEY("id")
+);
+
+CREATE TABLE "visits" (
+    "rider_id" INTEGER,
+    "station_id" INTEGER,
+    FOREIGN KEY("rider_id") REFERENCES "riders"("id"),
+    FOREIGN KEY("station_id") REFERENCES "stations"("id")
+);

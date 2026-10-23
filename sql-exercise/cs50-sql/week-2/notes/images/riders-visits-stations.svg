@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img">
+<title>乘客与车站：用访问记录连接</title>
+<desc>先区分“对象”和“发生过的一次访问”，再确定表与关系。同一乘客可以多次访问同一站；两列相同的记录未必重复。</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#527183" stroke-width="1.8"/></marker></defs>
+<rect width="1280" height="720" rx="20" fill="#f5f8fa"/>
+<text x="54" y="70" font-family="Arial, PingFang SC, sans-serif" font-size="35" font-weight="700" fill="#123b4b">乘客与车站：用访问记录连接</text>
+<text x="54" y="116" font-family="Arial, PingFang SC, sans-serif" font-size="23" fill="#47626f">先区分“对象”和“发生过的一次访问”，再确定表与关系。</text>
+<rect x="62" y="200" width="330" height="320" rx="14" fill="white" stroke="#b8cbd3" stroke-width="2"/>
+<path d="M76,200 H378 Q392,200 392,214 V282 H62 V214 Q62,200 76,200" fill="#e0edf1"/>
+<text x="84" y="239" font-family="Arial, sans-serif" font-size="31" font-weight="700" fill="#123b4b">riders</text>
+<text x="84" y="270" font-family="Arial, PingFang SC, sans-serif" font-size="21" fill="#47626f">一行：一位乘客</text>
+<text x="84" y="326" font-family="Menlo, monospace" font-size="23" fill="#223d4a">id  INTEGER</text>
+<text x="84" y="370" font-family="Menlo, monospace" font-size="23" fill="#223d4a">name  TEXT</text>
+<rect x="454" y="200" width="330" height="320" rx="14" fill="white" stroke="#b8cbd3" stroke-width="2"/>
+<path d="M468,200 H770 Q784,200 784,214 V282 H454 V214 Q454,200 468,200" fill="#e0edf1"/>
+<text x="476" y="239" font-family="Arial, sans-serif" font-size="31" font-weight="700" fill="#123b4b">visits</text>
+<text x="476" y="270" font-family="Arial, PingFang SC, sans-serif" font-size="21" fill="#47626f">一行：一次访问</text>
+<text x="476" y="326" font-family="Menlo, monospace" font-size="23" fill="#223d4a">rider_id  INTEGER</text>
+<text x="476" y="370" font-family="Menlo, monospace" font-size="23" fill="#223d4a">station_id  INTEGER</text>
+<rect x="846" y="200" width="330" height="320" rx="14" fill="white" stroke="#b8cbd3" stroke-width="2"/>
+<path d="M860,200 H1162 Q1176,200 1176,214 V282 H846 V214 Q846,200 860,200" fill="#e0edf1"/>
+<text x="868" y="239" font-family="Arial, sans-serif" font-size="31" font-weight="700" fill="#123b4b">stations</text>
+<text x="868" y="270" font-family="Arial, PingFang SC, sans-serif" font-size="21" fill="#47626f">一行：一个车站</text>
+<text x="868" y="326" font-family="Menlo, monospace" font-size="23" fill="#223d4a">id  INTEGER</text>
+<text x="868" y="370" font-family="Menlo, monospace" font-size="23" fill="#223d4a">name  TEXT</text>
+<text x="868" y="414" font-family="Menlo, monospace" font-size="23" fill="#223d4a">line  TEXT</text>
+<path d="M454,386 H392" stroke="#527183" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M784,386 H846" stroke="#527183" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="416" y="365" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#47626f">1 ← N</text>
+<text x="814" y="365" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#47626f">N → 1</text>
+<text x="54" y="598" font-family="Arial, PingFang SC, sans-serif" font-size="25" fill="#123b4b">同一乘客可以多次访问同一站；两列相同的记录未必重复。</text>
+<text x="54" y="648" font-family="Arial, PingFang SC, sans-serif" font-size="21" fill="#47626f">箭头：关联记录中的编号 → 对象表中的编号；N 表示可有多条关联记录。</text>
+</svg>

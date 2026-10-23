@@ -1,0 +1,22 @@
+# 本地独立练习库
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+# 临时运行输出；固定脚手架、说明和编号作答文件照常保留
+*.out
+*.log
+*.tmp
+*.temp
+.DS_Store
+__pycache__/
+output/
+tmp/

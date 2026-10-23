@@ -1,0 +1,11 @@
+-- ### 3. 两种语言共用购票条件（AI 原创）
+--
+-- - **一行代表**：一场可按当前价格购票的放映。
+-- - **输出列及顺序**：`screening_id` → `language` → `price` → `seats_left`；同名原字段直接输出，改名与计算列按上述别名输出。
+-- - **筛选与计算**：语言是 English 或 French；无论哪种语言，都必须 price 不超过 30 元（含 30）且 seats_left 大于 0。不限制日期；id 别名 screening_id。
+-- - **NULL 与零值**：price 或 seats_left 为 NULL 排除；starts_on、release_year 为 NULL 不单独排除。
+-- - **排序与范围**：price 升序，再 seats_left 降序，最后 screening_id 升序；不限数量。
+-- - **固定数据下的预期形状**：7 行 × 4 列（AI 本地验证值，仅提示形状，不能代替完整结果检查）。
+--
+-- 请在下方自行作答：
+

@@ -1,0 +1,9 @@
+# 自建练习库及其事务文件；题目、固定数据与空白作答纳入版本控制。
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+output*.txt
+.DS_Store

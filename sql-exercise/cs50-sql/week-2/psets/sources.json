@@ -1,0 +1,979 @@
+{
+  "prepared_on": "2026-10-22",
+  "overview": {
+    "url": "https://cs50.harvard.edu/sql/psets/2/",
+    "cache_file": "/tmp/cs50-sql-week2-preparation/index.html",
+    "html": {
+      "bytes": 15946,
+      "sha256": "4ae6d13001d4942b9fa7ef181bb8a3ddc24589d1318d02ac7e23cd9ac190751c"
+    }
+  },
+  "license": {
+    "url": "https://cs50.harvard.edu/sql/license/",
+    "cache_file": "/tmp/cs50-sql-week2-preparation/license.html",
+    "html": {
+      "bytes": 16125,
+      "sha256": "94090aee92035f90493dbaa4a2e468366da991ba7e6b9d3ea7363de556b9b6b9"
+    }
+  },
+  "license_identifier": "CC-BY-NC-SA-4.0",
+  "cache_directory": "/tmp/cs50-sql-week2-preparation",
+  "distribution_policy": "Only follow distribution links actually present on official pages; do not infer CDN paths.",
+  "overview_requirement": "Complete ATL, Happy to Connect, and Union Square Donuts; no choice between them.",
+  "official_environment_adaptation": "Online environment/update/check/submit steps replaced by local sqlite3 practice; no new dependencies.",
+  "official_artifacts_downloaded": [],
+  "problems": [
+    {
+      "name": "atl",
+      "title": "ATL",
+      "source": {
+        "url": "https://cs50.harvard.edu/sql/psets/2/atl/",
+        "cache_file": "/tmp/cs50-sql-week2-preparation/atl.html",
+        "html": {
+          "bytes": 23910,
+          "sha256": "cfde4df7ab4552a02916d90a42f3327b72dae7e8047af693470af39aca0a6f89"
+        }
+      },
+      "extracted_text_cache": "/tmp/cs50-sql-week2-preparation/atl.txt",
+      "extracted_text": {
+        "bytes": 5281,
+        "sha256": "f195e3111c95e98d8121ef8592cdf5e9e7ec5fd0fa3ea4aa0589c700e2d898e8"
+      },
+      "official_headings_read": [
+        "ATL",
+        "Problem to Solve",
+        "Wondering how to create a folder and file yourself?",
+        "Specification",
+        "Requirements",
+        "Passengers",
+        "Check-Ins",
+        "Airlines",
+        "Flights",
+        "Sample Data",
+        "Usage",
+        "How to Test",
+        "Correctness",
+        "How to Submit"
+      ],
+      "distribution": {
+        "provided": false,
+        "download_url": null,
+        "download_links_found": [],
+        "reason": "Design from scratch; ATL explicitly instructs creation of a blank schema.sql."
+      },
+      "official_sql_template": null,
+      "official_database": null,
+      "official_answer_file": "schema.sql",
+      "local_answer_file": {
+        "path": "atl/schema.sql",
+        "origin": "Locally created blank learner answer file; not an official downloaded template.",
+        "initial": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "er_diagram": {
+        "officially_required": false,
+        "required_task_files": [],
+        "answer_diagram_supplied": false
+      },
+      "optional_challenges": {
+        "scanned_full_page": true,
+        "found": []
+      },
+      "official_section_coverage": [
+        {
+          "official_section": "Passengers",
+          "local_section": "旅客（Passengers）",
+          "requirements": [
+            "first name",
+            "last name",
+            "age",
+            "no additional personal information required"
+          ]
+        },
+        {
+          "official_section": "Check-Ins",
+          "local_section": "值机（Check-Ins）",
+          "requirements": [
+            "passenger",
+            "exact check-in date and time",
+            "specific flight"
+          ]
+        },
+        {
+          "official_section": "Airlines",
+          "local_section": "航空公司（Airlines）",
+          "requirements": [
+            "name",
+            "all operating concourses",
+            "A, B, C, D, E, F, T"
+          ]
+        },
+        {
+          "official_section": "Flights",
+          "local_section": "航班（Flights）",
+          "requirements": [
+            "reusable flight number",
+            "one operating airline per flight",
+            "departure airport code",
+            "arrival airport code",
+            "expected departure date and time to minute",
+            "expected arrival date and time to minute"
+          ]
+        },
+        {
+          "official_section": "Sample Data",
+          "local_section": "示例数据（Sample Data）",
+          "requirements": [
+            "Amelia Earhart, age 39",
+            "Delta: A, B, C, D, T",
+            "Delta Flight 300: ATL 2023-08-03 18:46 to BOS 2023-08-03 21:09",
+            "Amelia check-in: 2023-08-03 15:03"
+          ]
+        }
+      ],
+      "shared_section_coverage": {
+        "Problem to Solve": "问题背景",
+        "Specification": "设计任务",
+        "Usage": "使用方式",
+        "How to Test": "自测",
+        "Correctness": "Adapted to local sqlite3 checks",
+        "How to Submit": "Local practice; no online submission workflow added"
+      },
+      "open_design_scan": [
+        {
+          "topic": "structure and identifiers",
+          "resolution": "Learner designs tables, names, keys, types, constraints; no answer supplied."
+        },
+        {
+          "topic": "flight identity",
+          "resolution": "A5 tests repeat numbers across dates and airlines; no universal business key dictated."
+        },
+        {
+          "topic": "check-in association",
+          "resolution": "A6 tests two flights for one passenger; repeated check-in for the same flight is outside local scope."
+        },
+        {
+          "topic": "passenger identity",
+          "resolution": "A8 adds a distinct same-name passenger, without prescribing the key."
+        },
+        {
+          "topic": "time representation",
+          "resolution": "24-hour values preserve source dates; no timezone conversion; optional seconds are 00; output to minute."
+        },
+        {
+          "topic": "airline concourses",
+          "resolution": "A2 and A7 cover all Delta concourses and separate airline assignments."
+        }
+      ],
+      "local_validation_cases": [
+        {
+          "id": "A1",
+          "exercise": "atl",
+          "rows": 1,
+          "columns": 3,
+          "output_aliases": [
+            "first_name",
+            "last_name",
+            "age"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A2",
+          "exercise": "atl",
+          "rows": 5,
+          "columns": 2,
+          "output_aliases": [
+            "airline",
+            "concourse"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A3",
+          "exercise": "atl",
+          "rows": 1,
+          "columns": 6,
+          "output_aliases": [
+            "airline",
+            "flight_number",
+            "origin",
+            "destination",
+            "departure",
+            "arrival"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A4",
+          "exercise": "atl",
+          "rows": 1,
+          "columns": 4,
+          "output_aliases": [
+            "first_name",
+            "last_name",
+            "flight_number",
+            "checked_in_at"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A5",
+          "exercise": "atl",
+          "rows": 3,
+          "columns": 3,
+          "output_aliases": [
+            "airline",
+            "flight_number",
+            "departure"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A6",
+          "exercise": "atl",
+          "rows": 2,
+          "columns": 3,
+          "output_aliases": [
+            "airline",
+            "departure",
+            "checked_in_at"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A7",
+          "exercise": "atl",
+          "rows": 2,
+          "columns": 2,
+          "output_aliases": [
+            "airline",
+            "concourse_count"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A8",
+          "exercise": "atl",
+          "rows": 2,
+          "columns": 3,
+          "output_aliases": [
+            "first_name",
+            "last_name",
+            "age"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A9",
+          "exercise": "atl",
+          "rows": 0,
+          "columns": 4,
+          "output_aliases": [
+            "table",
+            "rowid",
+            "parent",
+            "fkid"
+          ],
+          "passed": true
+        },
+        {
+          "id": "A10",
+          "exercise": "atl",
+          "rows": 1,
+          "columns": 1,
+          "output_aliases": [
+            "integrity_check"
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "connect",
+      "title": "Happy to Connect",
+      "source": {
+        "url": "https://cs50.harvard.edu/sql/psets/2/connect/",
+        "cache_file": "/tmp/cs50-sql-week2-preparation/connect.html",
+        "html": {
+          "bytes": 22530,
+          "sha256": "e126bdc307a5fa9fdec223cbd2ec475a4f00d1ac2fe5b33ac1fa15ee793b86a0"
+        }
+      },
+      "extracted_text_cache": "/tmp/cs50-sql-week2-preparation/connect.txt",
+      "extracted_text": {
+        "bytes": 5138,
+        "sha256": "ff4f49260b3964647d1b45559b8339f820d94049e93c92650435232fad3d296f"
+      },
+      "official_headings_read": [
+        "Happy to Connect",
+        "Problem to Solve",
+        "Specification",
+        "Platform",
+        "Users",
+        "Schools and Universities",
+        "Companies",
+        "Connections",
+        "Connections with People",
+        "Connections with Schools",
+        "Connections with Companies",
+        "Sample Data",
+        "Usage",
+        "How to Test",
+        "Correctness",
+        "How to Submit"
+      ],
+      "distribution": {
+        "provided": false,
+        "download_url": null,
+        "download_links_found": [],
+        "reason": "Design from scratch; ATL explicitly instructs creation of a blank schema.sql."
+      },
+      "official_sql_template": null,
+      "official_database": null,
+      "official_answer_file": "schema.sql",
+      "local_answer_file": {
+        "path": "connect/schema.sql",
+        "origin": "Locally created blank learner answer file; not an official downloaded template.",
+        "initial": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "er_diagram": {
+        "officially_required": false,
+        "required_task_files": [],
+        "answer_diagram_supplied": false
+      },
+      "optional_challenges": {
+        "scanned_full_page": true,
+        "found": []
+      },
+      "official_section_coverage": [
+        {
+          "official_section": "Users",
+          "local_section": "用户（Users）",
+          "requirements": [
+            "first name",
+            "last name",
+            "username",
+            "password",
+            "password hashing not required"
+          ]
+        },
+        {
+          "official_section": "Schools and Universities",
+          "local_section": "学校与大学（Schools and Universities）",
+          "requirements": [
+            "name",
+            "type, examples not exhaustive",
+            "location",
+            "founding year"
+          ]
+        },
+        {
+          "official_section": "Companies",
+          "local_section": "公司（Companies）",
+          "requirements": [
+            "name",
+            "industry, examples not exhaustive",
+            "location"
+          ]
+        },
+        {
+          "official_section": "Connections with People",
+          "local_section": "用户之间的联系（Connections with People）",
+          "requirements": [
+            "mutual two-way connections",
+            "one-way following not required"
+          ]
+        },
+        {
+          "official_section": "Connections with Schools",
+          "local_section": "用户与学校的关联（Connections with Schools）",
+          "requirements": [
+            "user-school affiliation retrievable from both ends",
+            "start date",
+            "end date if applicable",
+            "degree earned or pursued"
+          ]
+        },
+        {
+          "official_section": "Connections with Companies",
+          "local_section": "用户与公司的关联（Connections with Companies）",
+          "requirements": [
+            "user-company affiliation retrievable from both ends",
+            "start date",
+            "end date if applicable",
+            "title"
+          ]
+        },
+        {
+          "official_section": "Sample Data",
+          "local_section": "示例数据（Sample Data）",
+          "requirements": [
+            "Alan Garber, alan, password",
+            "Reid Hoffman, reid, password",
+            "Harvard University, Cambridge, Massachusetts, 1636",
+            "LinkedIn, technology, Sunnyvale, California",
+            "Alan: Harvard BA 1973-09-01 to 1976-06-01",
+            "Reid: LinkedIn CEO and Chairman 2003-01-01 to 2007-02-01"
+          ]
+        }
+      ],
+      "shared_section_coverage": {
+        "Problem to Solve": "问题背景",
+        "Specification": "设计任务",
+        "Usage": "使用方式",
+        "How to Test": "自测",
+        "Correctness": "Adapted to local sqlite3 checks",
+        "How to Submit": "Local practice; no online submission workflow added"
+      },
+      "open_design_scan": [
+        {
+          "topic": "structure and identifiers",
+          "resolution": "Learner chooses structure; no forced table count or encoding."
+        },
+        {
+          "topic": "example classification values",
+          "resolution": "AI selects University and Technology, not a closed enumeration."
+        },
+        {
+          "topic": "mutual connections",
+          "resolution": "C6-C7 test both endpoints of one logical relationship; physical row count unspecified."
+        },
+        {
+          "topic": "ongoing education and employment",
+          "resolution": "C8-C9 specify fictional entries and missing end dates as ongoing; no dependence on current calendar date."
+        },
+        {
+          "topic": "multiple affiliations",
+          "resolution": "C10 specifies two distinct tenures at LinkedIn; overlap and promotion policy outside local scope."
+        },
+        {
+          "topic": "self or duplicate people connections",
+          "resolution": "Outside local scope; no unannounced rejection rule."
+        }
+      ],
+      "local_validation_cases": [
+        {
+          "id": "C1",
+          "exercise": "connect",
+          "rows": 2,
+          "columns": 4,
+          "output_aliases": [
+            "first_name",
+            "last_name",
+            "username",
+            "password"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C2",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 4,
+          "output_aliases": [
+            "school",
+            "type",
+            "location",
+            "founded_year"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C3",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 3,
+          "output_aliases": [
+            "company",
+            "industry",
+            "location"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C4",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 5,
+          "output_aliases": [
+            "username",
+            "school",
+            "start_date",
+            "end_date",
+            "degree"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C5",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 5,
+          "output_aliases": [
+            "username",
+            "company",
+            "start_date",
+            "end_date",
+            "title"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C6",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 1,
+          "output_aliases": [
+            "connected_username"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C7",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 1,
+          "output_aliases": [
+            "connected_username"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C8",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 3,
+          "output_aliases": [
+            "username",
+            "start_date",
+            "degree"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C9",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 3,
+          "output_aliases": [
+            "username",
+            "title",
+            "start_date"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C10",
+          "exercise": "connect",
+          "rows": 2,
+          "columns": 4,
+          "output_aliases": [
+            "company",
+            "title",
+            "start_date",
+            "end_date"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C11",
+          "exercise": "connect",
+          "rows": 0,
+          "columns": 4,
+          "output_aliases": [
+            "table",
+            "rowid",
+            "parent",
+            "fkid"
+          ],
+          "passed": true
+        },
+        {
+          "id": "C12",
+          "exercise": "connect",
+          "rows": 1,
+          "columns": 1,
+          "output_aliases": [
+            "integrity_check"
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "name": "donuts",
+      "title": "Union Square Donuts",
+      "source": {
+        "url": "https://cs50.harvard.edu/sql/psets/2/donuts/",
+        "cache_file": "/tmp/cs50-sql-week2-preparation/donuts.html",
+        "html": {
+          "bytes": 21294,
+          "sha256": "545f9249d558be277578ca4cbed8f5238c9d50027795e61128a89d5cf8d40d9d"
+        }
+      },
+      "extracted_text_cache": "/tmp/cs50-sql-week2-preparation/donuts.txt",
+      "extracted_text": {
+        "bytes": 4147,
+        "sha256": "384b6c44b65398f10b4e821fe2d4293e2b234e691114e694a70705d8366f0250"
+      },
+      "official_headings_read": [
+        "Problem to Solve",
+        "Specification",
+        "Expectations",
+        "Ingredients",
+        "Donuts",
+        "Orders",
+        "Customers",
+        "Sample Data",
+        "Usage",
+        "How to Test",
+        "Correctness",
+        "How to Submit"
+      ],
+      "distribution": {
+        "provided": false,
+        "download_url": null,
+        "download_links_found": [],
+        "reason": "Design from scratch; ATL explicitly instructs creation of a blank schema.sql."
+      },
+      "official_sql_template": null,
+      "official_database": null,
+      "official_answer_file": "schema.sql",
+      "local_answer_file": {
+        "path": "donuts/schema.sql",
+        "origin": "Locally created blank learner answer file; not an official downloaded template.",
+        "initial": {
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "er_diagram": {
+        "officially_required": false,
+        "required_task_files": [],
+        "answer_diagram_supplied": false
+      },
+      "optional_challenges": {
+        "scanned_full_page": true,
+        "found": []
+      },
+      "official_section_coverage": [
+        {
+          "official_section": "Ingredients",
+          "local_section": "原料（Ingredients）",
+          "requirements": [
+            "ingredient identity",
+            "purchase price per unit",
+            "unit such as pounds or grams"
+          ]
+        },
+        {
+          "official_section": "Donuts",
+          "local_section": "甜甜圈（Donuts）",
+          "requirements": [
+            "past and present selection",
+            "name",
+            "gluten-free status",
+            "price per donut",
+            "look up ingredients for each donut"
+          ]
+        },
+        {
+          "official_section": "Orders",
+          "local_section": "订单（Orders）",
+          "requirements": [
+            "online orders",
+            "order number",
+            "all donuts and quantities, as in sample",
+            "one customer per order"
+          ]
+        },
+        {
+          "official_section": "Customers",
+          "local_section": "顾客（Customers）",
+          "requirements": [
+            "first name",
+            "last name",
+            "order history"
+          ]
+        },
+        {
+          "official_section": "Sample Data",
+          "local_section": "示例数据（Sample Data）",
+          "requirements": [
+            "Cocoa $5.00 per pound",
+            "Sugar $2.00 per pound",
+            "Belgian Dark Chocolate: not gluten-free, $4.00; Cocoa, Flour, Buttermilk, Sugar",
+            "Back-To-School Sprinkles: not gluten-free, $4.00; Flour, Buttermilk, Sugar, Sprinkles",
+            "Order 1, Luis Singh, 3 Belgian Dark Chocolate and 2 Back-To-School Sprinkles"
+          ]
+        }
+      ],
+      "shared_section_coverage": {
+        "Problem to Solve": "问题背景",
+        "Specification": "设计任务",
+        "Usage": "使用方式",
+        "How to Test": "自测",
+        "Correctness": "Adapted to local sqlite3 checks",
+        "How to Submit": "Local practice; no online submission workflow added"
+      },
+      "open_design_scan": [
+        {
+          "topic": "structure and identifiers",
+          "resolution": "Learner chooses schema and money representation."
+        },
+        {
+          "topic": "unknown ingredient prices",
+          "resolution": "AI selects Flour $0.80, Buttermilk $1.20, Sprinkles $3.00 per pound."
+        },
+        {
+          "topic": "units and money",
+          "resolution": "AI test outputs use pound, USD, two decimals; no recipe quantities or unit conversion required."
+        },
+        {
+          "topic": "order totals",
+          "resolution": "D6 sums quantities times unchanged unit prices; excludes tax, fees, discounts; price histories not required."
+        },
+        {
+          "topic": "multiple orders and customers",
+          "resolution": "D7-D8 add numbered orders, preserve each customer history; no ambiguous same-name filter."
+        },
+        {
+          "topic": "past selection",
+          "resolution": "D9 retains old product and order data without requiring an active flag."
+        },
+        {
+          "topic": "gluten-free alternative",
+          "resolution": "D10 adds Rice Flour Ring and Rice Flour with explicit price and ingredient list; no automated classification."
+        }
+      ],
+      "local_validation_cases": [
+        {
+          "id": "D1",
+          "exercise": "donuts",
+          "rows": 2,
+          "columns": 3,
+          "output_aliases": [
+            "ingredient",
+            "unit",
+            "unit_price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D2",
+          "exercise": "donuts",
+          "rows": 2,
+          "columns": 3,
+          "output_aliases": [
+            "donut",
+            "gluten_free",
+            "price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D3",
+          "exercise": "donuts",
+          "rows": 4,
+          "columns": 1,
+          "output_aliases": [
+            "ingredient"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D4",
+          "exercise": "donuts",
+          "rows": 4,
+          "columns": 1,
+          "output_aliases": [
+            "ingredient"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D5",
+          "exercise": "donuts",
+          "rows": 2,
+          "columns": 3,
+          "output_aliases": [
+            "donut",
+            "quantity",
+            "unit_price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D6",
+          "exercise": "donuts",
+          "rows": 1,
+          "columns": 3,
+          "output_aliases": [
+            "order_number",
+            "total_quantity",
+            "total_price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D7",
+          "exercise": "donuts",
+          "rows": 2,
+          "columns": 3,
+          "output_aliases": [
+            "order_number",
+            "total_quantity",
+            "total_price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D8",
+          "exercise": "donuts",
+          "rows": 1,
+          "columns": 3,
+          "output_aliases": [
+            "order_number",
+            "total_quantity",
+            "total_price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D9",
+          "exercise": "donuts",
+          "rows": 2,
+          "columns": 3,
+          "output_aliases": [
+            "donut",
+            "quantity",
+            "unit_price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D10",
+          "exercise": "donuts",
+          "rows": 1,
+          "columns": 2,
+          "output_aliases": [
+            "donut",
+            "price"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D11",
+          "exercise": "donuts",
+          "rows": 0,
+          "columns": 4,
+          "output_aliases": [
+            "table",
+            "rowid",
+            "parent",
+            "fkid"
+          ],
+          "passed": true
+        },
+        {
+          "id": "D12",
+          "exercise": "donuts",
+          "rows": 1,
+          "columns": 1,
+          "output_aliases": [
+            "integrity_check"
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "sqlite_documentation": [
+    {
+      "url": "https://www.sqlite.org/foreignkeys.html",
+      "cache_file": "/tmp/cs50-sql-week2-preparation/sqlite-foreignkeys.html",
+      "html": {
+        "bytes": 47276,
+        "sha256": "f9cc6cefbdf18e07893b036365a2f3ca2a9a81fa41ed0849c7e4df214ccca8c0"
+      }
+    },
+    {
+      "url": "https://www.sqlite.org/cli.html",
+      "cache_file": "/tmp/cs50-sql-week2-preparation/sqlite-cli.html",
+      "html": {
+        "bytes": 101232,
+        "sha256": "5ebe67760a979b6406c52bb36093d5e757639fbb7c3bcca100f556691d1e0658"
+      }
+    }
+  ],
+  "local_validation": {
+    "method": "Independent temporary reference designs and fixtures, verified with local sqlite3 CLI; no answers stored in repository.",
+    "sqlite_cli_version": "3.51.0 2025-06-12 13:14:41 f0ca7bba1c5e232e5d279fad6338121ab55af0c8c68c84cdfb18ba5114dcaapl (64-bit)",
+    "cases": 34,
+    "passed": 34,
+    "report_path": "/tmp/cs50-sql-week2-preparation/verification-results.json",
+    "report": {
+      "bytes": 7533,
+      "sha256": "13478336e2f79f368ff2e6911ff4b5630d490afda4c6c7a1d6d9dddcb4751511"
+    },
+    "reference_script_path": "/tmp/cs50-sql-week2-preparation/verify.py",
+    "scope": "Validates feasibility of stated official/local scenarios, not learner completion or uniqueness of design."
+  },
+  "prepared_files": [
+    {
+      "path": ".gitignore",
+      "bytes": 170,
+      "sha256": "bc15359d9ebee0a8b6824923b39ada7a0d680426bb17fe4d1d4815c1adbf65e0",
+      "role": "local ignore rules"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5835,
+      "sha256": "94f4d97f9f6664267e6e5e6065a0f547d6b08e350ec83f3a0e8def1ec1c1baaf",
+      "role": "local Chinese instructions"
+    },
+    {
+      "path": "atl/README.md",
+      "bytes": 9490,
+      "sha256": "c6fba6838ee696b1386e157ff72354569079fff9f43df434c330a38a5b4d3ddb",
+      "role": "local Chinese instructions"
+    },
+    {
+      "path": "atl/schema.sql",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "role": "blank learner answer"
+    },
+    {
+      "path": "connect/README.md",
+      "bytes": 10413,
+      "sha256": "5c0fb849bb73672a79aecd3e60af776b90922ca65fb568d120d52aa648e6022d",
+      "role": "local Chinese instructions"
+    },
+    {
+      "path": "connect/schema.sql",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "role": "blank learner answer"
+    },
+    {
+      "path": "donuts/README.md",
+      "bytes": 10050,
+      "sha256": "e7dd58fa127cb6ef723a411c5e7ff248d6d334867d3cd2b182d6eb90e4acc5e5",
+      "role": "local Chinese instructions"
+    },
+    {
+      "path": "donuts/schema.sql",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "role": "blank learner answer"
+    }
+  ],
+  "pending_clarifications": []
+}

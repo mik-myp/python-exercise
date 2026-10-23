@@ -1,0 +1,7 @@
+# 课堂演示数据库由 SQL 在本地创建，不纳入版本控制。
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.zip
+.DS_Store

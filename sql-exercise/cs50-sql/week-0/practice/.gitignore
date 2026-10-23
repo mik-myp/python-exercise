@@ -1,0 +1,21 @@
+# 各套本地练习数据库及 SQLite 辅助文件
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+# 临时输出请统一放在下列目录，或使用下列后缀；不忽略 SQL/README
+.tmp/
+tmp/
+output/
+outputs/
+*.tmp
+*.out
+*.log

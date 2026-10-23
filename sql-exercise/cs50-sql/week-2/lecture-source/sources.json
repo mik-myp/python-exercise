@@ -1,0 +1,111 @@
+{
+  "downloaded_on": "2026-10-22",
+  "week": 2,
+  "lecture_url": "https://cs50.harvard.edu/sql/weeks/2/",
+  "download_url": "https://cdn.cs50.net/sql/2023/x/lectures/2/src2.zip",
+  "archive_sha256": "be519d0245067ecc729eb0c1398727f875978f1964c4a45c4ae9a92f3fe8f86e",
+  "archive_bytes": 5296,
+  "original_archive_root": "src2/",
+  "files": [
+    {
+      "path": "schema/schema5.sql",
+      "bytes": 800,
+      "sha256": "1dc5dcf8b9f048ff870829fe2498bb97863d89dac485326ef9da0c6b5ba1f66c",
+      "local_bytes": 803,
+      "local_sha256": "43db917b0febf5513376189a71d3125e7a370fa227b37f17c6163bcb29393406",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "schema/schema4.sql",
+      "bytes": 789,
+      "sha256": "35aed702b931bec413897575ab8da4ef2781dfd709097e6e02b868a4a6c8694c",
+      "local_bytes": 809,
+      "local_sha256": "8a8486dfda4fd2a40c74745e7bcb586a0186d3968a9510aa86bb947a1694e608",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "schema/schema6.sql",
+      "bytes": 827,
+      "sha256": "74ba54788b35b4168e2ed9a9af6527b2690d8f73cc4fd7a5444fe3dc3318f528",
+      "local_bytes": 825,
+      "local_sha256": "0968d10334a9efd1a8ce463f7d004b8789239f1668c53059846a4984c0fba5f3",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "schema/schema7.sql",
+      "bytes": 911,
+      "sha256": "02eece7466fcc16fd0dcc16d7285e93b8cc8babdbcac34a0d47aadc3169b2923",
+      "local_bytes": 920,
+      "local_sha256": "8a0003338e4a254db0e70f95d1c6187ee8e7faf2bd9fd56533d7746a44ada046",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "schema/schema3.sql",
+      "bytes": 704,
+      "sha256": "115a14183c120787853743469ec159ee09bb6b33d85a51660b414a2d544c6fda",
+      "local_bytes": 701,
+      "local_sha256": "c4088f2d7648de58e80254625a100e049a91db1f20907d01c70fb44b7a961ae6",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "schema/schema2.sql",
+      "bytes": 682,
+      "sha256": "c95641ef7beaa3886fb96d95b0510d9c96f95a94f52c1be280724b020345febc",
+      "local_bytes": 670,
+      "local_sha256": "554808d9b8b9e3b50fcc29ec07afb8b6262f3ad1cda7e6a59b95cd77b755d339",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "schema/schema0.sql",
+      "bytes": 485,
+      "sha256": "f3e665fecea7a24838787f5c5c4c584e083197fe2b5cd6074bca2eaa6f89f4fc",
+      "local_bytes": 475,
+      "local_sha256": "e8951a6d203c24aacdfe8d2041311405e069c70f7e7c40191f58c36d9454fe26",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "schema/schema1.sql",
+      "bytes": 496,
+      "sha256": "2d75e375fcd2d2dc0b16d4bf6b37d15ac2d7a0dd04155f53396ad38cf9facec8",
+      "local_bytes": 507,
+      "local_sha256": "05e4f2797f404e26348b681f1eeb683f982b375828dff795ce3952acc6c1a523",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "alter/alter3.sql",
+      "bytes": 138,
+      "sha256": "e664558a34955821292a9e2e014dacfdf15d80141d54c9506c0fe94696c1b788",
+      "local_bytes": 153,
+      "local_sha256": "2e1e5df8223f4647afd1ebdb291b0c7407424d9f10b711506dc2f7e8953f39b3",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "alter/alter2.sql",
+      "bytes": 164,
+      "sha256": "1be8fec6d7c4544775426535031827b9a722d435b32ff61247f3677f925dc667",
+      "local_bytes": 177,
+      "local_sha256": "5b426a8d01236f943689ab98fc2c9405e0e793d02ec2f220bbbe93a5ea15e913",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "alter/alter0.sql",
+      "bytes": 95,
+      "sha256": "7e07b812b79a9d8a9aa5a645f792d7db1e7888fbcd054c8a2debc7dddc700500",
+      "local_bytes": 87,
+      "local_sha256": "1bf4c4e96aceab326dda92afe4b9054e5154078f1b46e584f367524cfea49733",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    },
+    {
+      "path": "alter/alter1.sql",
+      "bytes": 128,
+      "sha256": "9ec82d0bd3c1ed3f881fac06b7755fa756e2ed90d3ab57deabad548233897a83",
+      "local_bytes": 169,
+      "local_sha256": "0ea81a7b370c80db719991b59787a18e52cf9244fa5d4f9925a6da0b672d9392",
+      "local_changes": "仅将英文注释结合实际 SQL 译为中文"
+    }
+  ],
+  "local_adaptation": {
+    "description": "只翻译注释，不改 SQL。原压缩包仅含 12 个 SQL 文件，不包含数据库、CSV 或 PDF。",
+    "translated_comment_lines": 44
+  }
+}

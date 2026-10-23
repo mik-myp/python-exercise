@@ -1,0 +1,10 @@
+# 本周数据库由学习者的 schema.sql 创建，不是官方现成数据。
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.zip
+output.txt
+test-output*.txt

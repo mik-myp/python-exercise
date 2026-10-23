@@ -8,7 +8,7 @@
 
 图中 `title`（书名）和 `author`（作者）共同描述一本书；[图片来源与许可](images/README.md)。
 
-本周使用 SQLite，数据库保存在文件中，无需另启服务器；MySQL、PostgreSQL 等系统的 SQL 细节可能不同。[^course]
+本周使用 SQLite，数据库保存在文件中。以下示例围绕课堂书单，学习选列、筛选、排序、计算和汇总。
 
 查询前先确定结果要表达什么：
 
@@ -39,19 +39,33 @@ sqlite3 -readonly longlist.db
 .schema longlist
 ```
 
-依次为显示列标题、按列排版、列出表、查看结构；`.quit` 退出。点命令不加分号，SQL 以分号结束。[^cli]
+| 点命令 | 作用 |
+|---|---|
+| `.headers on` | 显示列标题 |
+| `.mode column` | 按列排版 |
+| `.tables` | 列出表 |
+| `.schema longlist` | 查看 `longlist` 的结构 |
+| `.quit` | 退出 SQLite |
 
-`longlist` 有 78 本国际布克奖 2018—2023 年入围书籍，评分和票数来自 Goodreads。
+点命令不加分号，SQL 以分号结束。
+
+`longlist` 有 78 本国际布克奖 2018～2023 年入围书籍，评分和票数来自 Goodreads。
 
 | 字段 | 含义 |
 |---|---|
 | `"isbn"` | 书籍版本编号，本库中不重复 |
-| `"title"`、`"author"`、`"translator"` | 书名、作者、译者；译者可能缺失 |
-| `"publisher"`、`"format"` | 出版社、装帧，如 `'hardcover'`（精装） |
-| `"published"`、`"year"` | 出版日期（`YYYY-MM-DD` 文本）、入围年份 |
-| `"pages"`、`"rating"`、`"votes"` | 页数、评分、评分票数 |
+| `"title"` | 书名 |
+| `"author"` | 作者 |
+| `"translator"` | 译者，可能缺失 |
+| `"publisher"` | 出版社 |
+| `"format"` | 装帧，如 `'hardcover'`（精装） |
+| `"published"` | 出版日期，以 `YYYY-MM-DD` 文本保存 |
+| `"year"` | 入围年份 |
+| `"pages"` | 页数 |
+| `"rating"` | 评分 |
+| `"votes"` | 评分票数 |
 
-`"year" = 2023` 指 2023 年入围，不等于 2023 年出版。[^course]
+`"year" = 2023` 指 2023 年入围，不等于 2023 年出版。
 
 ## SQL 中的名字和值
 
@@ -62,11 +76,12 @@ sqlite3 -readonly longlist.db
 | 数字 | 不加引号 | `2023`、`4.0` |
 | 关键字、函数名 | 统一大写 | `SELECT`、`COUNT` |
 
-**`"title"` 读取列值，`'title'` 是固定文本。** 关键字不区分大小写；字符串比较取决于比较规则。[^keywords][^expressions]
+**`"title"` 读取列值，`'title'` 是固定文本。** 关键字不区分大小写；字符串比较取决于比较规则。
 
 ## SELECT、FROM 与 LIMIT：选列和截取明细
 
-**`FROM`** 指定来源表，**`SELECT`** 选择列或表达式；`*` 表示全部列，多列按书写顺序输出。
+- **`FROM`**：指定来源表。
+- **`SELECT`**：选择列或表达式；`*` 表示全部列，多列按书写顺序输出。
 
 ```sql
 SELECT *
@@ -79,7 +94,9 @@ SELECT "title", "author"
 FROM "longlist";
 ```
 
-三条都返回 78 行，只改变输出列；相同作者不会自动合并。[SELECT 源码](../lecture-source/0-SELECT.sql)。
+三条都返回 78 行，只改变输出列；相同作者不会自动合并。
+
+源码：[SELECT](../lecture-source/0-SELECT.sql)。
 
 只想浏览少量记录，用 **`LIMIT`** 限制返回行数：
 
@@ -89,7 +106,9 @@ FROM "longlist"
 LIMIT 10;
 ```
 
-**没有 `ORDER BY` 就不保证顺序**；`LIMIT 10` 只限制行数，不代表前十名。[LIMIT 源码](../lecture-source/1-LIMIT.sql)。[^select]
+**没有 `ORDER BY` 就不保证顺序**；`LIMIT 10` 只限制行数，不代表前十名。
+
+源码：[LIMIT](../lecture-source/1-LIMIT.sql)。
 
 ## WHERE：筛选行与组合条件
 
@@ -101,7 +120,9 @@ FROM "longlist"
 WHERE "year" = 2023;
 ```
 
-返回 13 本书。`WHERE` 只保留条件为真的行，假或 `NULL` 均被排除。[WHERE 源码](../lecture-source/2-WHERE.sql)。
+返回 13 本书。`WHERE` 只保留条件为真的行，假或 `NULL` 均被排除。
+
+源码：[WHERE](../lecture-source/2-WHERE.sql)。
 
 | 运算符 | 含义 |
 |---|---|
@@ -111,7 +132,7 @@ WHERE "year" = 2023;
 | `<=`、`>=` | 小于等于、大于等于 |
 | `AND` | 两个条件都为真 |
 | `OR` | 至少一个条件为真 |
-| `NOT` | 取反；`NOT NULL` 仍是 `NULL` |
+| `NOT` | 对条件取反 |
 
 要查仅 2022 年或 2023 年入围、且不是精装的书：
 
@@ -124,9 +145,11 @@ WHERE ("year" = 2022 OR "year" = 2023)
 
 26 本候选书中，排除精装后剩 24 本；仍是书籍明细。
 
-**`AND` 比 `OR` 优先，混用时加括号。** 去掉括号，装帧条件只约束 2023 年；`OR` 两侧都要写完整比较。
+> **注意：`AND` 比 `OR` 优先，混用时加括号。** 去掉括号，装帧条件只约束 2023 年；`OR` 两侧都要写完整比较。
 
-**条件判断同一行**：`"year" = 2022 AND "year" = 2023` 不可能成立。`!= 'hardcover'` 等价于 `NOT ("format" = 'hardcover')`；本表默认文本等值比较区分大小写。[组合条件源码](../lecture-source/5-compound.sql)。[^expressions][^datatype]
+**条件判断同一行**：`"year" = 2022 AND "year" = 2023` 不可能成立。`!= 'hardcover'` 也可写成 `NOT ("format" = 'hardcover')`。
+
+源码：[组合条件](../lecture-source/5-compound.sql)。
 
 ## NULL：判断有没有记录值
 
@@ -152,25 +175,9 @@ WHERE "translator" IS NOT NULL;
 
 这里只能说“未记录译者”，不能断言现实中没有译者；第二条返回另 76 本书。命令行可能把 `NULL` 显示为空白。
 
-**`= NULL`、`!= NULL` 都不能判断缺失**；`NULL = NULL` 也不为真。普通比较和取反不会把未知变成真，因此 `!= 'hardcover'` 也排除装帧缺失的行。[NULL 源码](../lecture-source/3-NULL.sql)。[^expressions]
+> **注意：`= NULL`、`!= NULL` 都不能判断缺失。** 未知值也不会因取反就变成真，因此 `!= 'hardcover'` 也会排除装帧缺失的行。
 
-## IN：同一字段接受一组值
-
-**`IN`** 可替代同一字段的一串等值 `OR`；`NOT IN` 排除这些值。
-
-```sql
-SELECT "title", "year"
-FROM "longlist"
-WHERE "year" IN (2022, 2023);
-
-SELECT "title", "year"
-FROM "longlist"
-WHERE "year" NOT IN (2022, 2023);
-```
-
-分别返回 26 本和 52 本。**`NOT IN` 的名单含 `NULL` 时要小心**：如 `2021 NOT IN (2022, NULL)` 得到未知，该行不会保留。[^expressions]
-
-名单也可由查询提供，见 Week 1 子查询。
+源码：[NULL](../lecture-source/3-NULL.sql)。
 
 ## LIKE：按文本模式筛选
 
@@ -179,7 +186,8 @@ WHERE "year" NOT IN (2022, 2023);
 | 模式 | 匹配范围 |
 |---|---|
 | `'%love%'` | 包含 love；`%` 代表零个或多个字符 |
-| `'The%'` / `'The %'` | The 开头 / The 加空格开头 |
+| `'The%'` | The 开头 |
+| `'The %'` | The 加空格开头 |
 | `'P_re'` | 四个字符，P 开头、re 结尾；`_` 恰好代表一个字符 |
 
 ```sql
@@ -193,11 +201,18 @@ FROM "longlist"
 WHERE "title" LIKE 'P_re';
 ```
 
-结果：第一条返回 `Die, My Love`、`Love in the Big City`、`Love in the New Millennium`、`More Than I Love My Life`；第二条返回 `Pyre`。
+第一条查询 `LIKE '%love%'` 返回以下书名：
 
-空格参与匹配；`'The%'` 也可能匹配 Their，`'%love%'` 不要求 love 是独立单词。
+- Die, My Love
+- Love in the Big City
+- Love in the New Millennium
+- More Than I Love My Life
 
-SQLite 内置 `LIKE` 默认只对 ASCII 英文字母忽略大小写。[LIKE 源码](../lecture-source/4-LIKE.sql)。[^expressions]
+第二条查询 `LIKE 'P_re'` 返回 `Pyre`。
+
+空格参与匹配；`'The%'` 也可能匹配 Their，`'%love%'` 不要求 love 是独立单词。SQLite 内置 `LIKE` 默认只对 ASCII 英文字母忽略大小写。
+
+源码：[LIKE](../lecture-source/4-LIKE.sql)。
 
 ## 范围与日期：写清端点
 
@@ -209,7 +224,7 @@ FROM "longlist"
 WHERE "year" BETWEEN 2019 AND 2022;
 ```
 
-仅 2019 年或 2022 年用 `IN (2019, 2022)`。`< 300` 不含 300，“至少”用 `>=`。[范围源码](../lecture-source/6-range.sql)。
+仅 2019 年或 2022 年应写成 `"year" = 2019 OR "year" = 2022`。`< 300` 不含 300，“至少”用 `>=`。
 
 ```sql
 SELECT "title", "rating", "votes"
@@ -217,7 +232,9 @@ FROM "longlist"
 WHERE "rating" > 4.0 AND "votes" > 10000;
 ```
 
-上例保留同时达标的书籍，不求平均或总和。`BETWEEN` 不会自动交换上下界。[^expressions]
+上例保留同时达标的书籍，不求平均或总和。`BETWEEN` 不会自动交换上下界。
+
+源码：[范围条件](../lecture-source/6-range.sql)。
 
 本表出版日期格式统一，文本顺序与日期先后一致：
 
@@ -228,9 +245,11 @@ WHERE "published" BETWEEN '2019-01-01' AND '2019-12-31'
 ORDER BY "published", "title", "isbn";
 ```
 
-返回 14 行：出版日期为 2019 年 1 月 1 日至 12 月 31 日，含两端；带时间的字段还需考虑结束当天的覆盖。[日期源码](../lecture-source/7-dates.sql)。[^date]
+返回 14 行：出版日期为 2019 年 1 月 1 日至 12 月 31 日，含两端；带时间的字段还需考虑结束当天的覆盖。
 
-## ORDER BY 与 OFFSET：排序后截取
+源码：[日期](../lecture-source/7-dates.sql)。
+
+## ORDER BY：排序后截取
 
 **`ORDER BY`** 指定先后，`ASC` 升序（默认），`DESC` 降序；多项从左到右比较，前项相同才比较后项。
 
@@ -244,25 +263,16 @@ LIMIT 10;
 返回十本书，前三本为：
 
 | title | rating | votes |
-|---|---|---|
+|---|---:|---:|
 | The Eighth Life | 4.52 | 16350 |
 | A New Name: Septology VI-VII | 4.5 | 479 |
 | The Other Name: Septology I-II | 4.19 | 1245 |
 
 **方向分别生效**：`ORDER BY "rating", "votes" DESC` 是评分升序、票数降序。`LIMIT 10` 可能截断并列，不是前十个不同评分。
 
-排序只重排明细；本例用书名、ISBN 决定同值顺序。所有排序项均相同的行仍不保证先后。
+排序只重排明细；本例用书名、ISBN 决定同值顺序。文本按比较规则排序，不等于自然语言中的拼音或读音顺序。
 
-分页用 **`OFFSET`** 跳过开头的行：
-
-```sql
-SELECT "title"
-FROM "longlist"
-ORDER BY "title", "isbn"
-LIMIT 10 OFFSET 10;
-```
-
-跳过 10 行，再取最多 10 行。分页需稳定排序；SQLite 默认升序时 `NULL` 在前，文本顺序取决于比较规则。[排序源码](../lecture-source/8-ORDER%20BY.sql)。[^select][^datatype]
+源码：[ORDER BY](../lecture-source/8-ORDER%20BY.sql)。
 
 ## 逐行表达式与 AS：计算每本书的值
 
@@ -277,12 +287,12 @@ LIMIT 3;
 ```
 
 | title | rating | rounded_rating |
-|---|---|---|
+|---|---:|---:|
 | A System So Magnificent It Is Blinding | 3.62 | 3.6 |
 | Boulder | 3.77 | 3.8 |
 | Is Mother Dead | 3.76 | 3.8 |
 
-**`ROUND` 不合并行**，去掉 `LIMIT` 仍有 13 行；它返回数值，不保证固定显示位数。`AS` 只命名结果列，不改原表。[^functions][^select]
+**`ROUND` 不合并行**，去掉 `LIMIT` 仍有 13 行。`AS` 给结果列起别名，不改原表；舍入后的数值不保证固定显示尾随零。
 
 ## 聚合：统计一批书
 
@@ -307,15 +317,9 @@ FROM "longlist"
 WHERE "year" = 2023;
 ```
 
-全表平均约 `3.7537`；只统计 2023 年的 13 本书，得到 `3.79`：
+全表平均约 `3.7537`；第二条先选出 2023 年的 13 本书，再求平均、舍入，得到一行 `3.79`。
 
-```text
-13 个评分 → AVG 得到一个平均值 → ROUND 舍入 → 一行统计
-```
-
-**`WHERE` 决定样本，`LIMIT` 截取结果**；加 `LIMIT 3` 不会只算三本。`AVG` 跳过空值，不按票数自动加权。[^aggregate]
-
-缺失值不当作零；平均值的分母是有评分的记录数。
+**`WHERE` 决定样本，`LIMIT` 截取结果**；加 `LIMIT 3` 不会只算三本。`AVG` 跳过空值，不按票数自动加权。
 
 ### 多项统计与 COUNT 的区别
 
@@ -329,12 +333,14 @@ FROM "longlist";
 ```
 
 | books | with_translator | lowest_rating | highest_rating | total_votes |
-|---|---|---|---|---|
+|---:|---:|---:|---:|---:|
 | 78 | 76 | 3.05 | 4.52 | 604173 |
 
 `COUNT("translator")` 数有译者信息的书，不是不同译者人数；`SUM("votes")` 加票数，`COUNT("votes")` 只数非空记录。
 
-无匹配行时，普通明细返回零行；不分组聚合仍返回一行，`COUNT` 为 `0`，表中其他函数为 `NULL`。[聚合源码](../lecture-source/9-aggregate.sql)。[^select][^aggregate]
+无匹配行时，普通明细返回零行；不分组聚合仍返回一行，`COUNT` 为 `0`，表中其他函数为 `NULL`。
+
+源码：[聚合函数](../lecture-source/9-aggregate.sql)。
 
 ### 最高值与最高记录
 
@@ -350,9 +356,13 @@ ORDER BY "rating" DESC, "votes" DESC, "title" ASC, "isbn" ASC
 LIMIT 1;
 ```
 
-前者给 `4.52`；后者给 `The Eighth Life | 4.52 | 16350`。**并列时 `LIMIT 1` 只取一本**；全部并列明细需用 Week 1 的子查询。[^bare]
+第一条返回最高评分 `4.52`；第二条返回一本最高评分书的明细：
 
-`MAX("title")` 比较文本顺序，不是求最长书名。[^aggregate]
+| title | rating | votes |
+|---|---:|---:|
+| The Eighth Life | 4.52 | 16350 |
+
+**并列时 `LIMIT 1` 只取一本**；全部并列明细将在 Week 1 用子查询处理。
 
 ## DISTINCT：明确去重对象
 
@@ -380,14 +390,12 @@ FROM "longlist";
 ```
 
 | book_records | publisher_values | publishers |
-|---|---|---|
+|---:|---:|---:|
 | 78 | 78 | 33 |
 
 依次是记录数、非空值数、不同非空值数。`SELECT DISTINCT COUNT("publisher") FROM "longlist";` 仍得 `78`，因为先计数，再对统计结果去重。
 
-译者同理：76 条非空记录，64 个不同字段值；一个字段里若有多个姓名，去重不会把它们拆开。
-
-`SELECT DISTINCT` 把多个 `NULL` 合为一行；`COUNT(DISTINCT 列)` 不计 `NULL`。[^select][^aggregate]
+`SELECT DISTINCT` 把多个 `NULL` 合为一行；`COUNT(DISTINCT 列)` 不计 `NULL`。
 
 ## 综合对照：同一批书，明细还是统计
 
@@ -407,28 +415,23 @@ FROM "longlist"
 WHERE "year" = 2023 AND "rating" > 4.0;
 ```
 
-| 明细：title | rating | votes |
-|---|---|---|
+**明细结果**
+
+| title | rating | votes |
+|---|---:|---:|
 | Still Born | 4.14 | 7647 |
 | Time Shelter | 4.05 | 3142 |
 | Pyre | 4.04 | 1302 |
 
-| 统计：books | average_rating | total_votes |
-|---|---|---|
+**统计结果**
+
+| books | average_rating | total_votes |
+|---:|---:|---:|
 | 3 | 4.08 | 12091 |
 
 **同样的条件，明细保留三本书，聚合汇总成一行。** `> 4.0` 不含恰好 4.0 分。
 
-第二条无需排序、截取书籍：需求已从“显示哪些书”变为“这批书的统计”。
-
-| 需求进一步变化 | Week 1 的操作 |
-|---|---|
-| 每个年份各算一个平均值 | 分组 |
-| 筛选条件依赖另一查询的结果 | 子查询 |
-| 按关系匹配其他表的记录 | JOIN（连接） |
-| 比较两份查询名单 | 集合运算 |
-
-这些操作可以组合，见 [Week 1 笔记](../../week-1/notes/note.md)。
+第二条无需排序、截取书籍：需求已从“显示哪些书”变为“这批书的统计”。分组和多表查询见 [Week 1 笔记](../../week-1/notes/note.md)。
 
 ## 子句书写顺序与逻辑过程
 
@@ -439,28 +442,32 @@ SELECT [DISTINCT] 列或表达式 [AS 别名], ...
 FROM 表
 [WHERE 条件]
 [ORDER BY 排序项]
-[LIMIT 行数 [OFFSET 跳过行数]];
+[LIMIT 行数];
 ```
 
 逻辑上可读成：
 
 ```text
-来源 → 筛选行 → 逐行计算或整体聚合 → 结果去重 → 排序 → 跳过、截取
+来源 → 筛选行 → 逐行计算或整体聚合 → 结果去重 → 排序、截取
 ```
 
-**这是理解语义的顺序，不是实际执行步骤**。聚合值不能直接放在 `WHERE` 中筛选；函数内部的 `DISTINCT` 处理该函数的输入。[^select]
+**这是理解语义的顺序，不是实际执行步骤**。聚合值不能直接放在 `WHERE` 中筛选；函数内部的 `DISTINCT` 处理该函数的输入。
 
 ## 官方资料
 
-本文依据 CS50 / Harvard University 官方课程资料进行中文整理，复用部分查询示例和插图；图片来源见[图片说明](images/README.md)，完整示例见[课堂源码](../lecture-source/README.md)。课程材料及本文改编内容按[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)；SQLite 文档用于核对语义。
+本文依据 CS50 / Harvard University 官方课程资料进行中文整理，复用部分查询示例和插图；SQLite 文档用于核对语义。
 
-[^course]: [CS50 SQL · Week 0 官方笔记](https://cs50.harvard.edu/sql/notes/0/)
-[^keywords]: [SQLite · SQL Keywords](https://www.sqlite.org/lang_keywords.html)
-[^select]: [SQLite · SELECT](https://www.sqlite.org/lang_select.html)
-[^expressions]: [SQLite · SQL Language Expressions](https://www.sqlite.org/lang_expr.html)
-[^datatype]: [SQLite · Datatypes：文本比较规则](https://www.sqlite.org/datatype3.html#collating_sequences)
-[^aggregate]: [SQLite · Built-in Aggregate Functions](https://www.sqlite.org/lang_aggfunc.html)
-[^bare]: SQLite 对聚合查询的裸列（未聚合、未分组的列）有特殊取值规则，仍不能据此取得全部并列记录，见 [SELECT · Bare columns](https://www.sqlite.org/lang_select.html#bareagg)。
-[^functions]: [SQLite · Built-in Scalar SQL Functions](https://www.sqlite.org/lang_corefunc.html)
-[^cli]: [SQLite · Command Line Shell](https://www.sqlite.org/cli.html)
-[^date]: [SQLite · Date And Time Functions](https://www.sqlite.org/lang_datefunc.html)
+- 本地资料：[课堂源码](../lecture-source/README.md)、[图片来源说明](images/README.md)。
+- 署名与许可：课程材料及本文改编内容按[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+
+参考文档：
+
+- [CS50 SQL · Week 0 官方笔记](https://cs50.harvard.edu/sql/notes/0/)
+- [SQLite · SQL Keywords](https://www.sqlite.org/lang_keywords.html)
+- [SQLite · SELECT](https://www.sqlite.org/lang_select.html)
+- [SQLite · SQL Language Expressions](https://www.sqlite.org/lang_expr.html)
+- [SQLite · Datatypes：文本比较规则](https://www.sqlite.org/datatype3.html#collating_sequences)
+- [SQLite · Built-in Aggregate Functions](https://www.sqlite.org/lang_aggfunc.html)
+- [SQLite · Built-in Scalar SQL Functions](https://www.sqlite.org/lang_corefunc.html)
+- [SQLite · Command Line Shell](https://www.sqlite.org/cli.html)
+- [SQLite · Date And Time Functions](https://www.sqlite.org/lang_datefunc.html)

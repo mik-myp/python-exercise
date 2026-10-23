@@ -36,57 +36,38 @@ sqlite3 -readonly longlist.db
 
 点命令不加分号，SQL 以分号结束。**本周 `longlist.db` 是多表版，与 Week 0 不同。**
 
-图书数据库包含以下表：
+图书数据库的常用字段：
 
-| 表 | 作用 | 本周常用列 |
+| 表 | 字段 | 含义 |
 |---|---|---|
-| `books` | 图书 | `id`、`title`、`publisher_id`、`year` |
-| `authors` | 作者 | `id`、`name` |
-| `authored` | 记录哪位作者写了哪本书 | `author_id`、`book_id` |
-| `publishers` | 出版社 | `id`、`publisher` |
-| `translators` | 译者 | `id`、`name` |
-| `translated` | 记录哪位译者翻译了哪本书 | `translator_id`、`book_id` |
-| `ratings` | 每一条评分记录 | `book_id`、`rating` |
+| `books` | `id` | 图书编号 |
+| `books` | `title` | 书名 |
+| `books` | `publisher_id` | 出版社编号 |
+| `books` | `year` | 入围年份 |
+| `authors` | `id` | 作者编号 |
+| `authors` | `name` | 作者姓名 |
+| `authored` | `author_id` | 创作关系中的作者编号 |
+| `authored` | `book_id` | 创作关系中的图书编号 |
+| `publishers` | `id` | 出版社编号 |
+| `publishers` | `publisher` | 出版社名称 |
+| `translators` | `id` | 译者编号 |
+| `translators` | `name` | 译者姓名 |
+| `translated` | `translator_id` | 翻译关系中的译者编号 |
+| `translated` | `book_id` | 翻译关系中的图书编号 |
+| `ratings` | `book_id` | 本条评分对应的图书编号 |
+| `ratings` | `rating` | 本条评分的分值 |
 
 `books.year` 是入围年份；`ratings` 一行是一条评分。本周重新统计评分，与 Week 0 的现成分数不保证相同。
 
-## 从题意确定结果中一行的含义
-
-**先确定最终一行代表什么**，再选来源、筛选、关联或统计：
-
-| 需求 | 结果中一行代表什么 | 需要解决的问题 |
-|---|---|---|
-| 查看一本书的各条评分 | 一条评分记录 | 找到图书编号并筛选评分 |
-| 在评分旁边显示书名 | 一条评分与其图书的匹配组合 | 关联两张表中的信息 |
-| 查看所有评分的整体平均值 | 全部评分的一个统计结果 | 对输入的多行聚合 |
-| 查看每本书的平均分 | 一本书的一个统计结果 | 按图书分组，再分别聚合 |
-| 查两位译者都参与翻译的图书 | 一份合作图书名单中的一本书 | 分别得到名单，再比较共同编号 |
-
-这些操作可以组合。“涉及两张表”不必然要连接，“每本书”也不必然要分组。
-
 ## 一对一、一对多与多对多
 
-关系描述一个对象能对应多少个另一类对象，取决于业务规则，而非当前恰好有几行。
+关系描述一个对象能对应多少个另一类对象，取决于业务规则，而非当前恰好有几行。先看两边允许的最多数量：
 
-### 一对一
-
-一对一（one-to-one）：双方各至多对应一个。图中假设一位作者只写一本书、一本书只有一位作者。
-
-<a href="images/one-to-one.png"><img src="images/one-to-one.png" alt="一对一示意：一位作者对应一本书，一本书对应一位作者" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
-
-`author` 是作者，`book` 是图书；这是关系演示，是否允许缺少对象还要读 ER 图符号。
-
-### 一对多
-
-一对多（one-to-many）：一方可对应多个，反向至多一个。图中假设作者可写多本书，每本书只有一位作者。
-
-<a href="images/one-to-many.png"><img src="images/one-to-many.png" alt="一对多示意：同一位作者对应多本图书" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
-
-本库的出版社与图书也是一对多：`books.publisher_id` 指向所属出版社。
-
-### 多对多
-
-多对多（many-to-many）：双方都可对应多个。作者可写多本书，一本书也可由多位作者合著。
+| 关系 | 含义 | 例子或假设 |
+|---|---|---|
+| 一对一（one-to-one） | 双方各至多对应一个 | 假设一位作者只写一本书、每本书只有一位作者 |
+| 一对多（one-to-many） | 一方可对应多个，反向至多一个 | 本库一家出版社可对应多本书，每本书归属一家出版社 |
+| 多对多（many-to-many） | 双方都可对应多个 | 本库作者可写多本书，一本书可有多位作者 |
 
 <a href="images/many-to-many.png"><img src="images/many-to-many.png" alt="多对多示意：作者可以创作多本书，图书也可以由多位作者合著" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
@@ -109,10 +90,6 @@ ER 图（实体关系图）画出对象与关系。乌鸦脚表示法用线端�
 
 **从一个实体出发，读另一端的符号**：作者出发看图书端，问的是“一位作者能对应几本书”；反向再读一次。
 
-下图两端均为“一或多”，表示双方都至少有一个关联对象。
-
-<a href="images/er-many-to-many.png"><img src="images/er-many-to-many.png" alt="作者与图书的两端都是一或多，表示每位作者至少对应一本书，每本书至少对应一位作者" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
-
 本周图书数据库的关系概览如下：
 
 <a href="images/longlist-er.png"><img src="images/longlist-er.png" alt="图书数据库的 ER 图：作者、出版社、译者、图书和评分之间的关系" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
@@ -128,34 +105,18 @@ ER 图表达设计意图，实际约束看 `.schema`；Week 2 再学习如何定
 
 ## 键：通过标识符建立联系
 
-### 主键
-
 **主键**（primary key）唯一标识一条记录，如 `books.id`、`authors.id`。不一定叫 `id`，也可以由多列组成。
 
 ISBN 标识出版版本；本库实际主键是 `books.id`，不是 `isbn`。
-
-### 外键
 
 **外键**（foreign key）引用另一表（也可同表）受唯一性约束的键；本周主要引用主键：
 
 - `books.publisher_id` 引用 `publishers.id`。
 - `ratings.book_id` 引用 `books.id`。
 
-外键值可重复；**列同名不自动关联，异名也能关联**。用 `.schema` 核对定义。[^foreignkeys]
-
-<a href="images/books-ratings-keys.jpg"><img src="images/books-ratings-keys.jpg" alt="图书与评分通过图书标识符关联，一本书可以对应多条评分" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
-
-图用 ISBN 演示；本库对应的是 `books.id` 与 `ratings.book_id`，必须比较同一种标识。
-
-### 关联表
+外键值可重复；**列同名不自动关联，异名也能关联**。用 `.schema` 核对定义。
 
 **关联表**（junction table）把多对多拆成两个一对多；`authored` 每行是一组作者与图书的关系：
-
-```sql
-SELECT "author_id", "book_id"
-FROM "authored"
-LIMIT 5;
-```
 
 <a href="images/authored-junction.jpg"><img src="images/authored-junction.jpg" alt="authored 关联表分别保存作者和图书的标识符，用于表达多对多关系" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
@@ -163,7 +124,7 @@ LIMIT 5;
 
 ## 子查询：把一次查询的结果用于另一次查询
 
-**子查询**把一次查询的结果用于另一次查询。先看它提供一个值、一列名单，还是多列表，再看外层如何使用。
+**子查询**把一次查询的结果用于另一次查询。本节先看“提供一个值”，下一节再看“提供一列名单”。
 
 查 Fitzcarraldo Editions 的图书：先从 `publishers` 取得编号。
 
@@ -185,7 +146,12 @@ WHERE "publisher_id" = (
 );
 ```
 
-**一个编号可对应多本书**；子查询只提供条件值，不把外层压缩成一行。这是读法，不是执行顺序保证。
+这条查询从内向外读：
+
+1. 从 `publishers` 查到出版社编号 `5`。
+2. 用这个编号筛选 `books.publisher_id`，返回相应图书的书名。
+
+**一个编号可对应多本书**；内层只提供筛选值，外层仍返回图书明细。
 
 要最新入围年份的**全部**图书，先求年份最大值，再筛选明细：
 
@@ -225,13 +191,15 @@ WHERE "book_id" = (
 
 第一条一行一条评分，第二条汇总成一行；**是否聚合看外层操作，不看有没有子查询**。无评分时，平均值为 `NULL`。
 
-**`=` 后的标量子查询应提供一个值**，不能默认姓名、书名唯一。SQLite 对零行取 `NULL`、多行取第一行；不要靠此丢弃候选，可能多值时用 `IN`。[^expressions]
+> **注意：`=` 后的子查询应提供一个值。** 不能默认姓名、书名唯一；可能有多个候选值时，用下一节的 `IN`，避免在 SQLite 中只取到第一条候选。
 
 [子查询源码](../lecture-source/nested.sql)使用的部分书名、出版社与笔记不同，查询结构相同。
 
 ## IN：匹配子查询返回的多个值
 
 **`IN` 判断当前值是否属于名单**；后面的子查询应返回一列，可有多行。
+
+名单也可以直接写出，例如 `"year" IN (2022, 2023)` 等价于两项等值条件用 `OR` 连接；`NOT IN` 表示不在名单中。
 
 查询 Fernanda Melchor 创作的所有图书：
 
@@ -277,9 +245,9 @@ WHERE "id" IN (
 
 当前恰好一位作者；`IN` 仍保留“查全部”的语义。
 
-**名单中同一编号重复，不会让 `IN` 的外层行重复**；`JOIN` 则输出匹配组合。`NOT IN` 的名单含 `NULL` 时，未匹配值也可能被排除。[^expressions]
+**名单中同一编号重复，不会让 `IN` 的外层行重复**；`JOIN` 则输出匹配组合。
 
-`FROM (子查询)` 提供可有多列的表状结果，后面的独立排名会用到。
+> **注意：** `NOT IN` 的名单含 `NULL` 时，未匹配值也可能被排除。
 
 ## JOIN：按条件把记录关联起来
 
@@ -297,7 +265,14 @@ WHERE "id" IN (
 sqlite3 -readonly sea_lions.db
 ```
 
-`sea_lions` 保存 `id`、`name`（名字）、`species`（物种）；`migrations` 保存相应编号的 `distance`（距离）、`days`（天数）。
+| 表 | 字段 | 含义 |
+|---|---|---|
+| `sea_lions` | `id` | 海狮编号 |
+| `sea_lions` | `name` | 名字 |
+| `sea_lions` | `species` | 物种 |
+| `migrations` | `id` | 用于匹配海狮的编号 |
+| `migrations` | `distance` | 迁徙距离 |
+| `migrations` | `days` | 迁徙天数 |
 
 <a href="images/sea-lions-tables.jpg"><img src="images/sea-lions-tables.jpg" alt="海狮数据库两张表：sea_lions 记录海狮资料，migrations 记录迁徙信息，id 用于匹配" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
@@ -323,7 +298,7 @@ INNER JOIN "migrations"
     ON "migrations"."id" = "sea_lions"."id";
 ```
 
-连接不改原表，也不要求字段同名，关键是匹配条件正确。[^select]
+连接不改原表，也不要求字段同名，关键是匹配条件正确。
 
 ### LEFT、RIGHT 与 FULL JOIN：保留未匹配记录
 
@@ -356,11 +331,7 @@ FULL JOIN "migrations"
 
 左、右按 `JOIN` 前后区分。外连接的 `OUTER` 可省略，如 `LEFT OUTER JOIN`。
 
-SQLite 自 **3.39.0（2022-06-25）** 支持 `RIGHT`、`FULL JOIN`；终端与 Navicat 的引擎版本可能不同，可执行下式确认。[^rightfull]
-
-```sql
-SELECT SQLITE_VERSION();
-```
+`RIGHT`、`FULL JOIN` 需要 SQLite 3.39.0 及以上；不同工具的连接引擎可能不同。
 
 ### NATURAL JOIN：按全部同名列自动匹配
 
@@ -372,7 +343,7 @@ NATURAL JOIN "migrations";
 
 目前仅 `id` 同名，因此返回 5 行、5 列，共同的 `id` 只显示一次。
 
-**它匹配全部同名列**；新增同名列就会改变条件，明确关系时优先写 `JOIN ... ON ...`。[^select]
+**它匹配全部同名列**；新增同名列就会改变条件，明确关系时优先写 `JOIN ... ON ...`。
 
 ### ON 与 WHERE：匹配条件和结果筛选
 
@@ -394,9 +365,9 @@ LEFT JOIN "migrations"
 WHERE "migrations"."distance" > 1500;
 ```
 
-第一条保留全部 6 只海狮，不满足距离条件的右侧补 `NULL`；第二条仅剩 Spot、Mabel，补空行也被 `WHERE` 排除。[^select]
+第一条保留全部 6 只海狮，不满足距离条件的右侧补 `NULL`；第二条仅剩 Spot、Mabel，补空行也被 `WHERE` 排除。
 
-[连接源码](../lecture-source/joins.sql)。
+源码：[连接](../lecture-source/joins.sql)。
 
 ### 一对多连接：图书与评分
 
@@ -415,9 +386,9 @@ ORDER BY "r"."rating" DESC;
 
 返回 `Boulder` 的 2,779 条评分，前三行均为 `1 | Boulder | 5`；相同显示值可以来自不同评分记录。
 
-**一对多连接会让同一本书出现多次**；先确认要评分明细还是图书名单，再决定是否聚合、去重。[^select]
+**一对多连接会让同一本书出现多次**；先确认要评分明细还是图书名单，再决定是否聚合、去重。
 
-**同一对象、同一年是匹配条件，不是分组要求。** 多个条件用 `ON ... AND ...`；只有需要汇总时才考虑 `GROUP BY`。
+> **注意：同一对象、同一年是匹配条件，不是分组要求。** 多个条件用 `ON ... AND ...`；只有需要汇总时才考虑 `GROUP BY`。
 
 假设 A、B 各有对象 `1` 在 2000、2001 年的记录，仅按编号连接会有四种组合：
 
@@ -498,7 +469,7 @@ WHERE "b"."title" = 'Flights';
 | `UNION ALL` | 拼接两边所有行 | 否 |
 | `EXCEPT` | 左边有、右边没有的行 | 是 |
 
-两边列数相同，按位置比较同类信息，不按列名对齐；整条语句末尾才加分号。最终排序、截取写在末尾；各自排名需先封装子查询。[^select]
+两边列数相同，按位置比较同类信息，不按列名对齐；整条语句末尾才加分号。`ORDER BY`、`LIMIT` 写在整条集合查询末尾，作用于组合后的结果。
 
 ### INTERSECT：交集
 
@@ -551,7 +522,7 @@ WHERE "id" IN (
 
 **同一行 `AND` 不等于跨记录交集**：一行 `translated` 只有一位译者，不能同时等于两人的编号；这里要同一本书分别出现在两人的关系记录中。
 
-### UNION 与 UNION ALL：并集与保留重复的拼接
+### UNION：合并名单并去重
 
 <a href="images/sets-union.png"><img src="images/sets-union.png" alt="作者和译者两个集合的全部区域，包含重合部分" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
@@ -562,16 +533,9 @@ FROM "translators"
 UNION
 SELECT "name"
 FROM "authors";
-
--- 保留每个来源的行，两个来源共有的姓名会出现多次
-SELECT "name"
-FROM "translators"
-UNION ALL
-SELECT "name"
-FROM "authors";
 ```
 
-**去重比较整行值**：多选一列，比较对象就变了。
+改为 `UNION ALL` 会保留两边的全部行及重复值。**去重比较整行值**：多选一列，比较对象就变了。
 
 ```sql
 SELECT 'author' AS "profession", "name"
@@ -597,9 +561,9 @@ FROM "translators";
 
 左减右；交换两边就变成只在译者表中出现的姓名。
 
-集合比较把两个 `NULL` 视为相同，与 `WHERE` 的普通等值比较不同；需要顺序仍要 `ORDER BY`。[^select]
+需要指定结果顺序时，在末尾加 `ORDER BY`。
 
-[集合源码](../lecture-source/sets.sql)。
+源码：[集合运算](../lecture-source/sets.sql)。
 
 ## GROUP BY：分别汇总每一组
 
@@ -624,7 +588,7 @@ ORDER BY "book_id" ASC;
 返回 78 组；下表用书名、条数帮助读结果，SQL 只输出编号和未舍入平均分。
 
 | 图书编号 | 对应图书 | 参加统计的评分条数 | 平均分（显示两位小数） |
-|---|---|---|---|
+|---:|---|---:|---:|
 | `1` | `Boulder` | 2,779 | `3.77` |
 | `2` | `Whale` | 175 | `3.97` |
 
@@ -643,7 +607,7 @@ FROM "ratings"
 GROUP BY "book_id";
 ```
 
-`COUNT(*)` 数组内行，`COUNT(rating)` 数非空评分，`AVG` 跳过空值。**评分表中不存在的图书，不会自动生成组**；需从图书表左连接。[^aggregate]
+`COUNT(*)` 数组内行，`COUNT(rating)` 数非空评分，`AVG` 跳过空值。**评分表中不存在的图书，不会自动生成组**；需从图书表左连接。
 
 按编号避免合并同名书；“每家出版社每年”则按 `publisher_id, year` 的组合分组。分组键定义统计单位，连接条件定义配对规则。
 
@@ -661,7 +625,7 @@ ORDER BY "average rating" DESC, "book_id" ASC;
 
 判断用未舍入的平均值，`ROUND` 只控制显示；按显示值降序，同值按编号。
 
-SQLite 允许 `HAVING` 使用本例别名，但别名是舍入后的值：如 `4.004 → 4.00`，便不再大于 4。按题意决定比较口径。[^select]
+不要把按原始平均值筛选改成按舍入值筛选，例如 `4.004` 舍入后为 `4.00`，边界结果会改变。
 
 ### WHERE 与 HAVING 的分工
 
@@ -688,25 +652,15 @@ ORDER BY "average rating" DESC, "b"."id" ASC;
 | `HAVING AVG(rating) > 4` | 5、3 → 平均 4 | 整组被排除 |
 | `WHERE rating > 4` 后求平均 | 5 → 平均 5 | 已改变样本 |
 
-完整查询中各操作的职责：
-
-| 需求中的信息 | 对应操作 | 结果含义 |
-|---|---|---|
-| 返回书名和评分统计 | 关联 `books`、`ratings` | 每条评分带上所属图书信息 |
-| 仅限 2023 年入围图书 | `WHERE b.year = 2023` | 限定参加统计的评分所属图书 |
-| 每本书一个平均分 | `GROUP BY` 与 `AVG` | 每组产生一本书的统计 |
-| 整本书平均分大于 4 | `HAVING` | 保留符合要求的统计组 |
-| 平均分降序，同分按编号 | `ORDER BY` | 安排最终结果顺序 |
-
 当前得到 3 行：
 
 | id | title | average rating |
-|---|---|---|
+|---:|---|---:|
 | 11 | Still Born | 4.14 |
 | 5 | Time Shelter | 4.06 |
 | 10 | Pyre | 4.04 |
 
-**结果中的非聚合列应属于分组依据**。本例按编号和书名分组；避免依赖 SQLite 对未分组、未聚合列的宽松取值规则。[^select]
+**结果中的非聚合列应属于分组依据**。本例按编号和书名分组；避免依赖 SQLite 对未分组、未聚合列的宽松取值规则。
 
 ### 左连接后的计数
 
@@ -721,50 +675,12 @@ GROUP BY "b"."id", "b"."title"
 ORDER BY "b"."id" ASC;
 ```
 
-无匹配时：`COUNT(r.book_id) = 0`；`COUNT(*) = 1`，后者把左连接保留的补空行也算入。
+无匹配时，两种计数的区别：
 
-[分组源码](../lecture-source/groups.sql)。
+- `COUNT(r.book_id) = 0`：只统计非空的图书编号。
+- `COUNT(*) = 1`：把左连接保留的补空行也算入。
 
-## 独立选出两份前十名单，再求交集
-
-找同时进入“入围年份最新前十”和“书名字母顺序最靠前十本”的书：**先各自选十本，再取交集**。
-
-两份名单按各自排名的编号如下，加粗为共同图书：
-
-| 名单 | 各自选出的十个图书编号 |
-|---|---|
-| 入围年份最新 | **12**、**1**、6、7、13、10、4、11、8、3 |
-| 书名字母顺序最靠前 | 22、**12**、23、30、53、31、**1**、54、26、77 |
-
-```sql
-SELECT "id", "title"
-FROM (
-    SELECT "id", "title", "year"
-    FROM "books"
-    ORDER BY "year" DESC, "title" ASC, "id" ASC
-    LIMIT 10
-)
-INTERSECT
-SELECT "id", "title"
-FROM (
-    SELECT "id", "title"
-    FROM "books"
-    ORDER BY "title" ASC, "id" ASC
-    LIMIT 10
-)
-ORDER BY "title" ASC, "id" ASC;
-```
-
-`FROM` 子查询各自选出十本；外层只取 `id, title` 比较，内层的年份不参与交集。计算得分或成本排名时也可这样处理。
-
-当前交集为：
-
-| id | title |
-|---|---|
-| 12 | A System So Magnificent It Is Blinding |
-| 1 | Boulder |
-
-末尾排序只安排交集结果。**各自前十的 `ORDER BY`、`LIMIT` 要放进各自子查询**，不能直接写在 `INTERSECT` 两边。[^select]
+源码：[分组](../lecture-source/groups.sql)。
 
 ## 多表与分组查询的书写顺序
 
@@ -776,10 +692,17 @@ FROM 来源表
 [GROUP BY 分组列]
 [HAVING 组条件]
 [ORDER BY 排序项]
-[LIMIT 行数 [OFFSET 跳过行数]];
+[LIMIT 行数];
 ```
 
-逻辑读法：来源与连接 → 筛行 → 分组聚合 → 筛组 → 选列、去重 → 排序、截取。**不代表实际执行步骤**。
+逻辑上按以下顺序理解，**不代表数据库实际执行步骤**：
+
+1. 确定来源表，按 `ON` 条件连接。
+2. 用 `WHERE` 筛选输入行。
+3. 按 `GROUP BY` 分组并聚合。
+4. 用 `HAVING` 筛选统计组。
+5. 选择输出列，按需用 `DISTINCT` 去重。
+6. 用 `ORDER BY` 排序，再用 `LIMIT` 截取。
 
 ## 从一道题组织查询步骤
 
@@ -792,20 +715,23 @@ FROM 来源表
 | 筛输入行 / 筛统计组 | `WHERE` / `HAVING` | 是否提前丢掉不该丢的样本 |
 | 需要相关字段或匹配明细 | `JOIN ... ON ...` | 条件是否完整，行数是否扩展 |
 | 只判断是否在名单 | `IN (子查询)` | 是否只需成员筛选 |
-| 需要另一查询提供值、名单或表 | 子查询 | 输出形态与外层用法是否匹配 |
+| 筛选值依赖另一查询 | 子查询 | 内层提供一个值还是一列名单 |
 | 比较两份结果 | 集合运算 | 是否只选了要比较的身份字段 |
 
-后续：Week 2 定义表和约束；Week 4 视图、CTE；Week 5 索引与执行计划。
+建表和定义约束见 [Week 2 笔记](../../week-2/notes/note.md)。
 
 ## 官方资料
 
-本文依据 CS50 / Harvard University 的课程笔记与源码进行中文整理，复用部分查询和插图，并补充理解当前主题所需的 SQLite 语义。图片原文与来源见[图片说明](images/README.md)，完整本地示例见[课堂源码](../lecture-source/README.md)。课程材料及本文改编内容按[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)；SQLite 文档作为语义核对资料。
+本文依据 CS50 / Harvard University 的课程笔记与源码进行中文整理，复用部分查询和插图，并补充理解当前主题所需的 SQLite 语义。
+
+- 本地资料：[课堂源码](../lecture-source/README.md)、[图片来源说明](images/README.md)。
+- 署名与许可：课程材料及本文改编内容按[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+
+参考文档：
 
 - [CS50 SQL · Week 1 官方笔记](https://cs50.harvard.edu/sql/notes/1/)
-- 后续范围核对：[Week 2](https://cs50.harvard.edu/sql/notes/2/)、[Week 3](https://cs50.harvard.edu/sql/notes/3/)、[Week 4](https://cs50.harvard.edu/sql/notes/4/)、[Week 5](https://cs50.harvard.edu/sql/notes/5/)、[Week 6](https://cs50.harvard.edu/sql/notes/6/)。
-
-[^select]: [SQLite · SELECT：连接、集合、分组与未分组列](https://www.sqlite.org/lang_select.html)
-[^expressions]: [SQLite · SQL Language Expressions：子查询与 IN](https://www.sqlite.org/lang_expr.html)
-[^aggregate]: [SQLite · Built-in Aggregate Functions](https://www.sqlite.org/lang_aggfunc.html)
-[^foreignkeys]: [SQLite · Foreign Key Support](https://www.sqlite.org/foreignkeys.html)
-[^rightfull]: [SQLite 3.39.0 发布说明](https://www.sqlite.org/releaselog/3_39_0.html)
+- [SQLite · SELECT：连接、集合、分组与未分组列](https://www.sqlite.org/lang_select.html)
+- [SQLite · SQL Language Expressions：子查询与 IN](https://www.sqlite.org/lang_expr.html)
+- [SQLite · Built-in Aggregate Functions](https://www.sqlite.org/lang_aggfunc.html)
+- [SQLite · Foreign Key Support](https://www.sqlite.org/foreignkeys.html)
+- [SQLite 3.39.0 发布说明](https://www.sqlite.org/releaselog/3_39_0.html)

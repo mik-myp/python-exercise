@@ -1,0 +1,11 @@
+-- ### 4. 达成计划且自评合格的 SQL 时段（AI 原创）
+--
+-- - **一行代表**：一次学习时段；同一学习者可出现多行。
+-- - **输出列及顺序**：`session_id` → `learner` → `actual_minutes` → `quality`；同名原字段直接输出，改名与计算列按上述别名输出。
+-- - **筛选与计算**：topic 必须是 SQL，actual_minutes 至少等于该行 planned_minutes，并且 quality 至少为 4.0，均计入相等边界。id 别名 session_id。
+-- - **NULL 与零值**：actual_minutes 或 quality 为 NULL 排除；pages_read 未知不影响。
+-- - **排序与范围**：actual_minutes 降序，同值 session_id 升序；不限数量。
+-- - **固定数据下的预期形状**：6 行 × 4 列（AI 本地验证值，仅提示形状，不能代替完整结果检查）。
+--
+-- 请在下方自行作答：
+

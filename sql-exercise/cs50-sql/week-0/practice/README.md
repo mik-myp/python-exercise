@@ -20,7 +20,7 @@
 
 知识对齐 [CS50 SQL Week 0 官方笔记](https://cs50.harvard.edu/sql/notes/0/)；官方仅作范围依据，情境与数据独立设计。
 
-只练单表 SELECT、WHERE、AND/OR/NOT、常量 IN、NULL、LIKE、BETWEEN、ORDER BY、LIMIT/OFFSET、别名、逐行表达式、COUNT/SUM/AVG/MIN/MAX、ROUND、DISTINCT。不使用 JOIN、GROUP BY、HAVING、子查询、集合操作、WITH 或窗口函数。建表与写入是给定的输入脚手架，不是设计题或待作答内容。
+只练单表 SELECT、WHERE、AND/OR/NOT、NULL、LIKE、BETWEEN、ORDER BY、LIMIT、别名、逐行表达式、COUNT/SUM/AVG/MIN/MAX、ROUND、DISTINCT。不使用 IN、JOIN、GROUP BY、HAVING、子查询、集合操作、WITH、OFFSET 或窗口函数。建表与写入是给定的输入脚手架，不是设计题或待作答内容。
 
 每套包含 `setup.sql`、`self-test.sql`、`README.md` 与仅含中文题意注释的 `1.sql`～`8.sql`。每题写一条只读查询，要求的行含义、字段顺序、别名、英文筛选原值、NULL、排序、范围均见对应文件。数据里的英文名字是虚构数据，不是人物资料。
 

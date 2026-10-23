@@ -2,7 +2,9 @@
 
 ## 数据库、SQL 与结果中的一行
 
-关系型数据库用表组织数据：**一行是一条记录，一列是一个属性**。SQL（结构化查询语言）用于操作数据，本周学习其中的查询。
+关系型数据库用表组织数据：**一行是一条记录，一列是一个属性**。
+
+SQL（结构化查询语言）用于操作数据，本周学习其中的查询。
 
 <a href="images/book-table.jpg"><img src="images/book-table.jpg" alt="图书表中每行记录一本书，title 和 author 列分别记录书名和作者" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
@@ -30,7 +32,9 @@ cd sql-exercise/cs50-sql/week-0/lecture-source
 sqlite3 -readonly longlist.db
 ```
 
-`-readonly` 只读打开。本周 `longlist.db` 是单表版，与 Week 1 结构不同；见[课堂资料](../lecture-source/README.md)。
+`-readonly` 只读打开。
+
+本周 `longlist.db` 是单表版，与 Week 1 结构不同；见[课堂资料](../lecture-source/README.md)。
 
 ```text
 .headers on
@@ -76,7 +80,9 @@ sqlite3 -readonly longlist.db
 | 数字 | 不加引号 | `2023`、`4.0` |
 | 关键字、函数名 | 统一大写 | `SELECT`、`COUNT` |
 
-**`"title"` 读取列值，`'title'` 是固定文本。** 关键字不区分大小写；字符串比较取决于比较规则。
+**`"title"` 读取列值，`'title'` 是固定文本。**
+
+关键字不区分大小写，字符串比较则取决于比较规则。
 
 ## SELECT、FROM 与 LIMIT：选列和截取明细
 
@@ -128,13 +134,15 @@ WHERE "year" = 2023;
 |---|---|
 | `=` | 等于 |
 | `!=`、`<>` | 不等于 |
-| `<`、`>` | 小于、大于，不含相等 |
-| `<=`、`>=` | 小于等于、大于等于 |
+| `<` | 小于 |
+| `>` | 大于 |
+| `<=` | 小于等于 |
+| `>=` | 大于等于 |
 | `AND` | 两个条件都为真 |
 | `OR` | 至少一个条件为真 |
 | `NOT` | 对条件取反 |
 
-要查仅 2022 年或 2023 年入围、且不是精装的书：
+查询仅 2022 年或 2023 年入围、且不是精装的书：
 
 ```sql
 SELECT "title", "year", "format"
@@ -153,7 +161,10 @@ WHERE ("year" = 2022 OR "year" = 2023)
 
 ## NULL：判断有没有记录值
 
-**`NULL`** 表示缺失、未知或不适用，不等于 `0` 或空字符串 `''`。检查缺失用 **`IS NULL`**，检查有值用 **`IS NOT NULL`**：
+**`NULL`** 表示缺失、未知或不适用，不等于 `0` 或空字符串 `''`。
+
+- 检查缺失用 **`IS NULL`**
+- 检查有值用 **`IS NOT NULL`**
 
 ```sql
 SELECT "title", "translator"
@@ -173,7 +184,9 @@ WHERE "translator" IS NOT NULL;
 | The Enlightenment of The Greengage Tree | NULL |
 | The Perfect Nine | NULL |
 
-这里只能说“未记录译者”，不能断言现实中没有译者；第二条返回另 76 本书。命令行可能把 `NULL` 显示为空白。
+这里只能说“未记录译者”，不能断言现实中没有译者。
+
+第二条返回另 76 本书。命令行可能把 `NULL` 显示为空白。
 
 > **注意：`= NULL`、`!= NULL` 都不能判断缺失。** 未知值也不会因取反就变成真，因此 `!= 'hardcover'` 也会排除装帧缺失的行。
 
@@ -210,7 +223,11 @@ WHERE "title" LIKE 'P_re';
 
 第二条查询 `LIKE 'P_re'` 返回 `Pyre`。
 
-空格参与匹配；`'The%'` 也可能匹配 Their，`'%love%'` 不要求 love 是独立单词。SQLite 内置 `LIKE` 默认只对 ASCII 英文字母忽略大小写。
+空格参与匹配。
+
+`'The%'` 也可能匹配 Their，`'%love%'` 不要求 love 是独立单词。
+
+SQLite 内置 `LIKE` 默认只对 ASCII 英文字母忽略大小写。
 
 源码：[LIKE](../lecture-source/4-LIKE.sql)。
 
@@ -224,7 +241,7 @@ FROM "longlist"
 WHERE "year" BETWEEN 2019 AND 2022;
 ```
 
-仅 2019 年或 2022 年应写成 `"year" = 2019 OR "year" = 2022`。`< 300` 不含 300，“至少”用 `>=`。
+仅 2019 年或 2022 年应写成 `"year" = 2019 OR "year" = 2022`。
 
 ```sql
 SELECT "title", "rating", "votes"
@@ -251,7 +268,9 @@ ORDER BY "published", "title", "isbn";
 
 ## ORDER BY：排序后截取
 
-**`ORDER BY`** 指定先后，`ASC` 升序（默认），`DESC` 降序；多项从左到右比较，前项相同才比较后项。
+**`ORDER BY`** 指定先后，`ASC` 升序（默认），`DESC` 降序；
+
+多项从左到右比较，前项相同才比较后项。
 
 ```sql
 SELECT "title", "rating", "votes"
@@ -268,15 +287,17 @@ LIMIT 10;
 | A New Name: Septology VI-VII | 4.5 | 479 |
 | The Other Name: Septology I-II | 4.19 | 1245 |
 
-**方向分别生效**：`ORDER BY "rating", "votes" DESC` 是评分升序、票数降序。`LIMIT 10` 可能截断并列，不是前十个不同评分。
+**方向分别生效**：`ORDER BY "rating", "votes" DESC` 是评分升序、票数降序。
 
-排序只重排明细；本例用书名、ISBN 决定同值顺序。文本按比较规则排序，不等于自然语言中的拼音或读音顺序。
+`LIMIT 10` 可能截断并列，不是前十个不同评分。
 
 源码：[ORDER BY](../lecture-source/8-ORDER%20BY.sql)。
 
 ## 逐行表达式与 AS：计算每本书的值
 
-**表达式**计算值；`ROUND(数值, 位数)` 四舍五入。逐本舍入评分，仍保留书籍明细：
+**表达式**计算值；`ROUND(数值, 位数)` 四舍五入。
+
+逐本舍入评分，仍保留书籍明细：
 
 ```sql
 SELECT "title", "rating", ROUND("rating", 1) AS "rounded_rating"
@@ -292,7 +313,9 @@ LIMIT 3;
 | Boulder | 3.77 | 3.8 |
 | Is Mother Dead | 3.76 | 3.8 |
 
-**`ROUND` 不合并行**，去掉 `LIMIT` 仍有 13 行。`AS` 给结果列起别名，不改原表；舍入后的数值不保证固定显示尾随零。
+**`ROUND` 不合并行**，去掉 `LIMIT` 仍有 13 行。
+
+`AS` 给结果列起别名，不改原表；舍入后的数值不保证固定显示尾随零。
 
 ## 聚合：统计一批书
 
@@ -301,7 +324,8 @@ LIMIT 3;
 | 函数 | 统计对象 | 没有可统计值时 |
 |---|---|---|
 | `AVG(列)` | 非空数值的平均值 | `NULL` |
-| `MIN(列)`、`MAX(列)` | 非空值中的最小、最大值 | `NULL` |
+| `MIN(列)` | 非空值中的最小值 | `NULL` |
+| `MAX(列)` | 非空值中的最大值 | `NULL` |
 | `SUM(列)` | 非空数值的总和 | `NULL` |
 | `COUNT(*)` | 全部记录 | `0` |
 | `COUNT(列)` | 该列非空的记录，重复值照计 | `0` |
@@ -319,7 +343,9 @@ WHERE "year" = 2023;
 
 全表平均约 `3.7537`；第二条先选出 2023 年的 13 本书，再求平均、舍入，得到一行 `3.79`。
 
-**`WHERE` 决定样本，`LIMIT` 截取结果**；加 `LIMIT 3` 不会只算三本。`AVG` 跳过空值，不按票数自动加权。
+**`WHERE` 决定样本，`LIMIT` 截取结果**；
+
+`AVG` 跳过空值，不按票数自动加权。
 
 ### 多项统计与 COUNT 的区别
 
@@ -336,15 +362,17 @@ FROM "longlist";
 |---:|---:|---:|---:|---:|
 | 78 | 76 | 3.05 | 4.52 | 604173 |
 
-`COUNT("translator")` 数有译者信息的书，不是不同译者人数；`SUM("votes")` 加票数，`COUNT("votes")` 只数非空记录。
+`COUNT("translator")` 数有译者信息的书，不是不同译者人数；
 
-无匹配行时，普通明细返回零行；不分组聚合仍返回一行，`COUNT` 为 `0`，表中其他函数为 `NULL`。
+`SUM("votes")` 加票数，`COUNT("votes")` 只数非空记录。
 
 源码：[聚合函数](../lecture-source/9-aggregate.sql)。
 
 ### 最高值与最高记录
 
-要最高评分用 `MAX`；要一本最高评分书的明细，排序取一行：
+**最高值**：要最高评分用 `MAX`；
+
+**最高记录**：要一本最高评分书的明细，排序取一行：
 
 ```sql
 SELECT MAX("rating") AS "highest_rating"
@@ -356,13 +384,15 @@ ORDER BY "rating" DESC, "votes" DESC, "title" ASC, "isbn" ASC
 LIMIT 1;
 ```
 
-第一条返回最高评分 `4.52`；第二条返回一本最高评分书的明细：
+第一条返回最高评分 `4.52`；
+
+第二条返回一本最高评分书的明细：
 
 | title | rating | votes |
 |---|---:|---:|
 | The Eighth Life | 4.52 | 16350 |
 
-**并列时 `LIMIT 1` 只取一本**；全部并列明细将在 Week 1 用子查询处理。
+**并列时 `LIMIT 1` 只取一本**；
 
 ## DISTINCT：明确去重对象
 
@@ -378,7 +408,9 @@ FROM "longlist"
 ORDER BY "year", "publisher";
 ```
 
-得到 33 个出版社、60 个“年份、出版社”组合；同一出版社在不同年份仍是不同组合。去重不统计各出版社的书数。
+得到 33 个出版社、60 个“年份、出版社”组合。
+
+同一出版社在不同年份仍是不同组合。去重不统计各出版社的书数。
 
 要数不同出版社，把 `DISTINCT` 放到 `COUNT` 内部：
 
@@ -393,7 +425,9 @@ FROM "longlist";
 |---:|---:|---:|
 | 78 | 78 | 33 |
 
-依次是记录数、非空值数、不同非空值数。`SELECT DISTINCT COUNT("publisher") FROM "longlist";` 仍得 `78`，因为先计数，再对统计结果去重。
+依次是记录数、非空值数、不同非空值数。
+
+`SELECT DISTINCT COUNT("publisher") FROM "longlist";` 仍得 `78`，因为先计数，再对统计结果去重。
 
 `SELECT DISTINCT` 把多个 `NULL` 合为一行；`COUNT(DISTINCT 列)` 不计 `NULL`。
 
@@ -431,7 +465,7 @@ WHERE "year" = 2023 AND "rating" > 4.0;
 
 **同样的条件，明细保留三本书，聚合汇总成一行。** `> 4.0` 不含恰好 4.0 分。
 
-第二条无需排序、截取书籍：需求已从“显示哪些书”变为“这批书的统计”。分组和多表查询见 [Week 1 笔记](../../week-1/notes/note.md)。
+第二条无需排序、截取书籍：需求已从“显示哪些书”变为“这批书的统计”。
 
 ## 子句书写顺序与逻辑过程
 
@@ -451,9 +485,11 @@ FROM 表
 来源 → 筛选行 → 逐行计算或整体聚合 → 结果去重 → 排序、截取
 ```
 
-**这是理解语义的顺序，不是实际执行步骤**。聚合值不能直接放在 `WHERE` 中筛选；函数内部的 `DISTINCT` 处理该函数的输入。
+**这是理解语义的顺序，不是实际执行步骤**。
 
-## 官方资料
+聚合值不能直接放在 `WHERE` 中筛选。函数内部的 `DISTINCT` 处理该函数的输入。
+
+## 官方资料与许可
 
 本文依据 CS50 / Harvard University 官方课程资料进行中文整理，复用部分查询示例和插图；SQLite 文档用于核对语义。
 

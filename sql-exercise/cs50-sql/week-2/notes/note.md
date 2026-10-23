@@ -59,7 +59,9 @@ CREATE TABLE "riders" (
 .schema riders
 ```
 
-`.schema` 查看全部表的定义；点命令不加分号。建表语句可保存在 `.sql` 文件中，但**修改文件不会自动改变已经建好的表**。
+`.schema` 查看全部表的定义。点命令不加分号。
+
+建表语句可保存在 `.sql` 文件中，但**修改文件不会自动改变已经建好的表**。
 
 源码：[schema0.sql](../lecture-source/schema/schema0.sql)，三张表的起点。
 
@@ -163,7 +165,9 @@ CREATE TABLE "visits" (
 
 箭头表示外键的引用方向，`N` 表示可有多条访问记录。上方两个外键允许重复，否则一个乘客或车站只能出现在一次访问中。
 
-外键检查启用时，非空编号必须找到被引用记录；**外键不自动保证必填，也不会替查询自动完成连接**。本地开启检查的操作见[课堂源码说明](../lecture-source/README.md#阅读时需要区分的规则)。
+外键检查启用时，非空编号必须找到被引用记录。
+
+**外键不自动保证必填，也不会替查询自动完成连接。** 本地开启检查的操作见[课堂源码说明](../lecture-source/README.md#阅读时需要区分的规则)。
 
 ### 复合主键：组合唯一是否符合需求
 
@@ -180,7 +184,9 @@ CREATE TABLE "visits" (
 | 某乘客是否访问过某站 | 合适，每个组合只需一行 |
 | 某乘客每一次到站访问 | 不合适，需要允许同一组合多次出现，可给事件独立编号 |
 
-SQLite 普通表的复合主键列需要必填时，还应显式声明 `NOT NULL`，不能只依赖主键名称推断非空规则。
+SQLite 普通表中，单列非整数主键和复合主键列都可能允许 `NULL`。
+
+需要这些列必填时，应显式声明 `NOT NULL`，不能只依赖主键名称推断非空规则。
 
 ## Column Constraints：限定列的值
 
@@ -279,7 +285,9 @@ ALTER TABLE "swipes" RENAME COLUMN "ttpe" TO "type";
 ALTER TABLE "swipes" DROP COLUMN "type";
 ```
 
-`ttpe` 是课堂故意写错的列名。每步用 `.schema swipes` 看变化；改名不会自动增加刷卡业务所需的其他字段和约束。
+`ttpe` 是课堂故意写错的列名。
+
+每步用 `.schema swipes` 看变化。改名不会自动增加刷卡业务所需的其他字段和约束。
 
 源码：[alter1.sql](../lecture-source/alter/alter1.sql)～[alter3.sql](../lecture-source/alter/alter3.sql)演示前三种操作，删列见官方笔记。
 
@@ -298,7 +306,7 @@ DROP TABLE "swipes";
 
 课堂 `schema0`～`schema7` 开头都有删表语句，是独立演示版本，不是保留旧数据的迁移步骤。复习后进入[官方 Psets](../psets/README.md)，再做[原创持续练习](../practice/README.md)。
 
-## 官方资料
+## 官方资料与许可
 
 本文依据 CS50 / Harvard University 官方课程进行中文整理，复用课堂 SQL 与插图；静态输入及结果对照为本地整理，SQLite 文档用于核对具体行为。
 

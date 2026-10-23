@@ -1,10 +1,18 @@
 # Week 6 · 扩展、方言与访问控制
 
-SQL 的筛选、连接、分组等思路可以沿用，但**数据类型、客户端命令、过程和权限不能只靠替换引号迁移**。SQLite 把数据库嵌入程序；MySQL、PostgreSQL 通常由独立服务管理连接和并发。两类系统都可能利用缓存，不能单凭“服务器使用 RAM”判断哪个查询更快。
+SQL 的筛选、连接、分组等思路可以沿用，但**数据类型、客户端命令、过程和权限不能只靠替换引号迁移**。
+
+SQLite 把数据库嵌入程序。MySQL、PostgreSQL 通常由独立服务管理连接和并发。
+
+两类系统都可能利用缓存，不能单凭“服务器使用 RAM”判断哪个查询更快。
 
 ## 先分清连接与语句
 
-`mysql`、`psql` 是客户端；数据库名不是本地 `.db` 文件路径。先登录有权使用的学习服务器，再选择专用数据库。
+`mysql`、`psql` 是客户端，数据库名不是本地 `.db` 文件路径。
+
+先登录有权使用的学习服务器，再选择专用数据库。
+
+本页同时涉及 SQLite、MySQL 和 PostgreSQL。每段 SQL 都按其所在标题选择执行环境，不能把不同方言的建表、查询或客户端命令串在同一数据库中运行。
 
 | 目的 | MySQL 客户端 | PostgreSQL 的 psql |
 |---|---|---|
@@ -14,13 +22,19 @@ SQL 的筛选、连接、分组等思路可以沿用，但**数据类型、客�
 | 查看结构 | `DESCRIBE cards;` | `\d cards` |
 | 退出 | `quit` | `\q` |
 
-MySQL 反引号标识表和列；PostgreSQL 双引号标识表和列；两者字符串都用单引号。psql 的反斜杠命令和 mysql 的 `delimiter` 是客户端命令，不是可任意发送给驱动的 SQL。
+MySQL 用反引号标识表和列，PostgreSQL 用双引号，两者都用单引号表示字符串。
 
-[本地登录操作记录](../lecture-source/mysql/login.sql)与 [PostgreSQL 操作记录](../lecture-source/postgresql/login.sql)混有 shell 命令，按位置阅读，不能整份导入。课堂 Docker 路径与密码只适用于自己创建的对应环境。
+psql 的反斜杠命令和 mysql 的 `delimiter` 是客户端命令，不是可任意发送给驱动的 SQL。
+
+[本地登录操作记录](../lecture-source/mysql/login.sql)与 [PostgreSQL 操作记录](../lecture-source/postgresql/login.sql)混有 shell 命令，应按位置阅读，不能整份导入。
+
+课堂 Docker 路径与密码只适用于自己创建的对应环境。
 
 ## 从 MBTA 的一行含义选择类型
 
-一张卡对应多次刷卡，一座站也对应多次刷卡；`swipes` 的一行代表**一次事件**，不是一张卡的最终余额。
+一张卡对应多次刷卡，一座站也对应多次刷卡。
+
+`swipes` 的一行代表**一次事件**，不是一张卡的最终余额。
 
 | 表 | 字段 | 含义 |
 |---|---|---|
@@ -37,11 +51,17 @@ MySQL 反引号标识表和列；PostgreSQL 双引号标识表和列；两者字
 
 <a href="images/mbta-card-swipe-station.jpg"><img src="images/mbta-card-swipe-station.jpg" alt="交通卡和车站分别关联多次刷卡事件的实体关系图" width="640" height="360" style="display:block;width:640px;max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
-图：沿 Card → Swipe ← Station 理解事件归属。需要余额时按卡汇总金额；需要进站明细时保留刷卡行，不能因有两条外键就默认分组。
+图：沿 Card → Swipe ← Station 理解事件归属。
+
+需要余额时按卡汇总金额。需要进站明细时保留刷卡行，不能因为有两个外键就默认分组。
 
 ### MySQL：范围、长度与固定选项
 
-`INT AUTO_INCREMENT` 在省略 ID 时生成身份值，不保证连续无缺口。普通有符号 `INT` 最大为 2,147,483,647；只有 `INT UNSIGNED` 才到 4,294,967,295。类型要覆盖预期范围，外键双方类型和符号属性应兼容。
+`INT AUTO_INCREMENT` 在省略 ID 时生成身份值，不保证连续无缺口。
+
+普通有符号 `INT` 最大为 2,147,483,647，只有 `INT UNSIGNED` 才到 4,294,967,295。
+
+类型要覆盖预期范围，外键双方的类型和符号属性应兼容。
 
 <a href="images/mysql-integer-ranges.jpg"><img src="images/mysql-integer-ranges.jpg" alt="MySQL有符号整数的字节数和范围" width="640" height="360" style="display:block;width:640px;max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -63,13 +83,23 @@ CREATE TABLE `stations` (
 );
 ```
 
-站名长度可变，因此用 `VARCHAR`；线路只允许固定集合，因此用 **ENUM**。`VARCHAR(32)` 限制字符数，实际存储随内容和编码变化，不会让每个短名字都固定占 32 字节。类型转换、越界是否报错也受 SQL 模式影响，不能把 MySQL 当成完全没有隐式转换的系统。
+站名长度可变，因此用 `VARCHAR`。线路只允许固定集合，因此用 **ENUM**。
 
-`ENUM` 的选项须在定义中明确列出，不能把查询结果直接塞进枚举定义。若选项由业务频繁维护，沿用关系表及外键通常更合适；这与用字符串拼出一份新 DDL 是不同的事。
+`VARCHAR(32)` 限制字符数，实际存储随内容和编码变化，不会让每个短名字都固定占 32 字节。
+
+类型转换、越界是否报错也受 SQL 模式影响。不能把 MySQL 当成完全没有隐式转换的系统。
+
+`ENUM` 的选项须在定义中明确列出，不能把查询结果直接塞进枚举定义。
+
+若选项由业务频繁维护，沿用关系表及外键通常更合适。这与用字符串拼出一份新 DDL 是不同的事。
 
 ### 金额与时间不能沿用类型名字猜语义
 
-MySQL 的 **DECIMAL(p,s)** 用 `p` 表示总位数、`s` 表示小数位数。`DECIMAL(5,2)` 可表示 -999.99～999.99；为精确的两位小数金额选择它，而不是二进制近似的 `FLOAT`/`DOUBLE`。超过指定小数位仍可能被舍入或转换，不表示任意输入都原样保存。
+MySQL 的 **DECIMAL(p,s)** 用 `p` 表示总位数，`s` 表示小数位数。
+
+`DECIMAL(5,2)` 可表示 -999.99～999.99。为精确的两位小数金额选择它，而不是二进制近似的 `FLOAT`／`DOUBLE`。
+
+超过指定小数位仍可能被舍入或转换，不表示任意输入都原样保存。
 
 MySQL 的事件表：
 
@@ -87,9 +117,17 @@ CREATE TABLE `swipes` (
 );
 ```
 
-**`amount != 0` 拒绝零，允许正负数**，才能表达充值与扣费；它不检查事件类型与金额符号是否配套。外键列未写 `NOT NULL`，仍可为空。MySQL 8.0.16 以前并不真正执行此类 CHECK，运行时应核对版本。
+**`amount != 0` 拒绝零，允许正负数**，才能表达充值与扣费。它不检查事件类型与金额符号是否配套。
 
-`DATETIME` 保存日期与时间，`DEFAULT CURRENT_TIMESTAMP` 在未提供该列时填当前时间；显式 NULL 不等于省略。SQLite 没有对应的原生时间类型，可按约定保存 TEXT、REAL 或 INTEGER。SQLite 里写 `DECIMAL(5,2)` 也不会获得 MySQL 的固定小数精度保证，练习金额可用整数分。
+外键列未写 `NOT NULL`，仍可为空。
+
+MySQL 8.0.16 以前并不真正执行此类 `CHECK`，运行时应核对版本。
+
+`DATETIME` 保存日期与时间，`DEFAULT CURRENT_TIMESTAMP` 在未提供该列时填当前时间。显式 `NULL` 不等于省略。
+
+SQLite 没有对应的原生时间类型，可按约定保存 `TEXT`、`REAL` 或 `INTEGER`。
+
+SQLite 里写 `DECIMAL(5,2)` 也不会获得 MySQL 的固定小数精度保证，练习金额可用整数分。
 
 ### 修改集合会影响允许写入的值
 
@@ -104,7 +142,9 @@ MODIFY `line` ENUM('blue', 'green', 'orange', 'red', 'silver') NOT NULL;
 
 ## MySQL 存储过程：命名一组操作
 
-**存储过程**把服务端的一组 SQL 命名，之后用 `CALL` 调用。MFA 的 `collections` 一行是一件藏品；`deleted = 1` 代表软删除，行仍存在。
+**存储过程**把服务端的一组 SQL 命名，之后用 `CALL` 调用。
+
+MFA 的 `collections` 一行是一件藏品。`deleted = 1` 代表软删除，行仍存在。
 
 | 表 | 字段 | 含义 |
 |---|---|---|
@@ -135,7 +175,9 @@ DELIMITER ;
 CALL `current_collections`();
 ```
 
-`DELIMITER` 让客户端不要在过程体内的第一个分号就截断定义；`BEGIN … END` 在这里是过程体，**并不自动开启事务**。只想复用查询且参与其他查询组合时可用视图；要以一个名字调用一组操作时考虑过程。
+`DELIMITER` 让客户端不要在过程体内的第一个分号就截断定义。`BEGIN … END` 在这里是过程体，**并不自动开启事务**。
+
+只想复用查询且参与其他查询组合时可用视图。要以一个名字调用一组操作时考虑过程。
 
 带参数的过程把“处理哪件藏品”交给调用者，而不是把标题写死。以下是课堂第一版 MySQL 演示；先定义日志表，再定义过程：
 
@@ -161,13 +203,19 @@ DELIMITER ;
 CALL `sell`(2);
 ```
 
-参数 `sold_id` 表示输入的藏品 ID。重复调用会重复记日志，传不存在的 ID 会使子查询没有标题；若先更新后记日志失败，第一步也未必自动撤销。课堂后续用 `IF` 限定有效对象，但业务上还要考虑事务、并发与失败恢复，不能把能运行的演示当作最终接口。
+参数 `sold_id` 表示输入的藏品 ID。
+
+重复调用会重复记日志，传不存在的 ID 会使子查询没有标题。若先更新后记日志失败，第一步也未必自动撤销。
+
+课堂后续用 `IF` 限定有效对象。业务上还要考虑事务、并发与失败恢复，不能把能运行的演示当作最终接口。
 
 [完整过程版本对照](../lecture-source/mysql/stored-procedures/procedures.sql)按段阅读，不与旧目录的同名过程连续重复创建。
 
 ## PostgreSQL：相同关系，另一套类型
 
-PostgreSQL 的 `SMALLINT`、`INTEGER`、`BIGINT` 都是**有符号整数，没有原生 UNSIGNED 整数类型**。`SERIAL` 是自增序列相关的简写，沿用课堂便于对照，不代表身份值必然连续。
+PostgreSQL 的 `SMALLINT`、`INTEGER`、`BIGINT` 都是**有符号整数，没有原生 `UNSIGNED` 整数类型**。
+
+`SERIAL` 是自增序列相关的简写，沿用课堂便于对照，不代表身份值必然连续。
 
 <a href="images/postgresql-integer-ranges.jpg"><img src="images/postgresql-integer-ranges.jpg" alt="PostgreSQL三种有符号整数的范围" width="640" height="360" style="display:block;width:640px;max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -198,13 +246,19 @@ CREATE TABLE "swipes" (
 );
 ```
 
-枚举先通过 **CREATE TYPE** 成为命名类型，再给列使用。`NUMERIC` 与 `DECIMAL` 在 PostgreSQL 是等价名称，不是“一种可用、另一种不存在”；`TIMESTAMP` 表示时间戳，`now()` 提供默认当前时间。课堂 `stations.line` 是普通 `VARCHAR`，不会自行限制为四条线路。
+枚举先通过 **CREATE TYPE** 成为命名类型，再给列使用。
+
+`NUMERIC` 与 `DECIMAL` 在 PostgreSQL 是等价名称，不是“一种可用、另一种不存在”。
+
+`TIMESTAMP` 表示时间戳，`now()` 提供默认当前时间。课堂 `stations.line` 是普通 `VARCHAR`，不会自行限制为四条线路。
 
 [本地 PostgreSQL schema](../lecture-source/postgresql/schema.sql)保留了完整课堂写法；同一个数据库不能反复创建同名类型而期待自动覆盖。
 
 ## 扩展前先明确需要增加什么
 
-**纵向扩展**增加单机资源；**横向扩展**把工作分散到多台机器。它们解决容量或吞吐问题，不改变查询结果中一行的业务含义。
+**纵向扩展**增加单机资源。**横向扩展**把工作分散到多台机器。
+
+它们解决容量或吞吐问题，不改变查询结果中一行的业务含义。
 
 | 方法 | 数据如何放 | 需要承担的后果 |
 |---|---|---|
@@ -214,11 +268,17 @@ CREATE TABLE "swipes" (
 | 异步复制 | 主节点可先回应，再传播变化 | 更低等待与较旧读结果之间的取舍 |
 | 分片 sharding | 不同记录存到不同节点 | 点查询、范围查询和跨片关联的路由不同 |
 
-复制不是分片：一份数据有多个副本，不等于把它拆成不同子集。按时间分片便于定位时间范围，却可能把高峰全部压到一片；哈希分片有助于分散负载，但时间范围查询可能需要访问多片。分片还需要考虑节点失效与备份，不能只看平均分布。
+复制不是分片：一份数据有多个副本，不等于把它拆成不同子集。
+
+按时间分片便于定位时间范围，却可能把高峰全部压到一片。哈希分片有助于分散负载，但时间范围查询可能需要访问多片。
+
+分片还需要考虑节点失效与备份，不能只看平均分布。
 
 ## 权限：让账号只接触需要的对象
 
-视图能隐藏列，但**隐藏列不等于限制权限**。课堂 `rides` 一行是一程行程；`analysis` 视图只保留前三列，不输出乘客名。
+视图能隐藏列，但**隐藏列不等于限制权限**。
+
+课堂 `rides` 一行是一程行程。`analysis` 视图只保留前三列，不输出乘客名。
 
 | 表 | 字段 | 含义 |
 |---|---|---|
@@ -234,7 +294,9 @@ CREATE USER 'carter' IDENTIFIED BY 'password';
 GRANT SELECT ON `rideshare`.`analysis` TO 'carter';
 ```
 
-`carter` 此后可查询视图，但没有直接读基础表的授权。示例中的 `password` 仅为课堂占位，账户名的 host 部分还影响匹配；不能给真实业务账户照搬这份配置。
+`carter` 此后可查询视图，但没有直接读基础表的授权。
+
+示例中的 `password` 仅为课堂占位，账户名的 host 部分还影响匹配。不能给真实业务账户照搬这份配置。
 
 需要收回刚才授予的权限时，管理员在 MySQL 执行：
 
@@ -267,7 +329,9 @@ SELECT "id", "name", "balance"
 FROM "accounts";
 ```
 
-第一条只读指定账户；第二条多出独立查询分支，结果包含三份账户。漏洞来自把输入当作 SQL 结构拼接，不能靠“用户名来自输入框”就认为条件受到限制。
+第一条只读指定账户。第二条多出独立查询分支，结果包含三份账户。
+
+漏洞来自把输入当作 SQL 结构拼接。不能靠“用户名来自输入框”就认为条件受到限制。
 
 MySQL 的预处理对照：先在同一个专用学习库加载 [bank schema](../lecture-source/mysql/injection-attacks/schema.sql)，再执行以下代码：
 
@@ -284,9 +348,13 @@ EXECUTE `balance_check` USING @id;
 DEALLOCATE PREPARE `balance_check`;
 ```
 
-**参数绑定保持查询结构固定，把输入当作值处理**，不是先找出“危险词”再删掉。最后一次输入不会执行 `UNION`；但 MySQL 的数值比较可能把该字符串转换成 1，因此“没注入”并不表示输入合法或有权查询账户 1。标识符、排序方向等结构也不能简单用值占位符替代，需要应用选择允许的结构。
+**参数绑定保持查询结构固定，把输入当作值处理**，不是先找出“危险词”再删掉。
 
-## 来源与许可
+最后一次输入不会执行 `UNION`。但 MySQL 的数值比较可能把该字符串转换成 1，因此“没注入”并不表示输入合法或有权查询账户 1。
+
+标识符、排序方向等结构也不能简单用值占位符替代，需要应用选择允许的结构。
+
+## 官方资料与许可
 
 - [CS50 SQL Week 6 官方笔记](https://cs50.harvard.edu/sql/notes/6/)与[官方视频](https://cs50.harvard.edu/sql/weeks/6/)
 - [MySQL 整数范围](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/integer-types.html)、[CHAR/VARCHAR](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/char.html)、[DECIMAL](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/fixed-point-types.html)
@@ -295,4 +363,6 @@ DEALLOCATE PREPARE `balance_check`;
 - [SQLite 浮点精度](https://www.sqlite.org/floatingpoint.html)、[Python sqlite3 参数绑定](https://docs.python.org/3/library/sqlite3.html)
 - [本地课堂源码与前提](../lecture-source/README.md)、[图片来源及逐张取舍](images/README.md)
 
-课程示例与插图归 CS50 / Harvard University，中文整理与 SQLite 对照为本地改编。按[课程许可](https://cs50.harvard.edu/sql/license/)及 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)使用。资料准备不表示学习者已复习或完成作业。
+课程示例与插图归 CS50 / Harvard University，中文整理与 SQLite 对照为本地改编。
+
+按[课程许可](https://cs50.harvard.edu/sql/license/)及 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)使用。资料准备不表示学习者已复习或完成作业。

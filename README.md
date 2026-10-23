@@ -1,6 +1,6 @@
 # Python 学习与练习
 
-记录从 Python、FastAPI、Pydantic 和 SQL，到全栈与 AI 应用开发的学习过程。当前正在观看 CS50 SQL Week 2，实际进度见学习背景。
+记录从 Python、FastAPI、Pydantic 和 SQL，到全栈与 AI 应用开发的学习过程。当前已确认的进度见[学习背景](学习背景.md)，后续阶段见[学习路线](学习路线.md)。
 
 ## 学习入口
 
@@ -11,9 +11,14 @@
 | [资料整理规范](规范.md) | 笔记、图片、Psets 翻译与检查约定 |
 | [项目协作约定](AGENTS.md) | AI 协助时需要遵守的规则 |
 
-当前路线：**SQL 设计与写入 → SQLAlchemy → FastAPI 数据库 → SQLModel 对照 → PostgreSQL、测试与部署 → LLM 应用 → RAG → Agent**。
+文档分工：
 
-## 项目与笔记
+- 学习背景记录已经确认的进度、学习偏好和历史检查结果。
+- 学习路线记录阶段目标、主资料、实践成果及进入下一阶段的条件。
+- 规范记录笔记、Psets 与原创练习的具体整理和检查要求。
+- 项目与周次 README 只负责导航、运行方式和资源入口。
+
+## 项目
 
 | 目录 | 内容 |
 |---|---|
@@ -21,14 +26,38 @@
 | [pydantic-exercise](pydantic-exercise/README.md) | Pydantic 学习与练习 |
 | [sql-exercise](sql-exercise/cs50-sql/README.md) | CS50 SQL 全周次资料入口：笔记、课堂源码、官方作业与持续练习 |
 
-| 周次 | 笔记 | 课堂源码 | 作业 |
-|---|---|---|---|
-| Week 0 · Querying | [笔记](sql-exercise/cs50-sql/week-0/notes/note.md) | [源码](sql-exercise/cs50-sql/week-0/lecture-source/README.md) | [Psets](sql-exercise/cs50-sql/week-0/psets/README.md) · [持续练习](sql-exercise/cs50-sql/week-0/practice/README.md) |
-| Week 1 · Relating | [笔记](sql-exercise/cs50-sql/week-1/notes/note.md) | [源码](sql-exercise/cs50-sql/week-1/lecture-source/README.md) | [Psets](sql-exercise/cs50-sql/week-1/psets/README.md) · [持续练习](sql-exercise/cs50-sql/week-1/practice/README.md) |
-| Week 2 · Designing | [笔记](sql-exercise/cs50-sql/week-2/notes/note.md) · [本周入口](sql-exercise/cs50-sql/week-2/README.md) | [源码](sql-exercise/cs50-sql/week-2/lecture-source/README.md) | [Psets](sql-exercise/cs50-sql/week-2/psets/README.md) · [持续练习](sql-exercise/cs50-sql/week-2/practice/README.md) |
-| Week 3 · Writing | [笔记](sql-exercise/cs50-sql/week-3/notes/note.md) · [本周入口](sql-exercise/cs50-sql/week-3/README.md) | [源码](sql-exercise/cs50-sql/week-3/lecture-source/README.md) | [Psets](sql-exercise/cs50-sql/week-3/psets/README.md) · [持续练习](sql-exercise/cs50-sql/week-3/practice/README.md) |
-| Week 4 · Viewing | [笔记](sql-exercise/cs50-sql/week-4/notes/note.md) · [本周入口](sql-exercise/cs50-sql/week-4/README.md) | [源码](sql-exercise/cs50-sql/week-4/lecture-source/README.md) | [Psets](sql-exercise/cs50-sql/week-4/psets/README.md) · [持续练习](sql-exercise/cs50-sql/week-4/practice/README.md) |
-| Week 5 · Optimizing | [笔记](sql-exercise/cs50-sql/week-5/notes/note.md) · [本周入口](sql-exercise/cs50-sql/week-5/README.md) | [源码](sql-exercise/cs50-sql/week-5/lecture-source/README.md) | [Psets](sql-exercise/cs50-sql/week-5/psets/README.md) · [持续练习](sql-exercise/cs50-sql/week-5/practice/README.md) |
-| Week 6 · Scaling | [笔记](sql-exercise/cs50-sql/week-6/notes/note.md) · [本周入口](sql-exercise/cs50-sql/week-6/README.md) | [源码](sql-exercise/cs50-sql/week-6/lecture-source/README.md) | [Psets](sql-exercise/cs50-sql/week-6/psets/README.md) · [持续练习](sql-exercise/cs50-sql/week-6/practice/README.md) |
+## 环境与快速启动
 
-每周按“视频 → 自行记录简易笔记 → AI 补充润色 → 复习 → 官方 Psets → 额外持续练习”学习。两类练习都逐套按“检查 → 自行修改 → 再检查”循环，当前套必做内容无正确性问题后，再进入下一套。SQLite 练习使用本地 `sqlite3`，其他方言按对应题目说明运行；检查结果直接在对话中反馈。后续周次的资料提前准备，不代表已经开始或完成，也不改变当前路线。
+当前项目主要使用：
+
+| 工具 | 用途 |
+|---|---|
+| Python 3.13、`uv` | Python 示例、Pydantic 与 FastAPI 项目 |
+| Node.js、pnpm、Vite+ | `fastapi-exercise/frontend` |
+| `sqlite3` | CS50 SQL 的 SQLite 周次、练习与自测 |
+
+常用入口：
+
+```bash
+# 学习者实现的内存版后端
+cd fastapi-exercise/backend/memory
+uv sync
+uv run uvicorn main:app --reload --host 127.0.0.1 --port 8000
+
+# AI 参考实现
+cd fastapi-exercise/backend/memory-plus
+uv sync
+uv run uvicorn app.main:app --reload
+
+# Pydantic 练习
+cd pydantic-exercise
+uv sync
+uv run python exercise/01_basemodel.py
+
+# 前端
+cd fastapi-exercise/frontend
+vp install
+vp dev
+```
+
+各 SQL 周次的运行前提、数据重建和自测方式见对应 `practice/README.md` 或 `psets/README.md`。Week 6 的 MySQL、PostgreSQL 任务需要相应数据库环境，不能直接使用 SQLite 结果代替。

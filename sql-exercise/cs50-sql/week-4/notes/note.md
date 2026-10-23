@@ -1,10 +1,18 @@
 # Week 4 · 视图
 
-视图给一段查询起名字，之后可像表一样查询它。先问“这一行代表什么”，再决定保存的是连接明细、每本书的统计，还是某个范围内的记录。**普通视图保存查询定义，不保存一份固定结果；底表变化后，下次查询会反映变化。**
+视图给一段查询起名字，之后可像表一样查询它。
+
+先问“这一行代表什么”，再决定保存的是连接明细、每本书的统计，还是某个范围内的记录。
+
+**普通视图保存查询定义，不保存一份固定结果。** 底表变化后，下次查询会反映变化。
 
 ## 用视图简化重复查询
 
-使用[课堂 `longlist.db`](../lecture-source/longlist.db)。先将它复制到临时文件再执行本页建视图示例；`longlist`、`average_book_ratings` 等名称需尚未存在。书籍按 `id` 区分，作者通过署名关系关联，不用书名或姓名充当唯一身份。
+使用[课堂 `longlist.db`](../lecture-source/longlist.db)。
+
+先将它复制到临时文件再执行本页建视图示例。`longlist`、`average_book_ratings` 等名称需尚未存在。
+
+书籍按 `id` 区分，作者通过署名关系关联，不用书名或姓名充当唯一身份。
 
 | 表 | 字段 | 含义 |
 |---|---|---|
@@ -33,11 +41,17 @@ WHERE "name" = 'Fernanda Melchor'
 ORDER BY "title";
 ```
 
-结果是 `Hurricane Season`、`Paradais`。这里一行是一条署名，不保证一本书只有一行；如果合作署名存在，书名会重复。课堂视图只取姓名与书名，若要按实体区分同名对象，应把编号也设计进自己的视图。
+结果是 `Hurricane Season`、`Paradais`。
+
+这里一行是一条署名，不保证一本书只有一行。如果合作署名存在，书名会重复。
+
+课堂视图只取姓名与书名。若要按实体区分同名对象，应把编号也设计进自己的视图。
 
 <a href="images/author-book-join.jpg"><img src="images/author-book-join.jpg" alt="作者编号和书籍编号通过署名表逐行匹配" width="640" height="360" style="display:block;width:640px;max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
-图中粉色列匹配作者，蓝色列匹配书籍；视图可以只暴露需要的列，关系条件仍然不能省略。图是课堂节选，不是完整结果。
+图中粉色列匹配作者，蓝色列匹配书籍。
+
+视图可以只暴露需要的列，关系条件仍然不能省略。图是课堂节选，不是完整结果。
 
 [本地源码：simplifying.sql](../lecture-source/simplifying.sql)
 
@@ -47,11 +61,11 @@ ORDER BY "title";
 
 ```sql
 CREATE VIEW "average_book_ratings" AS
-SELECT "book_id" AS "id", "title", "year",
-       ROUND(AVG("rating"), 2) AS "rating"
-FROM "ratings"
-JOIN "books" ON "ratings"."book_id" = "books"."id"
-GROUP BY "book_id";
+SELECT "b"."id", "b"."title", "b"."year",
+       ROUND(AVG("r"."rating"), 2) AS "rating"
+FROM "ratings" AS "r"
+JOIN "books" AS "b" ON "r"."book_id" = "b"."id"
+GROUP BY "b"."id", "b"."title", "b"."year";
 
 SELECT "year", ROUND(AVG("rating"), 2) AS "rating"
 FROM "average_book_ratings"
@@ -59,14 +73,22 @@ GROUP BY "year"
 ORDER BY "year";
 ```
 
-外层一行是一个入围年份，计算的是**该年每本书平均分的平均值**：每本书权重相同，不是把该年所有评分混在一起求平均。此处沿用课堂口径，先舍入每本书均分，再计算年度均分；需要更精确统计时应明确何时舍入。
+外层一行是一个入围年份，计算的是**该年每本书平均分的平均值**。
+
+每本书权重相同，不是把该年所有评分混在一起求平均。此处沿用课堂口径，先舍入每本书均分，再计算年度均分。
+
+需要更精确统计时，应明确何时舍入。
+
+输出到视图的非聚合列也被列入 `GROUP BY`。SQLite 对部分未分组列较宽松，但不要依赖这种差异，以免迁移到 PostgreSQL 时失效。
 
 | 示意输入（不是课程实际数据） | 评分条数 | 书籍平均分 |
 |---|---:|---:|
 | A 书 | 1 | 5 |
 | B 书 | 3 | 3 |
 
-两本书等权的均分是 4；把四条评分等权计算则是 3.5。不是 `AVG` 写法偏好，而是统计对象不同。当前内连接仅包含有评分的书；若要求无评分的书也出现，需要明确外连接和 NULL 口径。
+两本书等权的均分是 4，把四条评分等权计算则是 3.5。这不是 `AVG` 写法偏好，而是统计对象不同。
+
+当前内连接仅包含有评分的书。若要求无评分的书也出现，需要明确外连接和 `NULL` 口径。
 
 [本地源码：aggregating.sql](../lecture-source/aggregating.sql)
 
@@ -85,16 +107,19 @@ FROM "average_ratings_by_year"
 ORDER BY "year";
 ```
 
-它属于当前连接的临时 schema；另开一个 `sqlite3` 连接看不到，关闭创建它的连接后自动消失。普通视图存于数据库 schema，重连后仍在，直到显式删除。
+它属于当前连接的临时 schema。另开一个 `sqlite3` 连接看不到，关闭创建它的连接后自动消失。
+
+普通视图存于数据库 schema，重连后仍在，直到显式删除。
 
 只需要本条语句的中间结果时，用 **CTE（公共表表达式）**：`WITH` 给括号中的查询命名，主查询继续使用它。
 
 ```sql
 WITH "book_averages" AS (
-    SELECT "book_id", "year", ROUND(AVG("rating"), 2) AS "rating"
-    FROM "ratings"
-    JOIN "books" ON "ratings"."book_id" = "books"."id"
-    GROUP BY "book_id"
+    SELECT "b"."id", "b"."year",
+           ROUND(AVG("r"."rating"), 2) AS "rating"
+    FROM "ratings" AS "r"
+    JOIN "books" AS "b" ON "r"."book_id" = "b"."id"
+    GROUP BY "b"."id", "b"."year"
 )
 SELECT "year", ROUND(AVG("rating"), 2) AS "rating"
 FROM "book_averages"
@@ -102,7 +127,9 @@ GROUP BY "year"
 ORDER BY "year";
 ```
 
-内层先得到“一本书一个均分”，外层才得到“一年一个均分”。分号放在整条语句末尾；CTE 不会成为下一条语句可查询的对象，也不等于先保存结果或保证更快。
+内层先得到“一本书一个均分”，外层才得到“一年一个均分”。
+
+分号放在整条语句末尾。CTE 不会成为下一条语句可查询的对象，也不等于先保存结果或保证更快。
 
 | 选择 | 适用场景 | 定义的可见范围 |
 |---|---|---|
@@ -110,7 +137,9 @@ ORDER BY "year";
 | 临时视图 | 当前连接反复试算 | 只有创建它的连接 |
 | CTE | 一条语句内拆开复杂查询 | 当前语句 |
 
-CTE 名在本条语句内也可以遮蔽同名普通视图，不必先删除普通视图。这里用不同名称减少混淆；依赖其他视图的视图不会因为依赖被删除就自动改写好。
+CTE 名在本条语句内也可以遮蔽同名普通视图，不必先删除普通视图。
+
+这里用不同名称减少混淆。依赖其他视图的视图不会因为依赖被删除就自动改写好。
 
 ## 按范围划分逻辑子集
 
@@ -127,7 +156,9 @@ FROM "2022"
 ORDER BY "title", "id";
 ```
 
-数字开头的视图名需用标识符引号。这里是**逻辑划分**，原书籍仍在同一张表，没有复制或移动；写入底表且符合条件的新记录也会出现。
+数字开头的视图名需用标识符引号。
+
+这里是**逻辑划分**，原书籍仍在同一张表，没有复制或移动。写入底表且符合条件的新记录也会出现。
 
 要移除这个查询入口：
 
@@ -164,7 +195,11 @@ FROM "analysis"
 ORDER BY "id";
 ```
 
-四条行程均显示 `Anonymous`，底表姓名仍然存在。**SQLite 视图不是权限屏障**：能直接读取数据库文件的人仍能查询 `rides`。这只是应用查询接口的列裁剪，不能据此承诺已经完成匿名化或访问控制。
+四条行程均显示 `Anonymous`，底表姓名仍然存在。
+
+**SQLite 视图不是权限屏障。** 能直接读取数据库文件的人仍能查询 `rides`。
+
+这只是应用查询接口的列裁剪，不能据此承诺已经完成匿名化或访问控制。
 
 [本地源码：securing.sql](../lecture-source/securing.sql)
 
@@ -194,7 +229,9 @@ FROM "collections"
 WHERE "deleted" = 0;
 ```
 
-原表仍有 4 行，视图剩 3 行。默认值只在省略该列时使用，不自动禁止显式 NULL；实际业务若要求只有 0、1，应在设计时明确非空和取值约束。
+原表仍有 4 行，视图剩 3 行。
+
+默认值只在省略该列时使用，不自动禁止显式 `NULL`。实际业务若要求只有 0、1，应在设计时明确非空和取值约束。
 
 <a href="images/soft-delete-marker.jpg"><img src="images/soft-delete-marker.jpg" alt="第一件藏品保留原行，但 deleted 标记变成 1" width="640" height="360" style="display:block;width:640px;max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -216,7 +253,9 @@ DELETE FROM "current_collections"
 WHERE "title" = 'Imaginative landscape';
 ```
 
-`OLD` 是这次视图删除选中的旧行，编号把修改定位到原表同一件藏品。结果原表仍有 4 行，视图剩 2 行；不是视图存了一份数据再被删掉。
+`OLD` 是这次视图删除选中的旧行，编号把修改定位到原表同一件藏品。
+
+结果原表仍有 4 行，视图剩 2 行。不是视图存了一份数据再被删掉。
 
 ## 插入时区分恢复与新增
 
@@ -247,11 +286,19 @@ BEGIN
 END;
 ```
 
-`NEW` 是请求插入视图的新行。已存在时只恢复标记，**不会把传入标题和日期覆盖到旧记录**；新入藏号才插入，并由底表给 `deleted` 默认值 0。`NOT IN` 在这里依靠入藏号非空，不能忽略它对 NULL 的一般行为。
+`NEW` 是请求插入视图的新行。
 
-[本地源码：soft_delete.sql](../lecture-source/soft_delete.sql)。另一个官方文件 [soft_deletion.sql](../lecture-source/soft_deletion.sql) 是替代版本，不在同库重复执行。课堂源码中保留的预期报错及 CTE 笔误见[使用说明](../lecture-source/README.md)。
+已存在时只恢复标记，**不会把传入标题和日期覆盖到旧记录**。新入藏号才插入，并由底表给 `deleted` 默认值 0。
 
-## 资料与许可
+`NOT IN` 在这里依靠入藏号非空，不能忽略它对 `NULL` 的一般行为。
+
+[本地源码：soft_delete.sql](../lecture-source/soft_delete.sql)。
+
+另一个官方文件 [soft_deletion.sql](../lecture-source/soft_deletion.sql) 是替代版本，不在同库重复执行。
+
+课堂源码中保留的预期报错及 CTE 笔误见[使用说明](../lecture-source/README.md)。
+
+## 官方资料与许可
 
 - [CS50 SQL Week 4 视频页](https://cs50.harvard.edu/sql/weeks/4/)
 - [完整官方笔记](https://cs50.harvard.edu/sql/notes/4/)

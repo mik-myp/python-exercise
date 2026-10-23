@@ -66,7 +66,7 @@ sqlite3 -bail practice.db '.schema sessions'
 
 ## 作答范围
 
-仅使用 Week 0 单表 SELECT、WHERE、AND/OR/NOT、常量 IN、NULL 判断、LIKE、BETWEEN、ORDER BY、LIMIT/OFFSET、别名、逐行表达式、COUNT/SUM/AVG/MIN/MAX、ROUND 与 DISTINCT。每题写一条只读查询；不使用 JOIN、GROUP BY、HAVING、子查询、集合操作、WITH 或窗口函数。后续知识不属于本套要求。输出列名及列顺序必须符合题意，未要求的列不要附加；每题独立读取原始表，不依赖其他题的中间结果。
+仅使用 Week 0 单表 SELECT、WHERE、AND/OR/NOT、NULL 判断、LIKE、BETWEEN、ORDER BY、LIMIT、别名、逐行表达式、COUNT/SUM/AVG/MIN/MAX、ROUND 与 DISTINCT。每题写一条只读查询；不使用 IN、JOIN、GROUP BY、HAVING、子查询、集合操作、WITH、OFFSET 或窗口函数。后续知识不属于本套要求。输出列名及列顺序必须符合题意，未要求的列不要附加；每题独立读取原始表，不依赖其他题的中间结果。
 
 下列行列数只适用于未改动的固定输入，不能代替完整结果、列名、排序、NULL 和端点检查；**不提供完整结果或参考 SQL**。
 

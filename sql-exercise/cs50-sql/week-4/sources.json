@@ -1,0 +1,128 @@
+{
+  "retrieved_at": "2026-10-23",
+  "week": 4,
+  "pages_read": [
+    {
+      "url": "https://cs50.harvard.edu/sql/weeks/4/",
+      "page_sha256": "a9a41a39797519c4779a62ebf96e0a3d4871710483e800d5a9ab88f1dfe9bb74",
+      "bytes": 19222,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/notes/4/",
+      "page_sha256": "a7dcc2c5ccdb7dad28177b7723af7699ef8affefd238608d8616d3369fbda6ef",
+      "bytes": 53037,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/psets/4/census/",
+      "page_sha256": "07a7f342f4f33e30b3206f75d1b6ac908b3c8236a2858d391bf63bc67a6a2561",
+      "bytes": 27750,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/psets/4/private/",
+      "page_sha256": "6cfb7d3a86ef484c8d2b7cc0eecce969687c1b0c80fd48d8b99ef67f3484c353",
+      "bytes": 25882,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/psets/4/bnb/",
+      "page_sha256": "b2a5fd02900730d6c05b5a4d373c6eb39e340f7694991af3ccefcc642cdff56e",
+      "bytes": 32284,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4/",
+      "page_sha256": "cf6ee2de23fdf21db8900aed47dde9d2f62aa104deae7cbcf32e986c096a5039",
+      "bytes": 14615,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://www.sqlite.org/lang_createview.html",
+      "page_sha256": "8f260ab57ad0f5f51bb53b66657e1bd624873bd816c29b646a020ecb3eea0ccd",
+      "bytes": 299155,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://www.sqlite.org/lang_with.html",
+      "page_sha256": "d3d4c329bb80bc53adb30334af712a4b5583e4c548ab401b2887bb43728792f7",
+      "bytes": 337735,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://www.sqlite.org/lang_createtrigger.html",
+      "page_sha256": "e9fee81d281f5bb8dc62f665d90a63a61ac943ef7da740f2ffbba99a8f73d257",
+      "bytes": 535078,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/license/",
+      "page_sha256": "94090aee92035f90493dbaa4a2e468366da991ba7e6b9d3ea7363de556b9b6b9",
+      "bytes": 16125,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://spec.commonmark.org/0.31.2/",
+      "page_sha256": "c85f56cc2101f761cc94215c677cd2c7c1ecca9c47be016479fdfe718af60f0d",
+      "bytes": 514698,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://github.github.com/gfm/",
+      "page_sha256": "b153d814fdfc8624bb6da7449162c1cd707a637f7d1c1b636eb44b9cf63fa220",
+      "bytes": 508310,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
+      "page_sha256": "ea17908b925910d28209f03b9c11dc4fb7ef24b337a491f43af03137b6d1c088",
+      "bytes": 394941,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/",
+      "page_sha256": "f7ced76ef92169db91a0c3abc18022acefc2c43cfbd140d1983f80f1d71cc9f5",
+      "bytes": 17969,
+      "stored_in_repository": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/psets/4/",
+      "page_sha256": "b4042c42ba3302d1fc4b0dd5863daa60c287c4e22ee523c0428d0c3f330ad70d",
+      "bytes": 15952,
+      "cached_by": "主代理提供缓存，已全文阅读",
+      "stored_in_repository": false
+    }
+  ],
+  "resource_manifests": [
+    "lecture-source/sources.json",
+    "notes/images/sources.json",
+    "psets/census/sources.json",
+    "psets/private/sources.json",
+    "psets/bnb/sources.json"
+  ],
+  "official_exercises": [
+    "census",
+    "private",
+    "bnb"
+  ],
+  "all_official_exercises_required": true,
+  "practice": {
+    "sets": 4,
+    "tasks_per_set": 8,
+    "answer_files": "仅题意注释，未作答",
+    "fixtures": "AI 原创，不冒充官方数据"
+  },
+  "source_limitations": [
+    {
+      "mentioned_in": "README.official.txt",
+      "name": "cte.sql",
+      "url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4/cte.sql",
+      "http_status": 404,
+      "retry_url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4/cte.sql?download",
+      "retry_http_status": 404,
+      "also_absent_from": "官方 Zip 和实际源码索引",
+      "fallback": "未伪造官方文件；aggregating.sql 含 CTE 演示，notes/note.md 提供经验证的示例"
+    }
+  ]
+}

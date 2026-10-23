@@ -1,0 +1,27 @@
+{
+  "retrieved_on": "2026-10-23",
+  "page": "https://cs50.harvard.edu/sql/psets/3/dont-panic/",
+  "discovered_from": "https://cs50.harvard.edu/sql/psets/3/",
+  "distribution_url": "https://cdn.cs50.net/sql/2024/x/psets/3/dont-panic.zip",
+  "distribution_sha256": "7ed6ddcffda63bca2e41a8fca04bdd6196c59baade1d5e1d69ba0e52094a9758",
+  "files": [
+    {
+      "path": "hack.sql",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "role": "官方空白作答"
+    },
+    {
+      "path": "dont-panic.db",
+      "bytes": 28672,
+      "sha256": "356fc12f82c9c12b45e09644f438a536d1f9f1fa18bfb39bee04ead6164ef536",
+      "role": "官方数据或 starter；未修改"
+    },
+    {
+      "path": "reset.sql",
+      "bytes": 7657,
+      "sha256": "eddda2fdb3dab1e5389b9c237c6e67705badf0e3ab4c00ddf8a0caf1ea8167a7",
+      "role": "官方数据或 starter；未修改"
+    }
+  ]
+}

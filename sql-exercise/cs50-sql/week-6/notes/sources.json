@@ -1,0 +1,97 @@
+{
+  "retrieved_on": "2026-10-23",
+  "notes_url": "https://cs50.harvard.edu/sql/notes/6/",
+  "notes_page_sha256": "1400a8dda1284d74ec8a8121f9d1d57381dd46b18edd528c0422df29c7470e1e",
+  "references": [
+    {
+      "name": "mysql-integers",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/integer-types.html",
+      "sha256": "46e25557795e9c5c48a2893abcac94ab9c4124097588adf27a0dbc5e5f3a50c8",
+      "status": "downloaded"
+    },
+    {
+      "name": "mysql-strings",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/char.html",
+      "sha256": "88ad4c0062e9fb97f60b93b9a43795daed9a3a6045ef67dda0ba7192cc02f7c6",
+      "status": "downloaded"
+    },
+    {
+      "name": "mysql-decimal",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/fixed-point-types.html",
+      "sha256": "ae389ce8f0d296393e4703fec586f426029fb4e5e6fcd10b64b2d21d9cc68007",
+      "status": "downloaded"
+    },
+    {
+      "name": "mysql-enum",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/enum.html",
+      "sha256": "60fa819538698628c1dd1fd9a8d627b8024241ff50a05d266f12e090c52c7356",
+      "status": "downloaded"
+    },
+    {
+      "name": "mysql-prepared",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/sql-prepared-statements.html",
+      "sha256": "92ed99acc75447bb2af39da639179f791d972739d292c11e88e4768a1e90d08f",
+      "status": "downloaded"
+    },
+    {
+      "name": "mysql-grant",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/grant.html",
+      "sha256": "23ed53c56188f3ad80da0f376317d44e57e244d8aeb794bea612e0b597fc25c4",
+      "status": "downloaded"
+    },
+    {
+      "name": "mysql-check",
+      "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/create-table-check-constraints.html",
+      "sha256": "4af79d47043adda5f2dc08afb77319f78ca1289e056487afea1902227178ab55",
+      "status": "downloaded"
+    },
+    {
+      "name": "pg-numeric",
+      "url": "https://www.postgresql.org/docs/current/datatype-numeric.html",
+      "sha256": "232f8390b4371c096c5c4b75d6a836a2dd3cd64043c579221f55d943c594ebe0",
+      "status": "downloaded"
+    },
+    {
+      "name": "pg-enum",
+      "url": "https://www.postgresql.org/docs/current/datatype-enum.html",
+      "sha256": "551e504c49af744e8491a478cba692c9bdd7a3f940f8df97836ca7beea03d236",
+      "status": "downloaded"
+    },
+    {
+      "name": "pg-grant",
+      "url": "https://www.postgresql.org/docs/current/sql-grant.html",
+      "sha256": "c926174b3e1f61b344952f12932ac4534b1e8018eb1578275491fa63e2d2dad4",
+      "status": "downloaded"
+    },
+    {
+      "name": "sqlite-parameters",
+      "url": "https://www.sqlite.org/cli.html",
+      "sha256": "5ebe67760a979b6406c52bb36093d5e757639fbb7c3bcca100f556691d1e0658",
+      "status": "downloaded"
+    },
+    {
+      "name": "sqlite-fp",
+      "url": "https://www.sqlite.org/floatingpoint.html",
+      "sha256": "913f9ae141b1b043fd9a96f3583f634dedfcbd159f9296b299af922b054e7a73",
+      "status": "downloaded"
+    },
+    {
+      "name": "python-sqlite",
+      "url": "https://docs.python.org/3/library/sqlite3.html",
+      "sha256": "73b71838e707871db1022fe1f3ec3bc89169000385df353b2c85a16871c268f1",
+      "status": "downloaded"
+    },
+    {
+      "name": "markdown-github",
+      "url": "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
+      "sha256": "ea17908b925910d28209f03b9c11dc4fb7ef24b337a491f43af03137b6d1c088",
+      "status": "downloaded"
+    },
+    {
+      "name": "license",
+      "url": "https://cs50.harvard.edu/sql/license/",
+      "sha256": "94090aee92035f90493dbaa4a2e468366da991ba7e6b9d3ea7363de556b9b6b9",
+      "status": "downloaded"
+    }
+  ]
+}

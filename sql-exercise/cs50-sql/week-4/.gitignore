@@ -1,0 +1,6 @@
+# 仅忽略学习时产生的工作库；官方分发的原始数据库正常保留。
+psets/**/*-work.db
+practice/**/practice.db
+**/*.db-journal
+**/*.db-wal
+**/*.db-shm

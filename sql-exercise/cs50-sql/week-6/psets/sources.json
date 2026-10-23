@@ -1,0 +1,108 @@
+{
+  "retrieved_on": "2026-10-23",
+  "selection_rule": "connect + deep + dont-panic 二选一；两分支均备齐",
+  "pages": [
+    {
+      "name": "总页",
+      "url": "https://cs50.harvard.edu/sql/psets/6/",
+      "sha256": "0d20e835d99f5179d97ed7c2e0c299d0f82d793f766729c627c60e69efd639bb"
+    },
+    {
+      "name": "Happy to Connect (Sentimental)",
+      "url": "https://cs50.harvard.edu/sql/psets/6/connect/",
+      "sha256": "cad4f09077699c82f61fb89d5f1b0fcaeb41dfb9ff5208ff9d412f0ebe471563"
+    },
+    {
+      "name": "From the Deep",
+      "url": "https://cs50.harvard.edu/sql/psets/6/deep/",
+      "sha256": "1703f3ad6125f845f3b537b6bcc571e8218c76177a2061f6841b84f412e34956"
+    },
+    {
+      "name": "Python 分支",
+      "url": "https://cs50.harvard.edu/sql/psets/6/dont-panic/python/",
+      "sha256": "470c119572ae653090cf2e767a668516d3a838f14408e9b1664051cd9e241720"
+    },
+    {
+      "name": "Java 分支",
+      "url": "https://cs50.harvard.edu/sql/psets/6/dont-panic/java/",
+      "sha256": "82102cd2a26b5556f37db592745acb7eb85dfaf928042a3d2552e6dc4cf944ac"
+    }
+  ],
+  "archives": [
+    {
+      "url": "https://cdn.cs50.net/sql/2024/x/psets/6/deep.zip",
+      "sha256": "c3b251192c6633b250632ca01f9b429ec10be0a512988add51bd68fe80759f56",
+      "files": [
+        {
+          "path": "deep/answers.md",
+          "bytes": 212,
+          "original_sha256": "976a938a4b2c14274903c3e2e26b40663897f30d4006ba9f12c9bc7f8b809204",
+          "local_sha256": "976a938a4b2c14274903c3e2e26b40663897f30d4006ba9f12c9bc7f8b809204",
+          "transformation": "原样保留官方 distribution"
+        }
+      ]
+    },
+    {
+      "url": "https://cdn.cs50.net/sql/2024/x/psets/6/dont-panic-python.zip",
+      "sha256": "107a842180fa27d9f1cb56421eb83b7549c21857fab1bffbdee8da6cd61e69b9",
+      "files": [
+        {
+          "path": "dont-panic-python/dont-panic.db",
+          "bytes": 28672,
+          "original_sha256": "356fc12f82c9c12b45e09644f438a536d1f9f1fa18bfb39bee04ead6164ef536",
+          "local_sha256": "356fc12f82c9c12b45e09644f438a536d1f9f1fa18bfb39bee04ead6164ef536",
+          "transformation": "原样保留官方 distribution"
+        },
+        {
+          "path": "dont-panic-python/hack.py",
+          "bytes": 16,
+          "original_sha256": "e36b70eaf29e00143f4de4e44de0679618df56732194954a781815cfcf56ac09",
+          "local_sha256": "e36b70eaf29e00143f4de4e44de0679618df56732194954a781815cfcf56ac09",
+          "transformation": "原样保留官方 distribution"
+        },
+        {
+          "path": "dont-panic-python/reset.sql",
+          "bytes": 7631,
+          "original_sha256": "5ff5ed04cf601fcc60cfbe044faf4c5375089de0f5d3e4dd71ee07ce56eae05e",
+          "local_sha256": "5ff5ed04cf601fcc60cfbe044faf4c5375089de0f5d3e4dd71ee07ce56eae05e",
+          "transformation": "原样保留官方 distribution"
+        }
+      ]
+    },
+    {
+      "url": "https://cdn.cs50.net/sql/2024/x/psets/6/dont-panic-java.zip",
+      "sha256": "d24ebc82eab68fbf012875efca63507a609a28f00f468abf5abf4f1b0d20664e",
+      "files": [
+        {
+          "path": "dont-panic-java/Hack.java",
+          "bytes": 128,
+          "original_sha256": "55b3cbe3e1bc8377fd14a133678b258b7610c21357ecfdfb1751a493967235e9",
+          "local_sha256": "55b3cbe3e1bc8377fd14a133678b258b7610c21357ecfdfb1751a493967235e9",
+          "transformation": "原样保留官方 distribution"
+        },
+        {
+          "path": "dont-panic-java/dont-panic.db",
+          "bytes": 28672,
+          "original_sha256": "356fc12f82c9c12b45e09644f438a536d1f9f1fa18bfb39bee04ead6164ef536",
+          "local_sha256": "356fc12f82c9c12b45e09644f438a536d1f9f1fa18bfb39bee04ead6164ef536",
+          "transformation": "原样保留官方 distribution"
+        },
+        {
+          "path": "dont-panic-java/reset.sql",
+          "bytes": 7631,
+          "original_sha256": "5ff5ed04cf601fcc60cfbe044faf4c5375089de0f5d3e4dd71ee07ce56eae05e",
+          "local_sha256": "5ff5ed04cf601fcc60cfbe044faf4c5375089de0f5d3e4dd71ee07ce56eae05e",
+          "transformation": "原样保留官方 distribution"
+        },
+        {
+          "path": "dont-panic-java/sqlite-jdbc-3.43.0.0.jar",
+          "bytes": 13205789,
+          "original_sha256": "50524b16b649fb03f81df6e61dec69911b8849e6943c61b85faa24e49bfd98fc",
+          "local_sha256": "50524b16b649fb03f81df6e61dec69911b8849e6943c61b85faa24e49bfd98fc",
+          "transformation": "原样保留官方 distribution"
+        }
+      ]
+    }
+  ],
+  "connect_distribution": "官方无 distribution，schema.sql 本地空白创建"
+}

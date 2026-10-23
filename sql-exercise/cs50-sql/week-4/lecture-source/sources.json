@@ -1,0 +1,129 @@
+{
+  "retrieved_at": "2026-10-23",
+  "discovered_from": "https://cs50.harvard.edu/sql/weeks/4/",
+  "archive_url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4.zip",
+  "archive_sha256": "a893f1a261a678a4a70230915d952200c2bd6551254d6fce8e9d32a21748ab81",
+  "archive_bytes": 1697875,
+  "files": [
+    {
+      "path": "aggregating.sql",
+      "archive_member": "src4/aggregating.sql",
+      "original_sha256": "eda9297fcbbf42ee25ef9e5cc9b8b64327caf05e686e13389ecabf837283ce6b",
+      "local_sha256": "9a4a6971dcec29f9f1b0b20d863ec18535a07ae106849af39b3451ae2b547c96",
+      "bytes": 1662,
+      "official_starter": false,
+      "local_bytes": 1716,
+      "modification": "仅翻译整行英文注释；SQL 与查询字面量逐字保留"
+    },
+    {
+      "path": "longlist.db",
+      "archive_member": "src4/longlist.db",
+      "original_sha256": "49893e4f755b704c03874f0b884c41a0a9d7c5d745fe129d0b4a9799953d1496",
+      "local_sha256": "49893e4f755b704c03874f0b884c41a0a9d7c5d745fe129d0b4a9799953d1496",
+      "bytes": 6709248,
+      "official_starter": false
+    },
+    {
+      "path": "mfa.db",
+      "archive_member": "src4/mfa.db",
+      "original_sha256": "5dbe2b2df351f63b66d7fafd2ceab48b8b73587f1b8373f272bafaa9024bca1a",
+      "local_sha256": "5dbe2b2df351f63b66d7fafd2ceab48b8b73587f1b8373f272bafaa9024bca1a",
+      "bytes": 24576,
+      "official_starter": false
+    },
+    {
+      "path": "network.db",
+      "archive_member": "src4/network.db",
+      "original_sha256": "1b2f86ddfcec2a780057e6804d7b23796bd1e226dd85573b00dcfcaffce85fc5",
+      "local_sha256": "1b2f86ddfcec2a780057e6804d7b23796bd1e226dd85573b00dcfcaffce85fc5",
+      "bytes": 16384,
+      "official_starter": false
+    },
+    {
+      "path": "partitioning.sql",
+      "archive_member": "src4/partitioning.sql",
+      "original_sha256": "0164714f1ce0df6b835a51b10f8c9a9c0ec81d1b239135b8c868c1e7f9640e8c",
+      "local_sha256": "942bb2e17c30ebe3701a79bad0e4fa999ee3ed8f717f66b2d43d9093b0e6c5ed",
+      "bytes": 488,
+      "official_starter": false,
+      "local_bytes": 472,
+      "modification": "仅翻译整行英文注释；SQL 与查询字面量逐字保留"
+    },
+    {
+      "path": "rideshare.db",
+      "archive_member": "src4/rideshare.db",
+      "original_sha256": "a89736b461509a95ff2f926eb2050620d0cd953a4fd07467f457147070e12aa0",
+      "local_sha256": "a89736b461509a95ff2f926eb2050620d0cd953a4fd07467f457147070e12aa0",
+      "bytes": 8192,
+      "official_starter": false
+    },
+    {
+      "path": "securing.sql",
+      "archive_member": "src4/securing.sql",
+      "original_sha256": "d5147dd8515f062b037ebb50586ff7c3ead26c42bc34d46a5026a9dbdb9cdbbd",
+      "local_sha256": "dc1aedfcc67c26e5407e959232e96a2502ad40b22c7e4c9678f548b483cdb02e",
+      "bytes": 931,
+      "official_starter": false,
+      "local_bytes": 994,
+      "modification": "仅翻译整行英文注释；SQL 与查询字面量逐字保留"
+    },
+    {
+      "path": "simplifying.sql",
+      "archive_member": "src4/simplifying.sql",
+      "original_sha256": "74cf39c45666fa884b2698f10a98c2f21ade56c1d9d313188d6a73930ef4d1e7",
+      "local_sha256": "3a4af211bc5da87cf9aa8fda5cd248ba0daaa8a5cab51d0fc870856e01b7bab0",
+      "bytes": 947,
+      "official_starter": false,
+      "local_bytes": 892,
+      "modification": "仅翻译整行英文注释；SQL 与查询字面量逐字保留"
+    },
+    {
+      "path": "soft_deletion.sql",
+      "archive_member": "src4/soft_deletion.sql",
+      "original_sha256": "eb000435860650bb6deaf40f27eb2cae641f2d6dc98ca3b604f2e742264f126a",
+      "local_sha256": "193a7a7cbd970f8d83b448360d83c69465381a550feb5a19342cb862e0405ff3",
+      "bytes": 1922,
+      "official_starter": false,
+      "local_bytes": 1992,
+      "modification": "仅翻译整行英文注释；SQL 与查询字面量逐字保留"
+    },
+    {
+      "path": "soft_delete.sql",
+      "archive_member": "src4/soft_delete.sql",
+      "original_sha256": "01de3aff9945f7282eadcff0af2a0265231fc24b01c46db05b467d36dac609c8",
+      "local_sha256": "54330ed3a1d3834deca3f036d44de1e4f11dbce0a446170262dd46b44cade246",
+      "bytes": 2021,
+      "official_starter": false,
+      "local_bytes": 1977,
+      "modification": "仅翻译整行英文注释；SQL 与查询字面量逐字保留"
+    },
+    {
+      "path": "README.official.txt",
+      "url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4/README.md",
+      "original_sha256": "ee991d0e90264cd267b30693cd426a87de8c1d3f0f33f23cbccac9f448707ad4",
+      "local_sha256": "ee991d0e90264cd267b30693cd426a87de8c1d3f0f33f23cbccac9f448707ad4",
+      "bytes": 88,
+      "modification": "无；为避免覆盖本地中文说明而改名保存"
+    }
+  ],
+  "translated_comment_lines": 61,
+  "source_index_url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4/",
+  "source_index_sha256": "cf6ee2de23fdf21db8900aed47dde9d2f62aa104deae7cbcf32e986c096a5039",
+  "source_index_sql_checked": [
+    "aggregating.sql",
+    "securing.sql",
+    "soft_delete.sql",
+    "simplifying.sql",
+    "partitioning.sql"
+  ],
+  "unavailable_resource": {
+    "mentioned_in": "README.official.txt",
+    "name": "cte.sql",
+    "url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4/cte.sql",
+    "http_status": 404,
+    "retry_url": "https://cdn.cs50.net/sql/2023/x/lectures/4/src4/cte.sql?download",
+    "retry_http_status": 404,
+    "also_absent_from": "官方 Zip 和实际源码索引",
+    "fallback": "未伪造官方文件；aggregating.sql 含 CTE 演示，notes/note.md 提供经验证的示例"
+  }
+}

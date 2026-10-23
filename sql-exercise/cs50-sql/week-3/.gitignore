@@ -1,0 +1,7 @@
+practice/**/*.db
+practice/**/*.db-*
+practice/**/*.db-journal
+psets/**/working.db
+psets/**/working.db-*
+psets/**/meteorites.db
+psets/**/meteorites.db-*

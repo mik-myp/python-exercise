@@ -1,0 +1,21 @@
+{
+  "retrieved_on": "2026-10-23",
+  "page": "https://cs50.harvard.edu/sql/notes/3/",
+  "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "images": [
+    {
+      "path": "collections-inserted.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/3/images/11.jpg",
+      "bytes": 108870,
+      "sha256": "9268a5826c679f8b475312455262cef12173fae3b4e2e45f9cd4491562298255",
+      "change": "原始像素及字节未改动"
+    },
+    {
+      "path": "artist-collection-links.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/3/images/30.jpg",
+      "bytes": 148421,
+      "sha256": "8d4eae9e88d28ffe2c2a6e34229c9ac80be2ac2ccaf39e6b6552107c4d44c1b0",
+      "change": "原始像素及字节未改动"
+    }
+  ]
+}

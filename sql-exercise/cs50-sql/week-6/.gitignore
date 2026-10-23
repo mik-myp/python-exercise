@@ -1,0 +1,9 @@
+# 本周各目录自己生成的数据库、编译与临时文件；官方原始数据库保留。
+practice/**/*.db
+practice/**/*.db-*
+psets/**/work.db
+psets/**/work.db-*
+psets/**/*.class
+psets/**/__pycache__/
+lecture-source/**/*.db
+**/.DS_Store

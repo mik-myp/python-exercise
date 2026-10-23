@@ -1,0 +1,117 @@
+{
+  "prepared_on": "2026-10-23",
+  "scope": "仅 Week 3；资料准备不表示学习完成",
+  "pages": [
+    {
+      "url": "https://cs50.harvard.edu/sql/weeks/3/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "57995922a73d0c614f7cb1143689815aca37c37896cc631f4630095d5a15d8ca",
+      "bytes": 19277,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/notes/3/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "9e2813ad33ad0b850261ab97e1c848f4a50f677dc7ee773eeeb0f0d266bec6e4",
+      "bytes": 57909,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/psets/3/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "2226218fd669182003f4c797ac2c20c2641286c9cc2ca7c50bcf5eb4881e3d02",
+      "bytes": 15908,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/psets/3/dont-panic/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "68af29e3dd149a5cd24682aba8b44cdc1e26f1b88e47f4bc03a471d7b1aac9f6",
+      "bytes": 24107,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/psets/3/meteorites/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "30ae4fe89f52952749ec97b040c05d0c77c9825f619d0329eaf437f3a31b48fc",
+      "bytes": 30300,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://www.sqlite.org/foreignkeys.html",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "124d2c4d5bda91dd528261ac3798cd61a41904297a0a937f0c38790683277867",
+      "bytes": 48043,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://www.sqlite.org/autoinc.html",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "b5ca61eb5afa963542240ef68a134cf0d55f56cc1f9190148eb139d294d265c9",
+      "bytes": 10806,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://www.sqlite.org/lang_createtrigger.html",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "e9fee81d281f5bb8dc62f665d90a63a61ac943ef7da740f2ffbba99a8f73d257",
+      "bytes": 535078,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://www.sqlite.org/cli.html",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "5ebe67760a979b6406c52bb36093d5e757639fbb7c3bcca100f556691d1e0658",
+      "bytes": 101232,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://www.sqlite.org/lang_corefunc.html",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "ec49b7c5fb5905f6adaff7d09ace92db22a9f6310435d098501f163f48257885",
+      "bytes": 43320,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://www.sqlite.org/lang_conflict.html",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "772b9b3f407bed4cdf59a32f1dd5828c3bc8293744bc40a3f25d07e15973b75f",
+      "bytes": 15964,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://cs50.harvard.edu/sql/license/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "94090aee92035f90493dbaa4a2e468366da991ba7e6b9d3ea7363de556b9b6b9",
+      "bytes": 16125,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://spec.commonmark.org/0.31.2/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "c85f56cc2101f761cc94215c677cd2c7c1ecca9c47be016479fdfe718af60f0d",
+      "bytes": 514698,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://github.github.com/gfm/",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "b153d814fdfc8624bb6da7449162c1cd707a637f7d1c1b636eb44b9cf63fa220",
+      "bytes": 508310,
+      "html_saved_in_repo": false
+    },
+    {
+      "url": "https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax",
+      "retrieved_on": "2026-10-23",
+      "sha256_downloaded_page": "e1caf840ce75f9d444044c8e1929aaec6b5da7bef904611b5b1e82bc62dffa7e",
+      "bytes": 394941,
+      "html_saved_in_repo": false
+    }
+  ],
+  "resources": [
+    "lecture-source/sources.json",
+    "notes/images/sources.json",
+    "psets/dont-panic/sources.json",
+    "psets/meteorites/sources.json"
+  ]
+}

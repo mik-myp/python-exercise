@@ -1,0 +1,32 @@
+{
+  "retrieved_at": "2026-10-23",
+  "images": [
+    {
+      "file": "author-book-join.jpg",
+      "source_page": "https://cs50.harvard.edu/sql/notes/4/",
+      "url": "https://cs50.harvard.edu/sql/notes/4/images/8.jpg",
+      "sha256": "bb4724b6b37debc368e7370d1c138ce388b1661758b29597201d794d27f85488",
+      "bytes": 126127,
+      "modification": "无；保留原始像素",
+      "license": "https://cs50.harvard.edu/sql/license/"
+    },
+    {
+      "file": "rides-with-identities.jpg",
+      "source_page": "https://cs50.harvard.edu/sql/notes/4/",
+      "url": "https://cs50.harvard.edu/sql/notes/4/images/41.jpg",
+      "sha256": "cb8840651216bed934f680c0a2d957beb4346f936e3c97914a4ce5e73bbcd130",
+      "bytes": 130703,
+      "modification": "无；保留原始像素",
+      "license": "https://cs50.harvard.edu/sql/license/"
+    },
+    {
+      "file": "soft-delete-marker.jpg",
+      "source_page": "https://cs50.harvard.edu/sql/notes/4/",
+      "url": "https://cs50.harvard.edu/sql/notes/4/images/46.jpg",
+      "sha256": "06e979c764b4c8821fd1140609f63b00983424aea7889c450de75773c56ebed5",
+      "bytes": 89266,
+      "modification": "无；保留原始像素",
+      "license": "https://cs50.harvard.edu/sql/license/"
+    }
+  ]
+}

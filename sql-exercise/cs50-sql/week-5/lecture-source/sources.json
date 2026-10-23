@@ -1,0 +1,133 @@
+{
+  "checked_at": "2026-10-23",
+  "discovered_from": "https://cs50.harvard.edu/sql/weeks/5/",
+  "page_sha256": "4ea9d606ac7c35da09d8e2c6a0c0bbf4ec39eff8412e0b58fe0a01041ff2851f",
+  "source_url": "https://cdn.cs50.net/sql/2023/x/lectures/5/src5.zip",
+  "archive_sha256": "3707df9df4762d1c1e0aa75e359491bca9e6ff18422ce69b4fc751c66ccce2ae",
+  "archive_bytes": 113225051,
+  "translated_comment_lines": 86,
+  "local_database_verification": {
+    "checked_at": "2026-10-23",
+    "cli_sqlite_version": "3.51.0",
+    "python_sqlite_version": "3.53.4",
+    "movies_archive_member_hash_matches": true,
+    "movies_sha256": "68d02213095a4be9dafc4746f9a0ec0e6633a364c8ce092251b6d6b3e871501f",
+    "movies_integrity_check": ["ok"],
+    "movies_foreign_key_check": [["stars", 1343366, "people", 0]],
+    "note": "两份电影原件与 ZIP 对应成员的哈希完全一致；均有同一条既有 stars 到 people 缺失引用，保留原件不修补。文件结构检查与外键检查分别记录。"
+  },
+  "files": [
+    {
+      "archive_member": "src5/README.md",
+      "path": "official-README.md",
+      "bytes": 147,
+      "original_sha256": "9f8eb6ed473540bb0dbe243921b13214ee0eef70244531303987d14264a1a654",
+      "local_sha256": "9f8eb6ed473540bb0dbe243921b13214ee0eef70244531303987d14264a1a654",
+      "change": "原始文件"
+    },
+    {
+      "archive_member": "src5/concurrency/bank.db",
+      "path": "concurrency/bank.db",
+      "bytes": 8192,
+      "original_sha256": "e28e9dca0e21b6475e821fe508d2050db9102949d39dd5ec35514b215812fda3",
+      "local_sha256": "e28e9dca0e21b6475e821fe508d2050db9102949d39dd5ec35514b215812fda3",
+      "change": "原始文件"
+    },
+    {
+      "archive_member": "src5/concurrency/race_conditions.sql",
+      "path": "concurrency/race_conditions.sql",
+      "bytes": 660,
+      "original_sha256": "381947b022eeef2b4dc5057be7dd073281b0e92f8dc01fa9c91d9a286f6c0215",
+      "local_sha256": "6593da3c9bef71bdccc1988bef21fb667520440847ae755a4281ce754d0cb6d4",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/concurrency/transactions.sql",
+      "path": "concurrency/transactions.sql",
+      "bytes": 1557,
+      "original_sha256": "8571dee2490dfc01ce67c9aface8cd5474027cdaaf3e1bdafc6e10f12eb6084d",
+      "local_sha256": "3345b537799944b139f87f3b7681ede59c008ea1647a1c3adf8dde37afb28c7a",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/index/movies.db",
+      "path": "index/movies.db",
+      "bytes": 104689664,
+      "original_sha256": "68d02213095a4be9dafc4746f9a0ec0e6633a364c8ce092251b6d6b3e871501f",
+      "local_sha256": "68d02213095a4be9dafc4746f9a0ec0e6633a364c8ce092251b6d6b3e871501f",
+      "change": "原始文件"
+    },
+    {
+      "archive_member": "src5/index/nested.sql",
+      "path": "index/nested.sql",
+      "bytes": 1500,
+      "original_sha256": "fe82e6f377dbf7f7aa27f278221ec0b4fe2d9f4c4e0b2c1c616fafa0903c3a22",
+      "local_sha256": "ac6d3035c858beb61bbe3db8a97b6321d96211e17e2a01a3a47c96a2089068a5",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/index/partial.sql",
+      "path": "index/partial.sql",
+      "bytes": 582,
+      "original_sha256": "4c7c48bdec92603b871235f846def5d3a91ab50c73749d62ec02b8ab7d536df9",
+      "local_sha256": "bb2ba0c46bfb2948d4600d00613bfbd4c9c1b1917202de260db2b2f3c492441a",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/index/vacuum.sql",
+      "path": "index/vacuum.sql",
+      "bytes": 244,
+      "original_sha256": "7c4447908066315eadd15d8448295e15fc7b3df5ebbb7d1c341459740d331902",
+      "local_sha256": "4c7f9c496411701fce5a4602d4e8f2afbdead1b6e3888daeda08a9fc7f99c2e9",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/index/where.sql",
+      "path": "index/where.sql",
+      "bytes": 877,
+      "original_sha256": "bf81b2abf461116c66b2c56a4259c4e0ed82f690b4e8a4c0887495426c7fec13",
+      "local_sha256": "59df29f6ac0eab77ba35df062a2392c06e7d66a3a6b4c69543ddd6aa23a10eb2",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/indexes/movies.db",
+      "path": "indexes/movies.db",
+      "bytes": 104689664,
+      "original_sha256": "68d02213095a4be9dafc4746f9a0ec0e6633a364c8ce092251b6d6b3e871501f",
+      "local_sha256": "68d02213095a4be9dafc4746f9a0ec0e6633a364c8ce092251b6d6b3e871501f",
+      "change": "原始文件"
+    },
+    {
+      "archive_member": "src5/indexes/nested.sql",
+      "path": "indexes/nested.sql",
+      "bytes": 1500,
+      "original_sha256": "4caffb7b75d4704ab3f264aa1c41164e02e06dd498e53929bee0f9fec50dbc0f",
+      "local_sha256": "ac6d3035c858beb61bbe3db8a97b6321d96211e17e2a01a3a47c96a2089068a5",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/indexes/partial.sql",
+      "path": "indexes/partial.sql",
+      "bytes": 582,
+      "original_sha256": "14c373c116fc8070df5d654c60c151ae66fb1689e512d61f149cb16e1076a9bc",
+      "local_sha256": "bb2ba0c46bfb2948d4600d00613bfbd4c9c1b1917202de260db2b2f3c492441a",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/indexes/vacuum.sql",
+      "path": "indexes/vacuum.sql",
+      "bytes": 244,
+      "original_sha256": "554a7e93666431c9a517adada9c746cbdb819ef1f1006a94853baebdb948a396",
+      "local_sha256": "4c7f9c496411701fce5a4602d4e8f2afbdead1b6e3888daeda08a9fc7f99c2e9",
+      "change": "仅中文注释；非注释字节完全一致"
+    },
+    {
+      "archive_member": "src5/indexes/where.sql",
+      "path": "indexes/where.sql",
+      "bytes": 878,
+      "original_sha256": "3bbbaf5ddec781ebcd11737cada4d94001823f1c29693a7afb0473fd91436d11",
+      "local_sha256": "51798c6c64b8fa3c5e2a9c99715901557eebe69c2924da31702fb3de5e009244",
+      "change": "仅中文注释；非注释字节完全一致"
+    }
+  ]
+}

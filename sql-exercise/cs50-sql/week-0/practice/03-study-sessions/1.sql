@@ -1,11 +1,2 @@
--- ### 1. 计划与实际的差值（AI 原创）
---
--- - **一行代表**：一次实际时长已知的学习时段。
--- - **输出列及顺序**：`session_id` → `learner` → `over_minutes`；同名原字段直接输出，改名与计算列按上述别名输出。
--- - **筛选与计算**：所有 actual_minutes 已知的时段都保留，包括实际为 0。over_minutes 是该行 actual_minutes 减 planned_minutes，单位分钟；可为负数、0 或正数。id 别名 session_id。
--- - **NULL 与零值**：actual_minutes 为 NULL 排除；pages_read 和 quality 为 NULL 不影响，不把 NULL 当 0。
--- - **排序与范围**：session_id 升序；不限数量。
--- - **固定数据下的预期形状**：14 行 × 3 列（AI 本地验证值，仅提示形状，不能代替完整结果检查）。
---
+-- 第 1 题：按时长排列
 -- 请在下方自行作答：
-

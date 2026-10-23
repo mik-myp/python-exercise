@@ -1,11 +1,2 @@
--- ### 8. 适中时长的非 Python 时段（AI 原创）
---
--- - **一行代表**：一次学习时段。
--- - **输出列及顺序**：`session_id` → `topic` → `actual_minutes` → `quality`；同名原字段直接输出，改名与计算列按上述别名输出。
--- - **筛选与计算**：topic 不是 Python，且 actual_minutes 从 30 到 60 分钟，包含两端。id 别名 session_id；不增加自评质量门槛。
--- - **NULL 与零值**：actual_minutes 为 NULL 排除；quality 为 NULL 仍输出该行并原样保留；pages_read 是否未知不影响。
--- - **排序与范围**：actual_minutes 升序，同值 session_id 升序；不限数量。
--- - **固定数据下的预期形状**：6 行 × 4 列（AI 本地验证值，仅提示形状，不能代替完整结果检查）。
---
+-- 第 8 题：适中的非 Python 时段
 -- 请在下方自行作答：
-

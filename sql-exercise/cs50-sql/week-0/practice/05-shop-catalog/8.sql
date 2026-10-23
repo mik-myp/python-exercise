@@ -1,11 +1,2 @@
--- ### 8. 数码类别的整体经营概况（AI 原创）
---
--- - **一行代表**：全部符合条件的 tech 商品的一行汇总，不是一件商品或一个品牌。
--- - **输出列及顺序**：`product_count` → `stock_units` → `avg_price` → `total_inventory_value`；同名原字段直接输出，改名与计算列按上述别名输出。
--- - **筛选与计算**：category 必须是 tech，且 price、stock 都已知。product_count 数商品记录；stock_units 合计库存件数；avg_price 是入选商品单价的普通平均值（非按库存加权），ROUND 到 2 位小数；total_inventory_value 合计每件商品 price × stock，ROUND 到 2 位小数，单位元。
--- - **NULL 与零值**：价格或库存 NULL 的商品排除；库存 0 的商品保留且参与单价平均值；brand、rating 未知不影响。
--- - **排序与范围**：仅一行整体汇总，无排序、分页或截断要求。
--- - **固定数据下的预期形状**：1 行 × 4 列（AI 本地验证值，仅提示形状，不能代替完整结果检查）。
---
+-- 第 8 题：数码类概况
 -- 请在下方自行作答：
-

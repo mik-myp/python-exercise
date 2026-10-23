@@ -1,70 +1,56 @@
-# 维修工单与审计
+# 维修工单
 
-**AI 拟题，8 题连续执行。** 一行工单代表一次报修，一行审计代表一次操作事件。审计中的工单编号是历史快照，特意不设外键，以便物理删除工单后保留事件。
+本套按 1 到 8 连续做。前 3 题只创建触发器，不要先改工单。起点的工单是在触发器之前写入的，不要补记它们的创建事件。
 
-## 字段与固定输入
+表：`tickets`
 
-| 表 | 字段 | 含义 |
-|---|---|---|
-| `tickets` | `id` | 工单主键 |
-| `tickets` | `title` | 必填报修内容 |
-| `tickets` | `status` | `open` 或 `closed` |
-| `tickets` | `deleted` | 0 正常、1 软删除；非空，默认 0 |
-| `audit` | `id` | 审计流水主键 |
-| `audit` | `ticket_id` | 事件发生时的工单编号，无外键 |
-| `audit` | `action` | `created`、`status`、`removed` |
-| `audit` | `old_status` | 事件前状态，按题意可为 NULL |
-| `audit` | `new_status` | 事件后状态，按题意可为 NULL |
+| 字段 | 含义 |
+|---|---|
+| `id` | 工单编号 |
+| `title` | 标题 |
+| `status` | `open` 或 `closed` |
+| `deleted` | 0 正常、1 软删除，省略时为 0 |
 
-起点有 3 张工单、0 条审计、0 个触发器。初始数据在建立触发器之前写入，因此不要补记它们的创建事件。
+表：`audit`
 
-## 使用
+| 字段 | 含义 |
+|---|---|
+| `id` | 审计编号 |
+| `ticket_id` | 工单编号 |
+| `action` | `created`、`status` 或 `removed` |
+| `old_status` | 旧状态，可以是 NULL |
+| `new_status` | 新状态，可以是 NULL |
 
-```sh
-sqlite3 -bail practice.db < setup.sql
-sqlite3 -bail practice.db < self-test.sql
-sqlite3 -bail -cmd 'PRAGMA foreign_keys = ON;' practice.db < 1.sql
-sqlite3 -bail -cmd 'PRAGMA foreign_keys = ON;' practice.db < 2.sql
-```
+## 题目
 
-按 1～8 连续执行，前 3 题只创建触发器。自检只在初始化后运行，应输出 `ok`，不承担答案检查。重试时重置全套再重放之前题号，不能反复对同一状态新增触发器。
+### 1. 新增时记一笔
 
-## 第 1 题：新增事件
+创建触发器 `audit_insert`。每新增一张工单，自动写一条审计：动作是 `created`，旧状态为空，新状态是新工单的状态。这一题不要新增工单。
 
-在 `1.sql` 创建名为 `audit_insert` 的 AFTER INSERT 触发器，附着于 `tickets`。每新增一行，就自动写一行审计：`ticket_id` 为新编号，`action` 为 `created`，`old_status` 为 NULL，`new_status` 为新状态；审计 id 自动生成。此题不新增工单，不手动写审计数据。
+### 2. 状态更新时记一笔
 
-## 第 2 题：状态更新事件
+创建触发器 `audit_status`。每次更新工单状态都记一条审计，即使新旧状态相同也要记。动作是 `status`。
 
-在 `2.sql` 创建 `audit_status`，AFTER UPDATE OF `status` ON `tickets`。每行被该类 UPDATE 匹配都写审计：编号来自被更新行，action 为 `status`，其余两列记录 OLD 与 NEW 的状态。**即使新旧值相同，也要求记一条**；不加“值变化才记录”的附加条件。
+### 3. 物理删除时记一笔
 
-## 第 3 题：物理删除事件
+创建触发器 `audit_delete`。每物理删除一张工单，记一条动作是 `removed` 的审计。旧状态来自被删的行，新状态为空。
 
-在 `3.sql` 创建 `audit_delete`，AFTER DELETE ON `tickets`。每删除一行写审计：编号与 `old_status` 来自 OLD，action 为 `removed`，`new_status` 为 NULL。不能用外键级联清除审计。此时仍未改变工单，审计仍为 0 行。
+### 4. 新增并关闭
 
-## 第 4 题：批量新增与关闭
+用一条插入语句新增 `修理窗户` 和 `清理排水口`，状态都是 `open`。然后把工单 1 改为 `closed`。
 
-在 `4.sql` 用一条 INSERT 依次新增 `修理窗户`、`清理排水口`，状态均为 `open`，编号自动生成、删除标记用默认值。然后将工单 1 改为 `closed`。
+### 5. 软删除不是删除
 
-不手动写 `audit`。最后查询 `ticket_id, action, old_status, new_status`，按审计 `id` 升序，3 行 4 列；工单共 5 行。
+把工单 2 标成软删除，不改状态。这一步不应新增审计。
 
-## 第 5 题：软删除不等于 DELETE
+### 6. 只看还在的已关闭工单
 
-在 `5.sql` 将编号 2 的工单标记 `deleted = 1`，不改状态。随后查询审计总数，别名 `event_count`（1 行 1 列），并查询该工单 `id, deleted`（1 行 2 列）。软删除使用 UPDATE deleted，因此本题不应新增审计。
+只查询没有软删除、而且状态是 `closed` 的工单。写出编号和标题。不要改数据。
 
-## 第 6 题：只展示可见已关闭工单
+### 7. 恢复标记，再写入相同状态
 
-在 `6.sql` 仅查询 `deleted = 0` 且 `status = 'closed'` 的工单，输出 `id, title`，按 `id` 升序，1 行 2 列。此题只查，不改变物理数据、标记或审计。
+先把工单 2 的软删除标记改回 0，这一步不记审计。再把它的状态写成原来的状态。按第 2 题的规则，这次状态写入应该记一条审计。
 
-## 第 7 题：恢复与同值更新
+### 8. 物理删除并留下历史
 
-在 `7.sql` 先将编号 2 的删除标记恢复为 0，再对其执行一次显式的 `status = status` 更新。前者不记审计，后者按第 2 题规则写一条新审计。
-
-随后输出该工单的全部审计 `ticket_id, action, old_status, new_status`，按审计 `id` 升序，1 行 4 列。注释解释：UPDATE OF 监测指定列被写入，是否发生值变化是另一个条件。
-
-## 第 8 题：物理删除并保留历史
-
-在 `8.sql` 物理删除编号 3 的工单，仅删这一张，不删除审计；由触发器记事件。随后输出全部审计 `ticket_id, action, old_status, new_status`，按 `id` 升序，5 行 4 列；再查询工单总数 `ticket_count`（1 行 1 列），物理工单应为 4 张。
-
-## 验收
-
-需从全新输入运行 8 题，核对每一步事件内容、次数、顺序及软／硬删除区别，并在临时库额外验证一条语句影响多行时逐行记日志。输入自检不会创建或代替目标触发器；参考实现只在临时位置验证，不入库。
+物理删除工单 3。不要手工删除审计。确认工单少了一张，审计里留下删除事件。

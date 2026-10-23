@@ -2,7 +2,31 @@
 
 金额在 SQLite 里用整数分。一张卡可以没有事件。
 
-表：`cards` 有编号和标签。表：`stations` 有编号、名称和线路，线路是 `red` 或 `blue`。表：`swipes` 有编号、卡编号、车站编号、类型、发生时间和金额。类型是 `enter`、`exit` 或 `deposit`。充值的车站可以是 NULL。金额不能为 0。
+表：`cards`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 卡编号 |
+| `label` | 标签 |
+
+表：`stations`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 车站编号 |
+| `name` | 车站名 |
+| `line` | 线路：`red` 红线，`blue` 蓝线 |
+
+表：`swipes`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 事件编号 |
+| `card_id` | 卡编号 |
+| `station_id` | 车站编号，充值可以是 NULL |
+| `kind` | 类型：`enter` 进站，`exit` 出站，`deposit` 充值 |
+| `occurred_at` | 发生时间 |
+| `amount_cents` | 金额，单位分，不能为 0 |
 
 ## 题目
 

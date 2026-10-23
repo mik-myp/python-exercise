@@ -2,7 +2,7 @@
 
 导入 `setup.sql` 后按顺序做。十月范围指创建日期从 2026-10-01 到 2026-10-31，两端都算。
 
-表：`depots` 有站点编号和名称。表：`parcels` 有编号、运单号、站点编号、状态和创建日期。状态是 `pending`、`delivered` 或 `cancelled`。表：`events` 有编号、包裹编号、事件类型和发生时间。
+表：`depots` 有站点编号和名称。表：`parcels` 有编号、运单号、站点编号、状态和创建日期。状态：`pending` 待调度，`delivered` 已送达，`cancelled` 已取消。表：`events` 有编号、包裹编号、事件类型和发生时间。
 
 ## 题目
 

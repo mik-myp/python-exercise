@@ -26,7 +26,7 @@
 | `id` | 订单编号 |
 | `customer_id` | 顾客编号 |
 | `order_date` | 下单日期 |
-| `status` | `paid`、`pending` 或 `cancelled` |
+| `status` | `paid` 已付款，`pending` 未付款，`cancelled` 已取消 |
 
 表：`order_items`
 

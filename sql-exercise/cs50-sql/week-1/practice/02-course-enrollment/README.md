@@ -23,7 +23,7 @@
 | `student_id` | 学生编号 |
 | `course_id` | 课程编号 |
 | `term` | 学期，`2024-Fall` 或 `2025-Spring` |
-| `status` | `completed` 或 `withdrawn` |
+| `status` | `completed` 完成，`withdrawn` 退课 |
 | `grade` | 成绩，可以是 NULL |
 
 课程 1 是 SQL Basics，课程 2 是 Python Lab。完成指 `status` 为 `completed`，成绩为空也算完成。

@@ -1,2 +1,5 @@
--- 第 7 题：以 River 开头
+-- 第 7 题：近年出版的短书
 -- 请在下方自行作答：
+SELECT "title", "published_year", "pages"
+FROM "books"
+WHERE  ("published_year" BETWEEN 2019 AND 2022) AND "pages" < 220;

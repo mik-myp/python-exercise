@@ -27,7 +27,7 @@
 | `student_id` | 学生编号，必须填写，引用 `students.id` |
 | `course_id` | 课程编号，必须填写，引用 `courses.id` |
 | `term` | 学期，只允许 `2026-spring` 或 `2026-fall` |
-| `status` | 只允许 `enrolled` 或 `completed`；省略时为 `enrolled` |
+| `status` | `enrolled` 在修，`completed` 已修完；省略时为 `enrolled` |
 
 `student_id`、`course_id`、`term` 共同作为主键。只改状态不能在同学期再写一条。
 

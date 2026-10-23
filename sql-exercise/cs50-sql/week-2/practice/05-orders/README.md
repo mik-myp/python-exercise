@@ -28,7 +28,7 @@
 | `id` | 整数主键 |
 | `order_no` | 订单号，必须填写且唯一 |
 | `customer_id` | 顾客编号，必须填写，引用 `customers.id` |
-| `status` | 只允许 `draft`、`paid` 或 `cancelled`；省略时为 `draft` |
+| `status` | `draft` 草稿，`paid` 已付款，`cancelled` 已取消；省略时为 `draft` |
 | `note` | 备注，可以是 NULL |
 
 表：`order_items`。一行是某订单中的一种商品。

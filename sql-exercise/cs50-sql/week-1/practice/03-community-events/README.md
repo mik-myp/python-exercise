@@ -20,7 +20,7 @@
 | `venue_id` | 场地编号 |
 | `title` | 活动名，可以同名 |
 | `event_date` | 日期 |
-| `status` | `held` 或 `cancelled` |
+| `status` | `held` 已举办，`cancelled` 已取消 |
 
 表：`participants`
 
@@ -35,7 +35,7 @@
 |---|---|
 | `event_id` | 活动编号 |
 | `participant_id` | 参与者编号 |
-| `status` | `attended`、`no_show` 或 `cancelled` |
+| `status` | `attended` 到场，`no_show` 缺席，`cancelled` 取消报名 |
 | `rating` | 评分，可以是 NULL |
 
 ## 题目

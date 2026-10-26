@@ -1,5 +1,6 @@
--- 第 7 题：近年出版的短书
+-- 第 7 题：其他类别里的高分书
 -- 请在下方自行作答：
-SELECT "title", "published_year", "pages"
+SELECT "title", "genre", "rating"
 FROM "books"
-WHERE  ("published_year" BETWEEN 2019 AND 2022) AND "pages" < 220;
+WHERE "genre" != 'fiction' AND "genre" != 'technology' AND "rating" >= 4.2
+ORDER BY "rating" DESC, "pages" ASC;

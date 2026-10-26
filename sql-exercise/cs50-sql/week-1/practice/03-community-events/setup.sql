@@ -58,6 +58,7 @@ INSERT INTO "registrations" VALUES
     (2, 1, 'attended', 4),
     (2, 3, 'attended', 2),
     (2, 5, 'cancelled', NULL),
+    (2, 6, 'attended', NULL),
     (3, 2, 'attended', 5),
     (4, 2, 'attended', 3),
     (4, 3, 'attended', NULL),

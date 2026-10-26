@@ -1,6 +1,7 @@
 -- AI 原创固定输入；重置本套预定对象，不改动作答文件。
 PRAGMA foreign_keys = ON;
 DROP VIEW IF EXISTS temp."cohort_report";
+DROP VIEW IF EXISTS "learner_assessment";
 DROP VIEW IF EXISTS "learners_without_scores";
 DROP VIEW IF EXISTS "learner_module_means";
 DROP VIEW IF EXISTS "scored_attempts";

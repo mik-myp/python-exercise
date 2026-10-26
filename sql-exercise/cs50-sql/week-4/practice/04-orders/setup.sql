@@ -1,6 +1,7 @@
 -- AI 原创固定输入；重置本套视图和基础表，不改动作答文件。
 PRAGMA foreign_keys = ON;
 DROP VIEW IF EXISTS temp."needs_attention";
+DROP VIEW IF EXISTS "overpaid_orders";
 DROP VIEW IF EXISTS "region_summary";
 DROP VIEW IF EXISTS "balances";
 DROP VIEW IF EXISTS "paid_totals";

@@ -1,5 +1,6 @@
--- 第 6 题：以 River 开头
+-- 第 6 题：近年出版的短书
 -- 请在下方自行作答：
-SELECT "title", "author"
+SELECT "title", "published_year", "pages"
 FROM "books"
-WHERE "title" LIKE 'River%';
+WHERE "published_year" BETWEEN 2019 AND 2022 AND "pages" < 220
+ORDER BY "published_year" ASC, "pages" ASC;

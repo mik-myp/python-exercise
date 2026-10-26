@@ -1,5 +1,6 @@
 -- AI 原创固定输入。仅在本套独立库运行；会重置本套对象，不改动作答文件。
 PRAGMA foreign_keys = ON;
+DROP VIEW IF EXISTS "high_revenue_dates";
 DROP VIEW IF EXISTS "daily_revenue";
 DROP VIEW IF EXISTS "october_done";
 DROP VIEW IF EXISTS "clinician_totals";

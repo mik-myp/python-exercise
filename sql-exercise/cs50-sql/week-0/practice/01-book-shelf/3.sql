@@ -1,5 +1,6 @@
--- 第 3 题：厚书
+-- 第 3 题：较新而且较厚的书
 -- 请在下方自行作答：
-SELECT "title", "pages"
+SELECT "title", "published_year", "pages"
 FROM "books"
-WHERE "pages" >= 240;
+WHERE "published_year" >= 2020 AND "pages" >= 240
+ORDER BY "published_year" DESC, "pages" DESC;

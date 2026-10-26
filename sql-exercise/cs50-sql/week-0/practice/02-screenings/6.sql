@@ -1,4 +1,4 @@
--- 第 6 题：不是 Hall C 的英法语待确认场
+-- 第 6 题：不是 Hall C 的英法语待确认场概况
 -- 请在下方自行作答：
 SELECT "language", "venue", "starts_on", "price", "seats_left"
 FROM "screenings"

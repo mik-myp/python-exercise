@@ -1,4 +1,4 @@
--- 第 6 题：近年出版的短书
+-- 第 6 题：近年出版的短书前三本
 -- 请在下方自行作答：
 SELECT "title", "published_year", "pages"
 FROM "books"

@@ -1,5 +1,30 @@
 # 门诊视图
-表：`patients` 有编号、姓名和电话，电话可以是 NULL。表：`clinicians` 有编号、姓名和专科。表：`visits` 有编号、患者编号、医生编号、日期、费用和状态。状态是 `booked`、`done` 或 `cancelled`。
+表：`patients`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 患者编号 |
+| `name` | 患者姓名 |
+| `phone` | 联系电话，可以是 NULL |
+
+表：`clinicians`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 医生编号 |
+| `name` | 医生姓名 |
+| `specialty` | 专科 |
+
+表：`visits`（一行是一次预约）
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 预约编号 |
+| `patient_id` | 患者编号 |
+| `clinician_id` | 医生编号 |
+| `visited_on` | 就诊日期 |
+| `fee_cents` | 费用，单位分 |
+| `status` | `booked` 已预约，`done` 已完成，`cancelled` 已取消 |
 
 ## 题目
 

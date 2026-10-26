@@ -1,5 +1,29 @@
 # 包裹调度
-表：`depots` 有站点编号和名称。表：`parcels` 有编号、运单号、站点编号、状态和创建日期。状态：`pending` 待调度，`delivered` 已送达，`cancelled` 已取消。表：`events` 有编号、包裹编号、事件类型和发生时间。
+表：`depots`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 站点编号 |
+| `name` | 站点名称 |
+
+表：`parcels`
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 包裹编号 |
+| `tracking` | 运单号，唯一 |
+| `depot_id` | 站点编号 |
+| `status` | `pending` 待调度，`delivered` 已送达，`cancelled` 已取消 |
+| `created_on` | 创建日期 |
+
+表：`events`（一行是一条包裹事件）
+
+| 字段 | 含义 |
+|---|---|
+| `id` | 事件编号 |
+| `parcel_id` | 包裹编号 |
+| `event_type` | `accepted` 已接收，`sorted` 已分拣，`loaded` 已装车，`delivered` 已送达，`cancelled` 已取消 |
+| `happened_at` | 事件发生时间 |
 
 ## 题目
 

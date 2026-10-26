@@ -1,1 +1,1 @@
--- 按 README 第 2 题自行完成。此文件尚无 SQL 答案。
+-- 第 1 题：按 README 的表结构自行创建 members 表。

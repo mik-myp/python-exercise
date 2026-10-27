@@ -1,15 +1,9 @@
--- 第 4 题：两个站点里不是雨天的概况
+-- 第 4 题：某一天的计数与平均
 -- 请在下方自行作答：
 SELECT 
-  COUNT(*),
-  COUNT("wind_kmh"),
-  COUNT(DISTINCT "observed_on"), 
-  ROUND(AVG("temp_c"), 2),
-  SUM("rain_mm"),
-  MIN("wind_kmh"),
-  MAX("wind_kmh")
+  COUNT(*), 
+  COUNT("wind_kmh"), 
+  ROUND(AVG("wind_kmh"), 1), 
+  ROUND(AVG("temp_c"), 2)
 FROM "readings"
-WHERE ("station" = 'Harbor' OR "station" = 'Ridge')
-  AND "observed_on" BETWEEN '2026-10-01' AND '2026-10-03'
-  AND ("condition" NOT LIKE '%rain%')
-  AND "temp_c" IS NOT NULL;
+WHERE "observed_on" = '2026-10-02';

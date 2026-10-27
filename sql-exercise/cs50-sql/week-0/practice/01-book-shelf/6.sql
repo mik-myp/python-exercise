@@ -1,11 +1,12 @@
--- 第 6 题：近年出版的短书前三本
+-- 第 6 题：其他类别里的高分书整体概况
 -- 请在下方自行作答：
 SELECT 
-  "title", 
-  "published_year", 
-  "pages"
+  COUNT(*), 
+  COUNT(DISTINCT "author"), 
+  ROUND(AVG("rating"), 2) AS "avg_rating", 
+  MAX("pages")
 FROM "books"
-WHERE "published_year" BETWEEN 2019 AND 2022 
-  AND "pages" < 220
-ORDER BY "published_year" ASC, "pages" ASC
-LIMIT 3;
+WHERE "genre" != 'fiction'
+  AND "genre" != 'technology' 
+  AND "rating" >= 4.2
+ORDER BY "avg_rating" DESC;

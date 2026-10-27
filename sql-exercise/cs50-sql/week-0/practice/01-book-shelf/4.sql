@@ -1,6 +1,10 @@
--- 第 4 题：还没评分但已有格位的书
+-- 第 4 题：评分或格位信息不完整的书
 -- 请在下方自行作答：
-SELECT "title", "published_year", "shelf"
+SELECT "title", "rating", "shelf"
 FROM "books"
-WHERE "rating" IS NULL AND "shelf" IS NOT NULL
-ORDER BY "published_year" ASC, "id" ASC;
+WHERE "rating" IS NULL OR "shelf" IS NULL;
+
+
+SELECT COUNT(*), COUNT("shelf")
+FROM "books"
+WHERE "rating" IS NULL OR "shelf" IS NULL;

@@ -1,10 +1,14 @@
--- 第 6 题：不是 Hall C 的英法语待确认场概况
+-- 第 6 题：英语场次的影片去重与计数
 -- 请在下方自行作答：
-SELECT COUNT("language"), COUNT(DISTINCT "venue"), ROUND(AVG("price"), 2) AS "avg_price", MIN("seats_left"), MAX("seats_left")
+SELECT 
+  DISTINCT "title"
 FROM "screenings"
-WHERE ("language" = 'English' OR "language" = 'French')
-  AND "venue" != 'Hall C'
-  AND "starts_on" IS NOT NULL
-  AND ("price" IS NULL OR "price" <= 30)
-  AND ("seats_left" IS NULL OR "seats_left" = 0)
-ORDER BY "avg_price" DESC;
+WHERE "starts_on" IS NOT NULL 
+  AND "language" = 'English';
+
+SELECT  
+  COUNT(*), 
+  COUNT(DISTINCT "title")
+FROM "screenings"
+WHERE "starts_on" IS NOT NULL 
+  AND "language" = 'English';

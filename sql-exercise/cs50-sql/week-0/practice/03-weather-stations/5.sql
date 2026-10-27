@@ -1,14 +1,11 @@
--- 第 5 题：不是多云的观测概况
+-- 第 5 题：有雨观测的降雨和温差
 -- 请在下方自行作答：
 SELECT 
-  COUNT(*),
-  COUNT("rain_mm"),
-  COUNT("wind_kmh"),
-  COUNT(DISTINCT "station"), 
-  ROUND(AVG("temp_c"), 2),
   SUM("rain_mm"),
-  MAX("wind_kmh")
+  ROUND(AVG("rain_mm"), 2),
+  ROUND(MAX("temp_c") - MIN("temp_c"), 1)
 FROM "readings"
-WHERE "observed_on" BETWEEN '2026-10-01' AND '2026-10-04'
-  AND ("condition" != 'cloudy')
-  AND "temp_c" IS NOT NULL;
+WHERE "condition" = 'rain'
+  AND "temp_c" IS NOT NULL
+  AND "wind_kmh" IS NOT NULL
+ORDER BY "id" ASC;

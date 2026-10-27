@@ -14,6 +14,12 @@
 | [Week 5](week-5/README.md) | 索引、事务与并发 | [笔记](week-5/notes/note.md) | [源码](week-5/lecture-source/README.md) | [Psets](week-5/psets/README.md) | [持续练习](week-5/practice/README.md) |
 | [Week 6](week-6/README.md) | 数据库扩展与访问控制 | [笔记](week-6/notes/note.md) | [源码](week-6/lecture-source/README.md) | [Psets](week-6/psets/README.md) | [持续练习](week-6/practice/README.md) |
 
+## 总索引
+
+- [官方主题覆盖矩阵](官方覆盖矩阵.md)：课程主线、官方标题与本地笔记、课堂源码的对应关系。
+- [源码执行地图](源码执行地图.md)：各周源码的执行方式、状态要求和常见校正入口。
+- [官方笔记对比与笔记重规划](官方笔记对比与笔记重规划.md)：本轮笔记形态的对比结论和取舍原则。
+
 ## 练习方式
 
 官方作业与原创练习各用独立数据库，不混用课堂数据库。涉及写入和结构修改时，按对应说明重建或复制练习库，再执行自己的作答。

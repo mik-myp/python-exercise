@@ -1,12 +1,12 @@
--- 第 2 题：某一天的三种计数
+-- 第 2 题：有雨且知道温度和风速
 -- 请在下方自行作答：
-SELECT
-  COUNT(*),
-  COUNT("wind_kmh"),
-  COUNT("temp_c"),
-  MIN("wind_kmh"),
-  MAX("wind_kmh"),
-  ROUND(AVG("wind_kmh"), 1),
-  ROUND(AVG("temp_c"), 2)
+SELECT 
+  "id", 
+  "station", 
+  "temp_c", 
+  ROUND(("temp_c" * 1.8 + 32), 1) AS "temp_f"
 FROM "readings"
-WHERE "observed_on" = '2026-10-02';
+WHERE "condition" = 'rain'
+  AND "temp_c" IS NOT NULL
+  AND "wind_kmh" IS NOT NULL
+ORDER BY "id" ASC;

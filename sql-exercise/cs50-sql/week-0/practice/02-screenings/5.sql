@@ -1,6 +1,6 @@
--- 第 5 题：票价和余票都还要确认
+-- 第 5 题：待确认场的整体概况
 -- 请在下方自行作答：
-SELECT "starts_on", "language", "price", "seats_left"
+SELECT COUNT(*), ROUND(AVG("price"), 2), MIN("seats_left"), MAX("seats_left")
 FROM "screenings"
 WHERE "starts_on" IS NOT NULL
   AND ("price" IS NULL OR "price" <= 30)

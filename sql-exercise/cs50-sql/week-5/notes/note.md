@@ -1,16 +1,33 @@
 # Week 5 · 优化：索引、事务与并发
 
-查询先要答对“每行代表什么”，再考虑怎样少读数据。
+前几周先保证查询和写入正确；本周开始观察它们怎样执行。课堂先用电影库研究索引和访问路径，再用银行库研究事务与并发。
 
-索引优化访问路径。
+查询先要答对“每行代表什么”，再考虑怎样少读数据。索引优化访问路径，事务把相关写入作为一个工作单元；两者都不替代业务条件。
 
-事务把相关写入作为一个工作单元。
+## 课堂演示路线
 
-两者都不替代业务条件。
+官方课堂分两条实验线：先用电影库观察“没有索引 → 建索引 → 读执行计划 → 权衡空间和维护成本”，再用银行库观察事务、失败回滚和多连接竞态。两条线都只应修改临时副本：
+
+| 课堂阶段 | 源码 | 使用数据库 | 观察重点 |
+|---|---|---|---|
+| 单列索引 | [where.sql](../lecture-source/indexes/where.sql) | `movies.db` 副本 | `SCAN` 与 `SEARCH USING INDEX` |
+| 多表与覆盖索引 | [nested.sql](../lecture-source/indexes/nested.sql) | `movies.db` 副本 | 给姓名、出演关系分别匹配访问路径 |
+| 部分索引 | [partial.sql](../lecture-source/indexes/partial.sql) | `movies.db` 副本 | 只保存 `year = 2023` 的逻辑子集 |
+| 空间回收 | [vacuum.sql](../lecture-source/indexes/vacuum.sql) | `movies.db` 副本 | 删除索引后重建、压实库文件 |
+| 事务与回滚 | [transactions.sql](../lecture-source/concurrency/transactions.sql) | `bank.db` 副本 | 成功提交、CHECK 失败后的语句级回滚 |
+| 多连接竞态 | [race_conditions.sql](../lecture-source/concurrency/race_conditions.sql) | 同一个 `bank.db` 副本的多个连接 | 拆散检查和写入会依赖交错顺序 |
+
+`nested.sql` 第二次创建同名 `person_index` 前缺 `DROP INDEX`，完整重演时先删除旧索引；`vacuum.sql` 写的 `people_index` 与实际 `person_index` 不同名，不能证明已删除全部索引。`race_conditions.sql` 必须按注释在多个终端交错执行，不能顺序整跑。目录中 `index/` 与 `indexes/` 是官方归档的两套相近版本，下文使用 `indexes/`。
+
+### 源码阅读约定
+
+索引线每次从新的 `movies.db` 副本开始：先看无索引计划，再建索引、看计划、比较复合索引和部分索引，最后才考虑删除索引与 `VACUUM`。并发线从新的 `bank.db` 副本开始；`transactions.sql` 要在终端逐段运行并处理预期 `CHECK` 错误，`race_conditions.sql` 必须打开多个连接指向同一个副本按注释交错。不要把课堂计时当作稳定性能承诺，判断访问路径以 `EXPLAIN QUERY PLAN` 和当前版本为准。
 
 ## 从一次电影查找开始
 
-使用课堂 [movies.db](../lecture-source/indexes/movies.db)。
+源码：[where.sql](../lecture-source/indexes/where.sql)，使用课堂 [movies.db](../lecture-source/indexes/movies.db) 的临时副本。
+
+课堂先按标题查找 `Cars`，发现没有可用索引时需要扫描整张电影表。这个起点说明：优化要从一个具体查询和它的执行计划开始，而不是泛泛地说“加索引更快”。
 
 `movies` 一行一部电影，`people` 一行一个人，`stars` 一行一个人物与电影的出演关系。同名不代表同一个对象。
 
@@ -60,7 +77,9 @@ WHERE "title" = 'Cars';
 
 ## 建索引，然后读计划
 
-**索引**是额外保存、帮助定位记录的结构。查询经常按标题筛选，才考虑给标题建立索引：
+继续使用 [where.sql](../lecture-source/indexes/where.sql)。
+
+看到 `SCAN movies` 后，课堂为常用的 `title` 条件建立索引，再用 `EXPLAIN QUERY PLAN` 确认计划是否改变。**索引**是额外保存、帮助定位记录的结构。查询经常按标题筛选，才考虑给标题建立索引：
 
 ```sql
 CREATE INDEX "title_index" ON "movies" ("title");
@@ -70,7 +89,15 @@ SELECT * FROM "movies"
 WHERE "title" = 'Cars';
 ```
 
-此时计划会以 `title_index` 搜索标题，再取得对应电影行。索引不保证标题唯一，不改变符合条件的记录集合，也不保证没有 `ORDER BY` 的输出顺序。
+索引创建后也保存在数据库 schema 中，重连后仍可使用，直到删除索引。此时计划会以 `title_index` 搜索标题，再取得对应电影行。索引不保证标题唯一，不改变符合条件的记录集合，也不保证没有 `ORDER BY` 的输出顺序。
+
+| 查询步骤 | 未建对应索引 | 建立索引后 |
+|---|---|---|
+| 按 `title` 找电影 | `SCAN movies` | `SEARCH movies USING INDEX title_index` |
+| 按 `name` 找人物 | `SCAN people` | `SEARCH people USING COVERING INDEX name_index` |
+| 按 `person_id` 找出演关系 | `SCAN stars` | 单列索引为 `SEARCH stars USING INDEX person_index`；`(person_id, movie_id)` 为 `SEARCH stars USING COVERING INDEX person_index` |
+
+计划文本随 SQLite 版本和完整查询形状可能不同；复习时先看表、索引、条件与是否回表，不把上述文本当成固定输出模板。
 
 | 计划中的信息 | 读法 |
 |---|---|
@@ -93,9 +120,11 @@ SQLite 的整数主键通常直接对应行定位，不必再为本例的 `movie
 DROP INDEX "title_index";
 ```
 
-源码：[where.sql](../lecture-source/indexes/where.sql)。
-
 ## 多表查询：分别减少各步读取
+
+源码：[nested.sql](../lecture-source/indexes/nested.sql)。
+
+单列索引只解决一个步骤。课堂接着查 Tom Hanks 参演的电影，把计划拆成“按姓名找人、按人找出演关系、按电影编号取标题”，再分别观察哪个步骤仍在扫描。
 
 要找 `Tom Hanks` 参演的电影，每行应是一部电影的标题。内层先提供人物身份，再提供电影编号，外层取这些电影的标题：
 
@@ -145,11 +174,11 @@ WHERE "person_id" = (
 
 `(person_id, movie_id)` 适合从人物找电影。不能不看计划，就假定反过来按电影找人物同样高效。
 
-源码：[nested.sql](../lecture-source/indexes/nested.sql)。
-
 原文件缺少第二次创建同名索引前的 `DROP`，照整份执行会报重名错误。这里使用完整步骤。
 
 ## 为什么不为每列都建索引
+
+这一节综合 [where.sql](../lecture-source/indexes/where.sql) 和 [nested.sql](../lecture-source/indexes/nested.sql) 的取舍。课堂看到索引能减少读取后，立即转向反面问题：索引本身也要占用空间，插入、删除或修改索引列时还要维护结构。
 
 <a href="images/title-index-row-locations.jpg"><img src="images/title-index-row-locations.jpg" alt="按电影标题排序的索引条目通过编号指回原始记录" width="640" height="360" style="display:block;width:640px;max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -166,6 +195,10 @@ WHERE "person_id" = (
 覆盖索引更宽，也意味着更多保存和维护成本。
 
 ## 部分索引与空间回收
+
+源码：[partial.sql](../lecture-source/indexes/partial.sql)、[vacuum.sql](../lecture-source/indexes/vacuum.sql)。
+
+如果查询总是只碰某个子集，就不必让索引保存全表记录。课堂用 `year = 2023` 引入部分索引；删除索引后，再讨论库文件空间为什么不会立刻缩小。
 
 **部分索引**只保存满足条件的记录。
 
@@ -190,8 +223,6 @@ WHERE "year" = 1998;
 
 真实列为 `title`，并非官方网页该处误写的 `titles`。
 
-源码：[partial.sql](../lecture-source/indexes/partial.sql)。
-
 删除索引后，其页可能留作库内复用，数据库文件未必立刻缩小。
 
 `VACUUM` 重建并压实文件，适合回收较多闲置空间。应在事务结束后运行，并预留临时磁盘空间。
@@ -203,11 +234,13 @@ VACUUM;
 
 这只删除明确指定的索引，`name_index`、`recents` 仍存在。回收空间不是每次 DELETE 的必需步骤，也不等于对备份或存储介质作不可恢复保证。
 
-源码：[vacuum.sql](../lecture-source/indexes/vacuum.sql)，索引名差异见[源码使用提醒](../lecture-source/README.md)。
+`vacuum.sql` 中的 `people_index` 与实际 `person_index` 不同名，索引名差异见[源码使用提醒](../lecture-source/README.md)。
 
 ## 事务：把一次转账作为整体
 
-另开临时银行副本。
+源码：[transactions.sql](../lecture-source/concurrency/transactions.sql)。另开临时银行副本。
+
+索引线解决“读得少”，银行线解决“写得对”。一笔转账包含 Bob 加款和 Alice 扣款；若拆成独立语句，中途可能出现总额不一致。课堂因此把两条 `UPDATE` 放进同一个事务。
 
 `accounts` 一行一个账户，按 `id` 区分，`balance` 是非负整数。课堂金额按同一单位计算。
 
@@ -253,7 +286,7 @@ COMMIT;
 
 ### 报错不等于整笔已撤销
 
-接着再转 10，Alice 已无余额。以下需在交互终端逐条运行，遇到预期错误后继续执行 ROLLBACK：
+继续按 [transactions.sql](../lecture-source/concurrency/transactions.sql) 分段执行。第一笔转账成功后，Alice 已经没有余额；课堂接着再转 10，并在交互终端逐条运行，遇到预期错误后继续执行 `ROLLBACK`：
 
 ```sql
 BEGIN TRANSACTION;
@@ -264,17 +297,17 @@ ROLLBACK;
 SELECT "id", "balance" FROM "accounts" ORDER BY "id";
 ```
 
-默认 `CHECK` 失败通常只撤销失败的 `UPDATE`，第一次成功的加款仍留在事务内。
+默认 `CHECK` 失败通常只撤销失败的 `UPDATE`，第一次成功的加款仍留在事务内。官方笔记容易读成“前面语句也没有运行”；按 SQLite 官方文档，默认 `ABORT` 只回滚当前失败语句，同一事务中先前语句的变更保留。
 
 回滚前本连接看见 Bob 40，`ROLLBACK` 后恢复 Bob 30。
 
 **不能捕获报错后不作处理就提交**，否则可能只保留加款。
 
-源码：[transactions.sql](../lecture-source/concurrency/transactions.sql)。对含预期报错的整份脚本使用 `-bail` 会提前停止，不能用它证明后面的 ROLLBACK 已执行。
-
 ## 多连接：隔离与竞态
 
-**并发**是多个连接交错处理操作。**竞态**是业务根据共享数据作决定，结果却取决于交错顺序。
+源码：[race_conditions.sql](../lecture-source/concurrency/race_conditions.sql)，需要多个连接指向同一个银行副本。
+
+单个转账的事务边界确定后，课堂再把问题推进到多个用户同时读写。**并发**是多个连接交错处理操作。**竞态**是业务根据共享数据作决定，结果却取决于交错顺序。
 
 例如两个人分别读到同一笔余额，再把“检查与扣款”拆散到独立提交，可能各自按旧值作决定。
 
@@ -306,7 +339,21 @@ ROLLBACK;
 
 > 此处演示限定 rollback journal。WAL 是另一种日志模式，允许读者与写者在更多情况下并行；其中 EXCLUSIVE 不会以相同方式阻止其他读者，不应把本节现象推广到所有配置。
 
-源码：[race_conditions.sql](../lecture-source/concurrency/race_conditions.sql)。按其注释在不同终端交错执行，只在可丢弃副本中观察不安全流程。
+## 复习自测
+
+1. 为什么优化前先要确认查询语义正确？
+2. `EXPLAIN QUERY PLAN` 输出的是业务结果还是预计访问策略？
+3. `SCAN movies` 和 `SEARCH ... USING INDEX` 表示什么差别？
+4. `USING COVERING INDEX` 为什么可以少一次回表取列？
+5. `(person_id, movie_id)` 为什么适合“从人物找电影”？反过来为什么不能默认同样高效？
+6. 为什么外键列不会只因声明外键就自动获得普通索引？
+7. 部分索引 `WHERE year = 2023` 为什么不能服务 `year = 1998`？
+8. 为什么不能给每列都建索引？
+9. `VACUUM` 回收什么空间？为什么不是每次 `DELETE` 后的必需步骤？
+10. 事务中第二条 `UPDATE` 因 `CHECK` 失败后，第一条成功语句是否自动消失？
+11. 什么情况下必须显式 `ROLLBACK`？
+12. rollback journal 中 `BEGIN EXCLUSIVE` 对独立读者的影响，为什么不能直接推广到 WAL？
+13. 索引创建后保存在哪里？删除前后应如何确认执行计划变化？
 
 ## 官方资料与许可
 
@@ -321,4 +368,4 @@ ROLLBACK;
 - [SQLite：连接间隔离](https://www.sqlite.org/isolation.html)
 - [SQLite：VACUUM](https://www.sqlite.org/lang_vacuum.html)
 
-原作与插图：CS50 / Harvard University。本地中文整理、示例校准及图文取舍遵循[课程许可](https://cs50.harvard.edu/sql/license/)与 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。原图未改写像素；逐图取舍与哈希见 [images/README.md](images/README.md)。
+原作与插图：CS50 / Harvard University。本地中文整理、示例校准及图文取舍遵循[课程许可](https://cs50.harvard.edu/sql/license/)与 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。本文保留索引与并发实验路径，压缩课堂计时叙事和低复习价值问答，不作为官方笔记的 1:1 翻译；原图未改写像素，逐图取舍与哈希见 [images/README.md](images/README.md)。

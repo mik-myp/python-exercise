@@ -1,4 +1,4 @@
--- 第7题隔离 MySQL 起点；不创建目标 analysis 视图或测试账户。
+-- 第6题隔离 MySQL 起点；不创建目标 analysis 视图或测试账户。
 DROP VIEW IF EXISTS `analysis`;
 DROP TABLE IF EXISTS `rides`;
 CREATE TABLE `rides` (

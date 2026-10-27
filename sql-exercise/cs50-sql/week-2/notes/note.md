@@ -2,7 +2,7 @@
 
 ## 从每行含义确定表的结构
 
-本周从“查询已有表”转向**设计表、选择类型、定义约束和修改结构**。Schema（数据库结构）描述有哪些表、列及规则。
+本周从“查询已有表”转向**设计表、选择类型、定义约束和修改结构**。Schema（数据库结构）描述有哪些表、列及规则；设计从每行含义开始，而不是先列语法。
 
 课堂先把乘客和车站信息放在同一张表：
 
@@ -40,9 +40,32 @@
 
 > **操作提醒：** 下面的不同建表版本**分别在空库观察**，不要连续创建同名表。
 
+## 课堂演示路线
+
+官方课堂先把地铁信息拆成 `riders`、`stations`、`visits` 三张表，再逐步补类型、键和约束；后半段把“乘客”改成“交通卡”，把“访问”改成一次 `swipes` 事件。源码中的 8 个 schema 是 8 个完整快照，不是可在同一库中累加执行的迁移：
+
+| 课堂阶段 | 源码 | 结构变化 |
+|---|---|---|
+| 先有表和列 | [schema0.sql](../lecture-source/schema/schema0.sql) | 乘客、车站、访问记录暂无类型 |
+| 补类型亲和性 | [schema1.sql](../lecture-source/schema/schema1.sql) | 给列声明 `INTEGER` / `TEXT` |
+| 补身份和引用 | [schema2.sql](../lecture-source/schema/schema2.sql) | 加主键与外键 |
+| 补列规则 | [schema3.sql](../lecture-source/schema/schema3.sql) | 加 `NOT NULL`、`UNIQUE` |
+| 改业务粒度 | [schema4.sql](../lecture-source/schema/schema4.sql) | `riders` / `visits` 改为 `cards` / `swipes`，刷卡事件有独立 `id` |
+| 先强制必填 | [schema5.sql](../lecture-source/schema/schema5.sql) | 刷卡类型、时间、金额加 `NOT NULL` |
+| 加默认时间 | [schema6.sql](../lecture-source/schema/schema6.sql) | `datetime` 加 `DEFAULT CURRENT_TIMESTAMP` |
+| 加取值规则 | [schema7.sql](../lecture-source/schema/schema7.sql) | `type` 限定枚举，金额不能为 `0` |
+
+`ALTER TABLE` 用另一条早期版本链观察：[alter0.sql](../lecture-source/alter/alter0.sql) 删表，[alter1.sql](../lecture-source/alter/alter1.sql) 改表名，[alter2.sql](../lecture-source/alter/alter2.sql) 新增故意拼错的 `ttpe` 列，[alter3.sql](../lecture-source/alter/alter3.sql) 改列名。官方笔记还演示了 `DROP COLUMN`，本地源码包没有单独文件；两者不要混在同一个“可累加迁移”理解里。
+
+### 源码阅读约定
+
+阅读 `schema0`～`schema7` 时，把每个文件都当作课程某一时刻的完整结构快照：先在空库读取当前版本，执行 `.schema`，再对比下一版。不要把版本号理解成自动升级脚本。`ALTER` 链另用一个早期版本库观察；其中拼写错误的 `ttpe` 是刻意演示，官方笔记的 `DROP COLUMN` 不在这条源码链里。本周所有演示只建结构，没有插入数据，查询结果为空是正常现象。
+
 源码：[课堂资料与各建表版本](../lecture-source/README.md)。
 
 ## CREATE TABLE：创建表
+
+源码：[schema0.sql](../lecture-source/schema/schema0.sql)。课堂先用 `CREATE TABLE` 把规范化后的三张表写成最简结构，暂时不声明类型。
 
 **`CREATE TABLE`** 后写表名，括号内定义列，列之间用逗号分隔，语句末尾加分号。最初可以不声明类型：
 
@@ -63,9 +86,10 @@ CREATE TABLE "riders" (
 
 建表语句可保存在 `.sql` 文件中，但**修改文件不会自动改变已经建好的表**。
 
-源码：[schema0.sql](../lecture-source/schema/schema0.sql)，三张表的起点。
 
 ## Data Types and Storage Classes：值怎样存储
+
+课堂从 [schema0.sql](../lecture-source/schema/schema0.sql) 的无类型列走到 [schema1.sql](../lecture-source/schema/schema1.sql) 的声明类型。看到 schema 有列名却还不能解释“能放什么值”后，课程转入 SQLite 的存储类别和类型亲和性：前者描述值实际怎样保存，后者描述列倾向于怎样转换输入。
 
 SQLite 的**存储类别**描述一个值实际如何保存：
 
@@ -91,6 +115,8 @@ SQLite 的**存储类别**描述一个值实际如何保存：
 | `NUMERIC` | 可转换的数字文本尝试转成整数或浮点数 |
 | `BLOB` | 不主动按文本或数值规则转换 |
 
+SQLite 没有单独的 `BOOLEAN` 类型；常见做法是用整数 `0` 和 `1` 表示假/真，或用 `CHECK` 限制可选值。迁移到其他 DBMS 时再核对是否有原生 Boolean 类型。
+
 以下是普通表的**输入与存储结果示意**，不是新的操作语法：
 
 | 列的声明 | 输入值 | 实际保存为 |
@@ -100,9 +126,11 @@ SQLite 的**存储类别**描述一个值实际如何保存：
 | `TEXT` | 整数 `25` | 文本 `'25'` |
 | 不声明类型 | 文本 `'25'` | 文本 `'25'` |
 
-> **注意：声明 `INTEGER` 不等于拒绝所有非整数输入。** 不声明类型时是 `BLOB` 亲和性，也不意味着输入都会变成二进制。
+> **注意：声明 `INTEGER` 不等于拒绝所有非整数输入。** 不声明类型时是 `BLOB` 亲和性，也不意味着输入都会变成二进制。官方笔记问答处容易读成默认 `NUMERIC`；按 SQLite 官方文档，未声明类型的列具有 `BLOB` 亲和性。
 
 ## Adding Types：把类型落实到列
+
+源码：[schema1.sql](../lecture-source/schema/schema1.sql)。课堂把上一节的存储类别落实到车站和乘客等列上，于是 schema 开始表达编号、姓名和线路的预期形态。
 
 在列名后声明类型，例如车站表：
 
@@ -118,15 +146,16 @@ CREATE TABLE "stations" (
 
 课程每站只保存一个 `line` 值；若需求是一站可属于多条线路，就需要重新设计线路及关联关系，不能只靠给这一列换类型解决。
 
-源码：[schema1.sql](../lecture-source/schema/schema1.sql)，为三张表添加类型。
 
 ## Table Constraints：身份、引用与组合规则
+
+源码：[schema2.sql](../lecture-source/schema/schema2.sql)。类型只说明值的形态，还不能保证“这行是谁”和“外键指向哪里”。课堂接着加表级约束，用主键标识本表记录，用外键建立引用。
 
 **约束**规定什么数据可以进入表。表级约束写在列定义之后，适合表达主键、外键及多列共同遵守的规则。
 
 ### PRIMARY KEY：标识本表记录
 
-**主键**（`PRIMARY KEY`）用于唯一标识一行；**外键**（`FOREIGN KEY`）通过引用另一个表的键，表达记录之间的联系：
+源码：[schema2.sql](../lecture-source/schema/schema2.sql)。**主键**（`PRIMARY KEY`）用于唯一标识一行；**外键**（`FOREIGN KEY`）通过引用另一个表的键，表达记录之间的联系：
 
 ```sql
 CREATE TABLE "riders" (
@@ -157,7 +186,6 @@ CREATE TABLE "visits" (
 
 一张表只能声明一个主键，但主键可以包含多列。单列主键也可紧接列定义书写，例如 `"id" INTEGER PRIMARY KEY`。
 
-源码：[schema2.sql](../lecture-source/schema/schema2.sql)。
 
 ### FOREIGN KEY：检查引用，不限制访问次数
 
@@ -170,6 +198,8 @@ CREATE TABLE "visits" (
 **外键不自动保证必填，也不会替查询自动完成连接。** 本地开启检查的操作见[课堂源码说明](../lecture-source/README.md#阅读时需要区分的规则)。
 
 ### 复合主键：组合唯一是否符合需求
+
+这个对照用于读 [schema2.sql](../lecture-source/schema/schema2.sql) 中 `visits` 的粒度；后续 [schema4.sql](../lecture-source/schema/schema4.sql) 改为每次刷卡事件独立 `id`。
 
 如果给 `visits` 加上 `PRIMARY KEY ("rider_id", "station_id")`，限制的是**整个组合不能重复**，不是每一列分别唯一：
 
@@ -190,6 +220,8 @@ SQLite 普通表中，单列非整数主键和复合主键列都可能允许 `NU
 
 ## Column Constraints：限定列的值
 
+源码：[schema3.sql](../lecture-source/schema/schema3.sql)。表级约束解决身份和引用后，课堂继续收紧单个字段的规则：车站名和线路不能缺失，站名不能重复。
+
 列级规则紧接在类型后。先要求车站名称、线路必填，并且站名唯一：
 
 ```sql
@@ -203,7 +235,6 @@ CREATE TABLE "stations" (
 
 站名唯一是这个案例的选择，不是所有车站系统的通用要求。
 
-源码：[schema3.sql](../lecture-source/schema/schema3.sql)。
 
 | 写法 | 作用 | 当前要记住的边界 |
 |---|---|---|
@@ -216,11 +247,13 @@ CREATE TABLE "stations" (
 
 ### 在刷卡模型中使用 DEFAULT 与 CHECK
 
+源码：[schema4.sql](../lecture-source/schema/schema4.sql)～[schema7.sql](../lecture-source/schema/schema7.sql)。课堂发现 `visits` 的粒度是“某乘客到某站”，不能表达一张卡在同一站的多次进出和充值；于是把对象改成交通卡，把一行改成一次刷卡事件，再逐步加必填、默认值和取值规则。
+
 需求改为记录“哪张交通卡在何时、何站，做了什么操作，金额是多少”。课程将 `riders` 换成 `cards`，让每次 `swipes` 刷卡事件有自己的编号：
 
 <a href="images/cards-swipes-stations.svg"><img src="images/cards-swipes-stations.svg" alt="每次刷卡事件都有独立编号，并关联交通卡和车站，记录动作、时间和金额" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
-同一张卡在同一站可以产生多次事件，因此不能只用卡、站两个编号作为事件的主键。课堂最终结构如下，来自 [schema7.sql](../lecture-source/schema/schema7.sql)，省略开头的删表语句：
+同一张卡在同一站可以产生多次事件，因此不能只用卡、站两个编号作为事件的主键。课堂随后分四步收紧结构：[schema4.sql](../lecture-source/schema/schema4.sql) 把对象改成交通卡和刷卡事件，[schema5.sql](../lecture-source/schema/schema5.sql) 先要求关键信息非空，[schema6.sql](../lecture-source/schema/schema6.sql) 给时间默认值，[schema7.sql](../lecture-source/schema/schema7.sql) 再限定类型和金额。下面是最终快照，省略开头的删表语句：
 
 ```sql
 CREATE TABLE "cards" (
@@ -262,14 +295,18 @@ CREATE TABLE "swipes" (
 
 ## ALTER TABLE：修改已有结构
 
-**`ALTER TABLE`** 修改已有表的结构。本周使用以下四种操作：
+源码：[alter0.sql](../lecture-source/alter/alter0.sql)～[alter3.sql](../lecture-source/alter/alter3.sql)。schema 文件展示的是“重建后的快照”；课堂还用 `ALTER TABLE` 演示如何在已有表上改名、加列和改列名。
 
-| 操作 | 写法中的关键部分 | 效果 |
+**`ALTER TABLE`** 修改已有表的结构。课堂源码把几个操作拆开演示：
+
+| 操作 | 源码 | 效果 |
 |---|---|---|
-| 重命名表 | `RENAME TO 新表名` | 保留数据，修改表名 |
-| 添加列 | `ADD COLUMN 列定义` | 新增字段 |
-| 重命名列 | `RENAME COLUMN 旧列名 TO 新列名` | 保留该列数据，修改列名 |
-| 删除列 | `DROP COLUMN 列名` | 删除该列及其数据 |
+| 删除表 | [alter0.sql](../lecture-source/alter/alter0.sql) | 删除整张表及其数据 |
+| 重命名表 | [alter1.sql](../lecture-source/alter/alter1.sql) | 保留数据，把 `visits` 改名为 `swipes` |
+| 添加列 | [alter2.sql](../lecture-source/alter/alter2.sql) | 新增故意拼错的 `ttpe` 字段 |
+| 重命名列 | [alter3.sql](../lecture-source/alter/alter3.sql) | 把 `ttpe` 改为 `type` |
+
+官方笔记还演示了 `DROP COLUMN`，但本地源码包没有对应的单独文件；下面用同一条 SQL 链补齐这个语法对照。
 
 在另一个空库中，用课堂早期的无外键版本观察：
 
@@ -289,7 +326,7 @@ ALTER TABLE "swipes" DROP COLUMN "type";
 
 每步用 `.schema swipes` 看变化。改名不会自动增加刷卡业务所需的其他字段和约束。
 
-源码：[alter1.sql](../lecture-source/alter/alter1.sql)～[alter3.sql](../lecture-source/alter/alter3.sql)演示前三种操作，删列见官方笔记。
+前三种操作分别对应上表的 `alter1`～`alter3`；删列见官方笔记。
 
 修改结构时，已有数据和约束会影响操作：
 
@@ -306,15 +343,32 @@ DROP TABLE "swipes";
 
 课堂 `schema0`～`schema7` 开头都有删表语句，是独立演示版本，不是保留旧数据的迁移步骤。复习后进入[官方 Psets](../psets/README.md)，再做[原创持续练习](../practice/README.md)。
 
+## 复习自测
+
+1. 为什么单表反复保存乘客、车站和余额会增加不一致机会？
+2. `riders`、`stations`、`visits` 各自的一行分别代表什么？
+3. SQLite 的 storage class 和 type affinity 有什么区别？
+4. 不声明类型的列在 SQLite 中是什么 affinity？它为什么不等于严格类型检查？
+5. `PRIMARY KEY`、`FOREIGN KEY` 分别解决什么问题？
+6. `PRIMARY KEY ("rider_id", "station_id")` 限制的是每一列还是整个组合？
+7. 为什么多次刷卡事件不能只用卡编号和车站编号做主键？
+8. `NOT NULL`、`UNIQUE`、`DEFAULT`、`CHECK` 分别检查什么？
+9. 为什么显式插入 `NULL` 不会触发 `DEFAULT`？
+10. `CHECK` 条件结果为 `NULL` 时，为什么可能通过？
+11. `ALTER TABLE RENAME`、`ADD COLUMN`、`RENAME COLUMN`、`DROP COLUMN` 分别改变什么？
+12. 为什么不能把 `schema0`～`schema7` 当作同一数据库中的连续迁移执行？
+13. SQLite 中常用什么方式表示 Boolean？这种表示有什么迁移边界？
+
 ## 官方资料与许可
 
-本文依据 CS50 / Harvard University 官方课程进行中文整理，复用课堂 SQL 与插图；静态输入及结果对照为本地整理，SQLite 文档用于核对具体行为。
+本文依据 CS50 / Harvard University 官方课程进行中文整理，复用课堂 SQL 与插图；静态输入及结果对照为本地整理，SQLite 文档用于核对具体行为。本文保留结构演进和课堂源码路径，压缩重复中间版本和低复习价值问答，不作为官方笔记的 1:1 翻译。
 
 - 本地图片：[图片选择、重绘、官方原图与来源说明](images/README.md)。
 - 署名与许可：课程材料及本文改编内容按[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
 
 参考文档：
 
+- [CS50 SQL · Week 2 官方视频](https://cs50.harvard.edu/sql/weeks/2/)
 - [CS50 SQL · Week 2 官方笔记](https://cs50.harvard.edu/sql/notes/2/)
 - [SQLite · Datatypes 与 Type Affinity](https://www.sqlite.org/datatype3.html)
 - [SQLite · CREATE TABLE、键与列约束](https://www.sqlite.org/lang_createtable.html)

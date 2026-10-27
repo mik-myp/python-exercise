@@ -2,15 +2,17 @@
 
 ## 数据库、SQL 与结果中的一行
 
-关系型数据库用表组织数据：**一行是一条记录，一列是一个属性**。
+官方课堂先从一张“每行一本书”的表讲起：表中的一行是一条记录，一列是一个属性。比起只能逐条查找的表格，数据库更适合大量数据、频繁更新和按条件快速查询。
 
-SQL（结构化查询语言）用于操作数据，本周学习其中的查询。
+SQL（结构化查询语言）用来创建、读取、更新和删除数据库中的数据；本周只学习其中的读取，也就是查询。数据库管理系统（DBMS）是操作数据库的软件，SQLite、MySQL、PostgreSQL 是不同 DBMS。SQL 有标准，但各系统支持的语法和行为有差异；本周先按 SQLite 理解，后续迁移时再核对对应文档。
+
+先看懂结果中的一行，再逐步加筛选、排序和统计。
 
 <a href="images/book-table.jpg"><img src="images/book-table.jpg" alt="图书表中每行记录一本书，title 和 author 列分别记录书名和作者" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
 图中 `title`（书名）和 `author`（作者）共同描述一本书；[图片来源与许可](images/README.md)。
 
-本周使用 SQLite，数据库保存在文件中。以下示例围绕课堂书单，学习选列、筛选、排序、计算和汇总。
+本周使用 SQLite：数据库保存在一个文件中，先用命令行打开，再围绕课堂书单学习选列、筛选、排序、计算和汇总。后续周次会看到同一个业务拆成多表后的变化。
 
 查询前先确定结果要表达什么：
 
@@ -23,9 +25,32 @@ SQL（结构化查询语言）用于操作数据，本周学习其中的查询�
 
 **先确定结果中一行代表什么，再选操作。** 有数字不等于要聚合：每本书的评分是明细，所有书的平均分才是统计。
 
+## 课堂演示路线
+
+官方课堂从一个单表 `longlist` 开始，先用 `SELECT` 看数据，再逐步加限制、条件、排序和统计。带编号的源码保留了这条路径；各主题文件都可以在同一个只读库中单独观察：
+
+| 课堂阶段 | 源码 | 关键变化 |
+|---|---|---|
+| 先看有哪些列 | [0-SELECT](../lecture-source/0-SELECT.sql) | `*` 逐步换成一列或多列 |
+| 少看几行 | [1-LIMIT](../lecture-source/1-LIMIT.sql) | 只截取结果行数 |
+| 按条件筛选 | [2-WHERE](../lecture-source/2-WHERE.sql) | 保留满足条件的行 |
+| 判断缺失 | [3-NULL](../lecture-source/3-NULL.sql) | 用 `IS NULL` / `IS NOT NULL` |
+| 文本模式 | [4-LIKE](../lecture-source/4-LIKE.sql) | 用 `%` 和 `_` 描述模式 |
+| 组合条件 | [5-compound](../lecture-source/5-compound.sql) | `AND`、`OR` 与括号 |
+| 数值范围 | [6-range](../lecture-source/6-range.sql) | 比较运算符与 `BETWEEN` |
+| 日期范围 | [7-dates](../lecture-source/7-dates.sql) | 统一格式的日期文本可按范围比较 |
+| 排序后截取 | [8-ORDER BY](../lecture-source/8-ORDER%20BY.sql) | `ORDER BY` 与 `LIMIT` 配合 |
+| 汇总统计 | [9-aggregate](../lecture-source/9-aggregate.sql) | 多行输入聚合成一行输出 |
+
+目录中另一组不带编号的 `SELECT.sql`、`WHERE.sql` 等文件是官方压缩包保留的主题版本；下文路线以带编号版本为主，不重复展开两套文件。完整读取方式见[课堂源码说明](../lecture-source/README.md)。
+
+### 源码阅读约定
+
+本周所有查询都读同一个只读单表库，文件之间主要是主题顺序，不依赖前一个文件修改数据库。可在 `sqlite3 -readonly longlist.db` 中逐个 `.read`，也可按本文主题单独执行语句。课堂源码里有少量“错误思路 → 正确写法”的对照，尤其出现在默认升序与 `LIMIT` 的组合中；报错或结果不合预期时先读注释，确认它是不是刻意演示。
+
 ## 打开数据库与认识示例表
 
-从项目根目录运行：
+课堂先进入 SQLite 环境，再查看数据库里有什么。从项目根目录运行：
 
 ```sh
 cd sql-exercise/cs50-sql/week-0/lecture-source
@@ -73,6 +98,8 @@ sqlite3 -readonly longlist.db
 
 ## SQL 中的名字和值
 
+进入 SQLite 后，先区分“对象名”和“值”：表名、列名是标识符，字符串是数据值。课堂查询统一用双引号包标识符、单引号包字符串，避免把书名误当成列名。
+
 | 内容 | 写法 | 示例 |
 |---|---|---|
 | 表名、列名、别名（标识符） | 双引号 | `"longlist"`、`"title"` |
@@ -85,6 +112,10 @@ sqlite3 -readonly longlist.db
 关键字不区分大小写，字符串比较则取决于比较规则。
 
 ## SELECT、FROM 与 LIMIT：选列和截取明细
+
+源码：[0-SELECT.sql](../lecture-source/0-SELECT.sql)、[1-LIMIT.sql](../lecture-source/1-LIMIT.sql)。
+
+课堂先从 `SELECT *` 看到全部列，再逐步减少输出列；当结果仍然太多时，引入 `LIMIT` 截取行数。
 
 - **`FROM`**：指定来源表。
 - **`SELECT`**：选择列或表达式；`*` 表示全部列，多列按书写顺序输出。
@@ -102,9 +133,8 @@ FROM "longlist";
 
 三条都返回 78 行，只改变输出列；相同作者不会自动合并。
 
-源码：[SELECT](../lecture-source/0-SELECT.sql)。
 
-只想浏览少量记录，用 **`LIMIT`** 限制返回行数：
+只想浏览少量记录时，下一步加 **`LIMIT`** 限制返回行数：
 
 ```sql
 SELECT "title"
@@ -114,9 +144,12 @@ LIMIT 10;
 
 **没有 `ORDER BY` 就不保证顺序**；`LIMIT 10` 只限制行数，不代表前十名。
 
-源码：[LIMIT](../lecture-source/1-LIMIT.sql)。
 
 ## WHERE：筛选行与组合条件
+
+源码：[2-WHERE.sql](../lecture-source/2-WHERE.sql)、[5-compound.sql](../lecture-source/5-compound.sql)。
+
+`LIMIT` 只能少看几行，不能选择“哪几行”。课堂接着用 `WHERE` 先按年份筛选，再引入不等号、逻辑运算符和括号。
 
 只看 2023 年入围书籍，用 **`WHERE`** 保留满足条件的行；筛选列不必出现在输出中。
 
@@ -128,7 +161,6 @@ WHERE "year" = 2023;
 
 返回 13 本书。`WHERE` 只保留条件为真的行，假或 `NULL` 均被排除。
 
-源码：[WHERE](../lecture-source/2-WHERE.sql)。
 
 | 运算符 | 含义 |
 |---|---|
@@ -157,11 +189,12 @@ WHERE ("year" = 2022 OR "year" = 2023)
 
 **条件判断同一行**：`"year" = 2022 AND "year" = 2023` 不可能成立。`!= 'hardcover'` 也可写成 `NOT ("format" = 'hardcover')`。
 
-源码：[组合条件](../lecture-source/5-compound.sql)。
 
 ## NULL：判断有没有记录值
 
-**`NULL`** 表示缺失、未知或不适用，不等于 `0` 或空字符串 `''`。
+源码：[3-NULL.sql](../lecture-source/3-NULL.sql)。
+
+课程查看 `translator` 时发现有些书没有记录译者，于是引入 `NULL`。**`NULL`** 表示缺失、未知或不适用，不等于 `0` 或空字符串 `''`。
 
 - 检查缺失用 **`IS NULL`**
 - 检查有值用 **`IS NOT NULL`**
@@ -190,11 +223,12 @@ WHERE "translator" IS NOT NULL;
 
 > **注意：`= NULL`、`!= NULL` 都不能判断缺失。** 未知值也不会因取反就变成真，因此 `!= 'hardcover'` 也会排除装帧缺失的行。
 
-源码：[NULL](../lecture-source/3-NULL.sql)。
 
 ## LIKE：按文本模式筛选
 
-只知道标题中的片段时用 **`LIKE`**；模式匹配整个文本，表达“包含”需在两侧加 `%`。
+源码：[4-LIKE.sql](../lecture-source/4-LIKE.sql)。
+
+等值条件要求知道完整文本。课堂接着演示只知道片段或部分拼写时的模式匹配：用 **`LIKE`**；模式匹配整个文本，表达“包含”需在两侧加 `%`。
 
 | 模式 | 匹配范围 |
 |---|---|
@@ -227,11 +261,28 @@ WHERE "title" LIKE 'P_re';
 
 `'The%'` 也可能匹配 Their，`'%love%'` 不要求 love 是独立单词。
 
+多个通配符可以组合。课堂还演示过：
+
+```sql
+SELECT "title"
+FROM "longlist"
+WHERE "title" LIKE 'The%love%';
+
+SELECT "title"
+FROM "longlist"
+WHERE "title" LIKE 'T____';
+```
+
+当前库没有匹配这两个模式的书名；它们分别表示“The 开头且后面某处有 love”和“T 开头、共四个字符”。
+
 SQLite 内置 `LIKE` 默认只对 ASCII 英文字母忽略大小写。
 
-源码：[LIKE](../lecture-source/4-LIKE.sql)。
 
 ## 范围与日期：写清端点
+
+源码：[6-range.sql](../lecture-source/6-range.sql)、[7-dates.sql](../lecture-source/7-dates.sql)。
+
+年份、评分、页数等条件常不是单点相等，而是一个范围。课堂先把多个 `OR` 年份条件收敛为范围写法，再把同一思路用于日期文本。
 
 **`BETWEEN ... AND ...` 包含两端**，下面覆盖 2019、2020、2021、2022 四个入围年份，等价于 `"year" >= 2019 AND "year" <= 2022`：
 
@@ -251,7 +302,6 @@ WHERE "rating" > 4.0 AND "votes" > 10000;
 
 上例保留同时达标的书籍，不求平均或总和。`BETWEEN` 不会自动交换上下界。
 
-源码：[范围条件](../lecture-source/6-range.sql)。
 
 本表出版日期格式统一，文本顺序与日期先后一致：
 
@@ -264,9 +314,12 @@ ORDER BY "published", "title", "isbn";
 
 返回 14 行：出版日期为 2019 年 1 月 1 日至 12 月 31 日，含两端；带时间的字段还需考虑结束当天的覆盖。
 
-源码：[日期](../lecture-source/7-dates.sql)。
 
 ## ORDER BY：排序后截取
+
+源码：[8-ORDER BY.sql](../lecture-source/8-ORDER%20BY.sql)。
+
+课堂先给“评分前 10”写出 `ORDER BY rating LIMIT 10`，发现默认升序得到的是低分端，再引入 `DESC` 和多列排序。
 
 **`ORDER BY`** 指定先后，`ASC` 升序（默认），`DESC` 降序；
 
@@ -291,11 +344,12 @@ LIMIT 10;
 
 `LIMIT 10` 可能截断并列，不是前十个不同评分。
 
-源码：[ORDER BY](../lecture-source/8-ORDER%20BY.sql)。
 
 ## 逐行表达式与 AS：计算每本书的值
 
-**表达式**计算值；`ROUND(数值, 位数)` 四舍五入。
+官方 [aggregate.sql](../lecture-source/9-aggregate.sql) 把 `ROUND`、`AS` 和聚合函数放在同一阶段。这里先区分两件事：`ROUND(rating, 1)` 仍是一行一个结果，`AVG(rating)` 才把多行收成一个统计值。
+
+**表达式**逐行计算值；`ROUND(数值, 位数)` 四舍五入。
 
 逐本舍入评分，仍保留书籍明细：
 
@@ -319,7 +373,9 @@ LIMIT 3;
 
 ## 聚合：统计一批书
 
-要把多行算成统计结果，用**聚合函数**；不分组时，整批输入汇总成一行。
+源码：[aggregate.sql](../lecture-source/9-aggregate.sql)。
+
+当问题从“哪些书符合条件”变成“这批书总体如何”，课堂引入聚合函数。要把多行算成统计结果，用**聚合函数**；不分组时，整批输入汇总成一行。
 
 | 函数 | 统计对象 | 没有可统计值时 |
 |---|---|---|
@@ -366,7 +422,8 @@ FROM "longlist";
 
 `SUM("votes")` 加票数，`COUNT("votes")` 只数非空记录。
 
-源码：[聚合函数](../lecture-source/9-aggregate.sql)。
+`MIN` / `MAX` 也可用于文本，但比较的是排序值：`MAX(title)` 得到字母序靠后的标题，不是最长标题；`MIN(title)` 得到字母序靠前的标题，不是最短标题。
+
 
 ### 最高值与最高记录
 
@@ -395,6 +452,8 @@ LIMIT 1;
 **并列时 `LIMIT 1` 只取一本**；
 
 ## DISTINCT：明确去重对象
+
+课堂在统计出版社数量时发现 `COUNT(publisher)` 会把同一出版社重复计入，于是在 [aggregate.sql](../lecture-source/9-aggregate.sql) 中引入 `COUNT(DISTINCT publisher)`。这里同时看 `SELECT DISTINCT` 的整行去重。
 
 **`DISTINCT`** 对选出的整行结果去重；列不同，比较对象也不同：
 
@@ -489,15 +548,31 @@ FROM 表
 
 聚合值不能直接放在 `WHERE` 中筛选。函数内部的 `DISTINCT` 处理该函数的输入。
 
+## 复习自测
+
+1. 为什么先确认“结果中一行代表什么”，再决定用逐行表达式还是聚合？
+2. `SELECT`、`WHERE`、`ORDER BY`、`LIMIT` 分别改变列、输入行、顺序和结果行数中的哪一个？
+3. 为什么 `translator IS NULL` 和 `translator = NULL` 不是同一种判断？
+4. `LIKE '%love%'`、`LIKE 'The%'`、`LIKE 'The %'`、`LIKE 'P_re'` 的匹配范围有什么差别？
+5. `BETWEEN 2019 AND 2022` 包含哪些年份？如果只要 2019 和 2022 应该怎么改逻辑？
+6. 没有 `ORDER BY` 时，`LIMIT 10` 为什么不能读作“前十名”？
+7. `ROUND(rating, 1)` 和 `ROUND(AVG(rating), 2)` 的输入行有什么不同？
+8. `COUNT(*)`、`COUNT(translator)`、`COUNT(DISTINCT publisher)` 分别统计什么？
+9. `SELECT DISTINCT year, publisher` 的一行是什么？“年份、出版社组合”去重和只按出版社去重有什么不同？
+10. 打开课堂源码后，如何只用 `.schema` 和一条查询确认本周 `longlist` 是单表版？
+11. SQL 标准与 SQLite、MySQL、PostgreSQL 的方言之间是什么关系？
+12. `MAX(title)` 为什么不是最长标题？
+
 ## 官方资料与许可
 
-本文依据 CS50 / Harvard University 官方课程资料进行中文整理，复用部分查询示例和插图；SQLite 文档用于核对语义。
+本文依据 CS50 / Harvard University 官方课程资料进行中文整理，复用部分查询示例和插图；SQLite 文档用于核对语义。本文保留官方主线和课堂源码路径，压缩历史背景、课程环境和低复习价值问答，不作为官方笔记的 1:1 翻译。
 
 - 本地资料：[课堂源码](../lecture-source/README.md)、[图片来源说明](images/README.md)。
 - 署名与许可：课程材料及本文改编内容按[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
 
 参考文档：
 
+- [CS50 SQL · Week 0 官方视频](https://cs50.harvard.edu/sql/weeks/0/)
 - [CS50 SQL · Week 0 官方笔记](https://cs50.harvard.edu/sql/notes/0/)
 - [SQLite · SQL Keywords](https://www.sqlite.org/lang_keywords.html)
 - [SQLite · SELECT](https://www.sqlite.org/lang_select.html)

@@ -19,7 +19,7 @@
 
 ## 本地环境与检查边界
 
-Don't Panic 两分支使用各自 `work.db` 副本，原始 `dont-panic.db` 作为可恢复输入保留。使用 `sqlite3 -bail` 查看结构、输入完整性和运行结果，无需 check50 或 submit50。From the Deep 没有 SQL 答案或自动评分脚本。
+Don't Panic 两分支使用各自 `work.db` 副本，原始 `dont-panic.db` 作为可恢复输入保留。可用 `sqlite3 -bail` 或可视化客户端查看结构、输入完整性和运行结果，无需 check50 或 submit50。From the Deep 没有 SQL 答案或自动评分脚本。
 
 作者使用项目外的临时隔离实例，实际验证了笔记、原创练习的服务器 SQL，以及 Happy to Connect 六项验收情境的参考设计；参考设计只用于确认题目可以实现，没有放入项目。**学习者的结构作答仍为空白，完成后需按自己的实现重新执行检查**；资料验证不表示作业已经通过。
 

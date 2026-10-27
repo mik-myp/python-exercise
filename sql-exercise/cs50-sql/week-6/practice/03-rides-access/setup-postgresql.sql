@@ -1,4 +1,4 @@
--- 第8题隔离 PostgreSQL 起点；不创建目标 analysis 视图或角色。
+-- 第7题隔离 PostgreSQL 起点；不创建目标 analysis 视图或角色。
 DROP VIEW IF EXISTS "analysis";
 DROP TABLE IF EXISTS "rides";
 CREATE TABLE "rides" (

@@ -2,7 +2,7 @@
 
 ## 从单表查询到多表关系
 
-本周把作者、图书、评分等分别存表，通过编号关联，减少同一资料随多条记录重复保存。
+Week 0 的 `longlist` 把书、作者、出版社、评分都放在一张表里；当同一作者或出版社出现多次，姓名等资料也跟着重复。Week 1 课堂因此把事实拆到多张表，再用有业务含义的编号关联。
 
 <a href="images/single-table-redundancy.jpg"><img src="images/single-table-redundancy.jpg" alt="单表中同一作者姓名随着多本图书重复出现，示例中的 Olga Tokarczuk 对应两本书" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
@@ -61,7 +61,28 @@ sqlite3 -readonly longlist.db
 
 本周重新统计评分，与 Week 0 的现成分数不保证相同。
 
+## 课堂演示路线
+
+官方课堂先解释多表之间的关系，再演示用键和子查询定位数据，最后引入连接、集合和分组。四个 SQL 源码文件对应后三个阶段；ER 图和键先用数据库结构观察：
+
+| 课堂阶段 | 对应资料 | 使用数据库 | 关键变化 |
+|---|---|---|---|
+| 读懂关系和 ER 图 | `longlist.db` 的 `.schema` 与本周图表 | `longlist.db` | 从单表冗余转向多表和关联表 |
+| 子查询提供一个值 | [nested.sql](../lecture-source/nested.sql) | `longlist.db` | 先查编号，再把编号用于外层查询 |
+| `IN` 匹配一列名单 | [nested.sql](../lecture-source/nested.sql) | `longlist.db` | 从一个候选值扩展到多个候选值 |
+| 比较不同 `JOIN` | [joins.sql](../lecture-source/joins.sql) | `sea_lions.db` | 观察匹配、未匹配和行数变化 |
+| 集合运算 | [sets.sql](../lecture-source/sets.sql) | `longlist.db` | 比较两个查询的结果集 |
+| 分组聚合 | [groups.sql](../lecture-source/groups.sql) | `longlist.db` | 多条评分按图书汇总成每组一行 |
+
+`nested.sql`、`sets.sql`、`groups.sql` 使用多表版 `longlist.db`；只有 `joins.sql` 切换到 `sea_lions.db`。官方 `sets.sql` 的 `UNION` 示例中间有一个多余分号，且合作译者示例最后用 `=` 连接子查询；笔记中分别改为整条集合查询末尾加分号、外层用 `IN`，语义更稳。完整执行提醒见[课堂源码说明](../lecture-source/README.md)。
+
+### 源码阅读约定
+
+先用 `longlist.db` 看 `nested.sql`：子查询把出版社、作者或书名转换成可复用的编号。再切到 `sea_lions.db` 看 `joins.sql`，用小数据比较连接后的行数。最后回到 `longlist.db` 看 `sets.sql` 和 `groups.sql`：前者比较两个查询的名单，后者把多条评分收拢成每组一个统计。两个数据库不能互换；源码文件本身不修改数据，可在只读连接中逐段执行。
+
 ## 一对一、一对多与多对多
+
+拆表前先回答“一个对象能对应几个另一类对象”。课堂从最简单的一对一假设开始，再放宽为一位作者多本书、一本书多位作者，引出一对多和多对多。
 
 关系描述一个对象能对应多少个另一类对象，取决于业务规则，而非当前恰好有几行。先看两边允许的最多数量：
 
@@ -76,6 +97,8 @@ sqlite3 -readonly longlist.db
 本库用 `authored` 关联表保存每个“作者—图书”组合。
 
 ## ER 图：读懂关系及数量限制
+
+课堂用 ER 图把这些设计决策画出来。先在[课堂源码库](../lecture-source/README.md)中查看 `longlist.db` 的 `.schema`，再把图中的关系对应到 `authored`、`translated` 等表。
 
 ER 图（实体关系图）画出对象与关系。乌鸦脚表示法用线端符号标记最少、最多关联数量：
 
@@ -107,6 +130,8 @@ ER 图表达设计意图，实际约束看 `.schema`；Week 2 再学习如何定
 
 ## 键：通过标识符建立联系
 
+图上的线要落到数据库中，就需要主键和外键。对应结构：`longlist.db` 的 `.schema` 与[课堂源码说明](../lecture-source/README.md)；源码查询入口主要是[nested.sql](../lecture-source/nested.sql)。
+
 **主键**（primary key）唯一标识一条记录，如 `books.id`、`authors.id`。不一定叫 `id`，也可以由多列组成。
 
 ISBN 标识出版版本；本库实际主键是 `books.id`，不是 `isbn`。
@@ -126,11 +151,14 @@ ISBN 标识出版版本；本库实际主键是 `books.id`，不是 `isbn`。
 
 <a href="images/authored-junction.jpg"><img src="images/authored-junction.jpg" alt="authored 关联表分别保存作者和图书的标识符，用于表达多对多关系" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
-两个编号分别指向作者和图书，数值相同不代表同一对象；`translated` 同理。
+两个编号分别指向作者和图书，数值相同不代表同一对象；`translated` 同理。列名和引用定义说明 `author_id` 属于作者表、`book_id` 属于图书表，因此 `author_id = 1` 与 `book_id = 1` 数值相同并不会混淆。
+
+关联表会额外占用空间，并让查询多一次连接；这是换取少冗余、表达多对多关系的代价。编号通常是稳定的抽象身份；本库没有声明 `ON UPDATE` 级联规则时，修改主键不会自动同步到引用它的外键。
 
 ## 子查询：把一次查询的结果用于另一次查询
 
-**子查询**把一次查询的结果用于另一次查询。本节先看“提供一个值”，下一节再看“提供一列名单”。
+
+多表后不能再用作者姓名或出版社名称直接猜测关系。课堂先手动查出出版社编号，再把这个编号嵌入外层条件，得到子查询。本节先看“提供一个值”，下一节再看“提供一列名单”。
 
 查 Fitzcarraldo Editions 的图书：先从 `publishers` 取得编号。
 
@@ -205,6 +233,10 @@ WHERE "book_id" = (
 
 ## IN：匹配子查询返回的多个值
 
+源码：[nested.sql](../lecture-source/nested.sql)。
+
+`=` 只能接一个候选值；当关联表返回多本书或多个人物编号时，课堂改用 `IN` 判断成员关系。
+
 **`IN` 判断当前值是否属于名单**；后面的子查询应返回一列，可有多行。
 
 名单也可以直接写出，例如 `"year" IN (2022, 2023)` 等价于两项等值条件用 `OR` 连接；`NOT IN` 表示不在名单中。
@@ -259,6 +291,10 @@ WHERE "id" IN (
 
 ## JOIN：按条件把记录关联起来
 
+源码：[joins.sql](../lecture-source/joins.sql)，使用 `sea_lions.db`。
+
+子查询适合提供候选编号；若希望同一边来自多个表的字段，就要把匹配上的记录配成一行。课堂换用很小的 `sea_lions` 数据，先观察 `INNER JOIN`，再保留左表、右表或两边未匹配记录。
+
 要在同一行显示相关来源的信息，用 **`JOIN` 按条件配对记录**；连接本身不统计。
 
 先切换到记录较少的海狮数据库：
@@ -284,7 +320,7 @@ sqlite3 -readonly sea_lions.db
 
 <a href="images/sea-lions-tables.jpg"><img src="images/sea-lions-tables.jpg" alt="海狮数据库两张表：sea_lions 记录海狮资料，migrations 记录迁徙信息，id 用于匹配" width="640" height="360" style="max-width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;"></a>
 
-左表 6 行、右表 8 行，共有 5 个相同编号；两边都有未匹配记录。
+左表 6 行、右表 8 行，共有 5 个相同编号；两边都有未匹配记录。这里的 `id` 来自研究者对海狮和迁徙记录的编号，再分别放入两张表，不是其中一张表自动生成给另一张表使用。
 
 ### INNER JOIN：只返回匹配记录
 
@@ -375,7 +411,6 @@ WHERE "migrations"."distance" > 1500;
 
 第一条保留全部 6 只海狮，不满足距离条件的右侧补 `NULL`；第二条仅剩 Spot、Mabel，补空行也被 `WHERE` 排除。
 
-源码：[连接](../lecture-source/joins.sql)。
 
 ### 一对多连接：图书与评分
 
@@ -469,6 +504,10 @@ WHERE "b"."title" = 'Flights';
 **分组不会自动修复重复统计。** 需按统计对象决定先筛选、去重或汇总。
 
 ## 集合运算：组合多个查询的结果
+
+源码：[sets.sql](../lecture-source/sets.sql)，切回 `longlist.db`。
+
+`JOIN` 是横向配相关记录；有些问题不是配对，而是比较两份名单。课堂用作者和译者两组姓名演示交集、并集和差集，再把它推广到“两位译者共同翻译的图书编号”。
 
 要比较独立查出的名单，用**集合运算**；比较单位是每边输出的整行。
 
@@ -581,9 +620,12 @@ FROM "translators";
 
 需要指定结果顺序时，在末尾加 `ORDER BY`。
 
-源码：[集合运算](../lecture-source/sets.sql)。
 
 ## GROUP BY：分别汇总每一组
+
+源码：[groups.sql](../lecture-source/groups.sql)，继续使用 `longlist.db`。
+
+Week 0 的聚合把整张表收成一行；这里每本书有多条评分，课堂因此按 `book_id` 分组，让每组各自产生一个平均分。
 
 全部评分求一个平均值，只用聚合：
 
@@ -653,7 +695,7 @@ ORDER BY "average rating" DESC, "book_id" ASC;
 
 ### WHERE 与 HAVING 的分工
 
-**`WHERE` 筛输入行，`HAVING` 筛统计组**。只看 2023 年入围书，再保留平均分大于 4 的组：
+课堂先得到每本书的平均分，再提出“只要平均分高于 4 的书”。这个条件作用于聚合结果，所以从 `WHERE` 转到 `HAVING`。**`WHERE` 筛输入行，`HAVING` 筛统计组**。只看 2023 年入围书，再保留平均分大于 4 的组：
 
 ```sql
 SELECT "b"."id", "b"."title",
@@ -706,7 +748,6 @@ ORDER BY "b"."id" ASC;
 - `COUNT(r.book_id) = 0`：只统计非空的图书编号。
 - `COUNT(*) = 1`：把左连接保留的补空行也算入。
 
-源码：[分组](../lecture-source/groups.sql)。
 
 ## 多表与分组查询的书写顺序
 
@@ -746,15 +787,32 @@ FROM 来源表
 
 建表和定义约束见 [Week 2 笔记](../../week-2/notes/note.md)。
 
+## 复习自测
+
+1. Week 1 的 `longlist.db` 和 Week 0 的同名文件有什么结构差异？
+2. `authored` 表的一行代表什么？为什么它能表达作者与图书的多对多关系？
+3. 乌鸦脚符号中，圆圈、竖线、分叉分别表达什么数量限制？
+4. 主键和外键分别标识什么？外键值为什么可以重复？
+5. `=` 子查询和 `IN` 子查询分别期待内层返回什么形状？
+6. `sea_lions.db` 中 6 行左表和 8 行右表，为什么 `INNER JOIN` 只有 5 行？
+7. `LEFT JOIN`、`RIGHT JOIN`、`FULL JOIN` 分别保留哪边的未匹配记录？
+8. 外连接中，条件写在 `ON` 和写在 `WHERE` 为什么可能不同？
+9. `INTERSECT`、`UNION`、`EXCEPT` 比较的是查询结果的什么对象？
+10. `WHERE` 和 `HAVING` 分别筛选输入行还是统计组？
+11. 左连接后 `COUNT(r.book_id)` 和 `COUNT(*)` 为什么可能不同？
+12. 打开 `groups.sql` 时，如何解释“每行从一条评分变为一本书”？
+13. 关联表带来哪些空间和查询代价？没有 `ON UPDATE` 规则时，修改主键会发生什么？
+
 ## 官方资料与许可
 
-本文依据 CS50 / Harvard University 的课程笔记与源码进行中文整理，复用部分查询和插图，并补充理解当前主题所需的 SQLite 语义。
+本文依据 CS50 / Harvard University 的课程笔记与源码进行中文整理，复用部分查询和插图，并补充理解当前主题所需的 SQLite 语义。本文保留官方主线和课堂源码路径，压缩课程叙事和低复习价值问答，不作为官方笔记的 1:1 翻译。
 
 - 本地资料：[课堂源码](../lecture-source/README.md)、[图片来源说明](images/README.md)。
 - 署名与许可：课程材料及本文改编内容按[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
 
 参考文档：
 
+- [CS50 SQL · Week 1 官方视频](https://cs50.harvard.edu/sql/weeks/1/)
 - [CS50 SQL · Week 1 官方笔记](https://cs50.harvard.edu/sql/notes/1/)
 - [SQLite · SELECT：连接、集合、分组与未分组列](https://www.sqlite.org/lang_select.html)
 - [SQLite · SQL Language Expressions：子查询与 IN](https://www.sqlite.org/lang_expr.html)

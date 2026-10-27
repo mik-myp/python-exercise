@@ -1,16 +1,20 @@
-# FastAPI 学习错题本
+# FastAPI 错题复习入口
 
-创建：2026-10-14 · 最近更新：2026-10-15（虚拟环境旧路径排查）
+本页优先保留高频和可迁移的概念。详细案例是历史学习资料，不代表当前代码仍有相同问题；当前问题以最新检查为准。
 
-**先看一句话，想起不清楚的地方，再点标题看错例。** 每次只读当前用到的一组即可。
+## 高频复习
 
-[模型与输入](#auth) · [登录与 JWT](#jwt) · [书单问题](#books) · [概念答疑](#concepts)
+- **先分清模型、字典和列表。** [模型、字典与转换](mistakes/concepts.md#mistake-34)、[声明模型却存字典](mistakes/registration-login.md#mistake-01)、[转成字典后仍用属性](mistakes/registration-login.md#mistake-07)。
+- **输入、内部存储和公开响应不是同一种模型。** 参考[查询直接返回存储模型](mistakes/books.md#mistake-26)，响应只暴露需要公开的字段。
+- **查询、查重和保存使用同一份规范化值。** 参考[查重去空白但保存没去](mistakes/registration-login.md#mistake-05)和[注册、登录规则不一致](mistakes/registration-login.md#mistake-06)。
+- **PATCH 区分字段未传与显式空值，并把最终结果写回。** 参考[部分更新](mistakes/books.md#mistake-15)和[更新后没有写回](mistakes/books.md#mistake-16)。
+- **ID 的类型和用途保持一致。** 参考[创建后按 ID 查不到](mistakes/books.md#mistake-14)、[JWT 的 sub 类型](mistakes/registration-login.md#mistake-08)和[令牌主体查询](mistakes/registration-login.md#mistake-13)。
+- **认证通过不等于拥有资源。** 修改或删除前同时按当前用户和路径 ID 定位，参考[PATCH 取书与路径定位](mistakes/books.md#mistake-31)。
+- **响应状态与响应体保持一致。** 参考[创建成功状态码](mistakes/books.md#mistake-29)和[DELETE 的 204 空响应](mistakes/books.md#mistake-32)。
+- **命令入口异常时检查虚拟环境路径。** 参考[`fastapi` 脚本指向旧目录](mistakes/concepts.md#mistake-35)。
 
-01–13 的注册、登录历史记录核对于 **2026-10-14**。**2026-10-15 最新静态复查：32 的删除成功响应与目标不存在处理已修正；第三、第四轮当前按练习计划未发现剩余必改问题。** 15、16、25、31、33 保持已修正，04、14、17、26、29 及 30 的初始化、取值问题已修正；27 为设计选择，28 为可选建议，18 保留历史状态。未运行接口或测试。
-
-后续唯一依据：[内存书单后端练习计划](../../docs/superpowers/plans/2026-10-14-memory-books-api.md)。历史条目中的旧要求如与计划不一致，以后续更正为准。
-
-当前存储选择为用户 ID → 书本 ID → `BookStore`，书本 ID 使用 `str(uuid4())`；练习计划与辅助说明已同步。历史现场和历次核对结论继续保留。
+<details>
+<summary>完整历史索引（需要时展开）</summary>
 
 <a id="auth"></a>
 
@@ -148,12 +152,6 @@
 - 创建后查询不到：看 **14**；书名、作者可以为空：看 **04**。
 - 不知道该用模型、字典还是列表，或何时转换：看 **34**。
 
-[打开完整现象索引](mistakes/README.md#lookup)
+</details>
 
-<a id="entry-template"></a>
-
-## 后续怎么记
-
-发现时保留错误代码；你修改后，我再追加实际修正，原错例一直保留。旧代码缺失时，用明确标注的模拟案例说明。
-
-新增问题同步更新本页的速查入口和对应详情。阅读规则、依赖版本、记录模板与参考资料见[阅读说明与维护](mistakes/README.md)。
+阅读旧案例的日期、状态和模拟示例说明见[错题资料阅读说明](mistakes/README.md)。只有反复出现、尚未解决或具有迁移价值的问题才需要新增或更新案例。

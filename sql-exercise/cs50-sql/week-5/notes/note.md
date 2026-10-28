@@ -75,6 +75,10 @@ ON "movies" ("title");
 
 创建后，相同条件可能从扫描整表变为按 `title_index` 搜索。索引不保证标题唯一，不改变符合条件的记录集合，也不保证没有 `ORDER BY` 时的输出顺序。
 
+<a href="images/title-index-row-locations.jpg"><img src="images/title-index-row-locations.jpg" alt="按电影标题排序的索引条目通过编号指回原始记录" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+图：左侧是按标题排序的索引条目和定位信息，右侧是原记录；编号是课堂示意，不是课堂库的真实电影 ID。
+
 删除索引后，执行计划会回到当前 schema 可用的访问方式：
 
 ```sql

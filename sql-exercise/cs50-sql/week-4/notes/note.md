@@ -157,6 +157,10 @@ SELECT "id", "origin", "destination", 'Anonymous' AS "rider"
 FROM "rides";
 ```
 
+<a href="images/rides-with-identities.jpg"><img src="images/rides-with-identities.jpg" alt="行程明细包含编号、起点、终点和乘客姓名，分析路线不必暴露姓名" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+图：路线和编号是分析入口，乘客姓名是敏感身份信息；上图提示视图选择列的范围，不代表已经禁止读取底表。
+
 视图可以不输出 `rides` 中的敏感列，也可以把固定值呈现为一个新列。但在 SQLite 中，这只是查询结果没有暴露该列，**不构成访问控制**。有权限读取底表的人仍可绕过视图。
 
 真正的权限控制要在支持账号和授权的 DBMS 中配置；Week 6 的 MySQL `GRANT` 会重新讨论。

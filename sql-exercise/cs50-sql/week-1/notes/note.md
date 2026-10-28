@@ -74,6 +74,10 @@ sqlite3 -readonly longlist.db
 
 多对多不能只靠两张表的两个编号列表达，否则同一作者写多本书、一本书有多个作者时会产生重复或不完整信息。通常增加关联表，让一行表示一条关系。
 
+<a href="images/many-to-many.png"><img src="images/many-to-many.png" alt="多对多示意：作者可以创作多本书，图书也可以由多位作者合著" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+图：两侧实体都可以对应另一侧的多条记录；读图重点是业务允许的数量，而不是当前表中恰好出现的行数。
+
 ER 图（实体关系图）把这些决策画出来。乌鸦脚符号用线端标记最少、最多数量：
 
 | 符号 | 含义 |
@@ -112,6 +116,10 @@ JOIN "authors" AS "a" ON "a"."id" = "ar"."author_id";
 ```
 
 `authored` 的每一行是一条署名关系。若一本书有多位作者，该书会在结果中出现多行；这不是错误，而是连接后的粒度。
+
+<a href="images/authored-junction.jpg"><img src="images/authored-junction.jpg" alt="authored 关联表分别保存作者和图书的标识符，用于表达多对多关系" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+图：两个编号分别指向作者表和图书表；数值相同不代表是同一个对象，含义由列名和外键引用决定。
 
 ### 子查询与 `IN`
 
@@ -238,6 +246,20 @@ SELECT "name" FROM "authors"
 EXCEPT
 SELECT "name" FROM "translators";
 ```
+
+以下三张集合图用作者与译者名单示意。阴影区域就是对应运算保留的行，空白区域被排除：
+
+<a href="images/sets-intersection.png"><img src="images/sets-intersection.png" alt="作者与译者集合的重合区域，表示同时出现在两边的姓名" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+图：交集只保留两个集合重叠的姓名。
+
+<a href="images/sets-union.png"><img src="images/sets-union.png" alt="作者和译者两个集合的全部区域，包含重合部分" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+图：并集把两个名单合在一起；不写 `ALL` 时，重合姓名只保留一行。
+
+<a href="images/sets-difference.png"><img src="images/sets-difference.png" alt="作者集合中去掉与译者重合的部分，保留只在作者表中出现的姓名" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+图：差集从左边集合中去掉也出现在右边集合的姓名，方向不能随便互换。
 
 `UNION` 去重比较的是整行；加上 `profession` 后，同名作者和译者会变成两行不同结果。
 

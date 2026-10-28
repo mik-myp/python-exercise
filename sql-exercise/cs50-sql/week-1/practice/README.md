@@ -1,12 +1,20 @@
 # Week 1 Practice
 
-4 套练习共同覆盖子查询、集合运算、连接、分组和 `HAVING`，每套有不同主线，共 25 题。这些是 AI 拟题，用来巩固 Week 1，不是官方翻译。按下方顺序完成 01～04。
+4 套共 28 道独立练习，示例题另计。这些是 AI 拟题，用来巩固 Week 1，不是官方翻译。四套共用学生、课程和选课记录，按下方顺序完成 01～04。
 
-在可视化 SQLite 客户端中为所选套题新建数据库，导入该套的 `setup.sql`，然后按各套 README 的编号完成对应 `.sql` 文件；每套题数可以不同。完成后可以把作答交给 AI 检查。
+## 使用方式
 
-练习范围：子查询、`IN`、`JOIN`、`UNION`、`INTERSECT`、`EXCEPT`、`GROUP BY`、`HAVING`。
+1. 每遇到一种新方法，先阅读对应套题的 `examples.md`：看清结果中的一行、方法选择、起点表、条件位置和示例 SQL。
+2. 再完成 `README.md` 中相近的独立练习；题面只描述目标，不指定 SQL 方法。
+3. 继续做同单元的方法选择练习。卡住时按题号查看 `hints.md`，一次只看一层。
+4. 可以直接在可视化 SQLite 客户端打开本目录的 `practice.db`，执行编号 SQL 自测；也可以用各套 `setup.sql` 重建独立数据库。
+5. 完整解答不放在独立练习或提示中，明确需要时再在对话中请求。
 
-1. [图书馆](01-library/README.md)：6 题，子查询、连接、去重和按作者分组
-2. [选课记录](02-course-enrollment/README.md)：6 题，`UNION`、`INTERSECT`、`EXCEPT` 与分组筛选
-3. [社区活动](03-community-events/README.md)：6 题，左连接、分组、空关联、并列和统计单位
-4. [商店订单](04-shop-orders/README.md)：7 题，分别汇总、避免重复加总和整体对账
+共用表结构见 [shared-schema.md](shared-schema.md)。编号 SQL 初始为空，练习结果需要自行运行和核对。
+
+## 四套顺序
+
+1. [子查询与连接基础](01-join-and-subquery/README.md)：6 题，候选编号、两表取字段、方法选择
+2. [两个名单之间的关系](02-set-operations/README.md)：8 题，合并去重、保留全部、共有与差集
+3. [分组统计与组筛选](03-group-and-having/README.md)：6 题，结果粒度、计数、条件阶段与课程名称
+4. [保留零记录与最后挑战](04-left-join-and-challenges/README.md)：8 题，空关联、条件位置、并列和两层汇总

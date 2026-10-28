@@ -145,6 +145,10 @@ CREATE TABLE "visits" (
 
 <a href="images/riders-visits-stations.svg"><img src="images/riders-visits-stations.svg" alt="访问记录中的乘客编号和车站编号分别引用对象表，同一乘客可以多次访问同一站" width="640" height="360" style="max-width:100%;height:auto;object-fit:contain;"></a>
 
+上图用箭头说明外键引用方向。若要核对官方 ER 图中的类型和关系线，可点开下图放大阅读：
+
+<a href="images/riders-stations-types.jpg"><img src="images/riders-stations-types.jpg" alt="官方 ER 图：乘客、访问和车站三张表带有字段类型和关系线" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
 外键检查启用时，非空编号必须找到被引用记录。外键不自动保证必填，也不会替查询自动连接。
 
 复合主键限制整个组合唯一：
@@ -178,6 +182,10 @@ SQLite 中非整数单列主键、复合主键列仍可能允许 `NULL`；需要
 当业务改为记录“哪张交通卡在何时、何站，做了什么操作，金额是多少”，一行不能再只是“乘客到过车站”：
 
 <a href="images/cards-swipes-stations.svg"><img src="images/cards-swipes-stations.svg" alt="每次刷卡事件都有独立编号，并关联交通卡和车站，记录动作、时间和金额" width="640" height="360" style="max-width:100%;height:auto;object-fit:contain;"></a>
+
+需要核对官方原图的实体和关系线时，可对照下图；完整约束仍以下方建表语句为准：
+
+<a href="images/cards-swipes-relations.jpg"><img src="images/cards-swipes-relations.jpg" alt="官方 ER 图：交通卡、刷卡事件和车站三张实体之间的关系" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
 最终快照省略开头的删表语句：
 

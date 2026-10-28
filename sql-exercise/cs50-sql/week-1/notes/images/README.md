@@ -1,26 +1,22 @@
 # Week 1 图片来源
 
-图片来自 CS50 / Harvard University 的 [Week 1 官方课程笔记](https://cs50.harvard.edu/sql/notes/1/)。保留的 6 张 PNG 来自学习者此前记录的笔记。关系类型用简表配合多对多图说明，乌鸦脚符号、完整 ER 图及集合图分别配合相应概念。保留图像没有重新压缩；下面列出对应内容来源，不将已有 PNG 记为本次下载的官方 JPG。
-
-| 本地图片 | 内容 | 对应官方资源或位置 |
-|---|---|---|
-| [many-to-many.png](many-to-many.png) | 多对多关系 | [p12.jpg](https://cs50.harvard.edu/sql/notes/1/images/p12.jpg) |
-| [crow-foot-symbols.png](crow-foot-symbols.png) | 乌鸦脚基本符号 | [p17.jpg](https://cs50.harvard.edu/sql/notes/1/images/p17.jpg) |
-| [longlist-er.png](longlist-er.png) | 图书数据库完整 ER 图 | [Entity Relationship Diagrams](https://cs50.harvard.edu/sql/notes/1/#entity-relationship-diagrams) 中的 Mermaid 图；已有图片，没有独立 JPG 来源 |
-| [sets-intersection.png](sets-intersection.png) | 作者与译者姓名的交集 | [p100.jpg](https://cs50.harvard.edu/sql/notes/1/images/p100.jpg) |
-| [sets-union.png](sets-union.png) | 作者与译者姓名的并集 | [p102.jpg](https://cs50.harvard.edu/sql/notes/1/images/p102.jpg) |
-| [sets-difference.png](sets-difference.png) | 作者减去译者的差集 | [p104.jpg](https://cs50.harvard.edu/sql/notes/1/images/p104.jpg) |
-
-以下三张 JPG 于 2026-10-21 从官方笔记直接下载。未修改图像内容，仅调整本地文件名。
+图片来自 CS50 / Harvard University 的 [Week 1 官方课程笔记](https://cs50.harvard.edu/sql/notes/1/)。图像内容未修改，仅调整本地文件名；笔记中的中文替代文字和图解说明为本地编写，不代表官方译文。
 
 | 本地图片 | 内容 | 原始资源 |
 |---|---|---|
-| [single-table-redundancy.jpg](single-table-redundancy.jpg) | 同一作者随多本书重复出现，说明分表的动机 | [p8.jpg](https://cs50.harvard.edu/sql/notes/1/images/p8.jpg) |
-| [authored-junction.jpg](authored-junction.jpg) | authored 关联表表达作者与图书的多对多关系 | [p40.jpg](https://cs50.harvard.edu/sql/notes/1/images/p40.jpg) |
-| [sea-lions-tables.jpg](sea-lions-tables.jpg) | 海狮和迁徙信息两张表 | [p69.jpg](https://cs50.harvard.edu/sql/notes/1/images/p69.jpg) |
+| [single-table-redundancy.jpg](single-table-redundancy.jpg) | 单表设计中同一作者资料随多本图书重复 | [p8.jpg](https://cs50.harvard.edu/sql/notes/1/images/p8.jpg) |
+| [one-to-one.jpg](one-to-one.jpg) | 一对一关系 | [p10.jpg](https://cs50.harvard.edu/sql/notes/1/images/p10.jpg) |
+| [one-to-many.jpg](one-to-many.jpg) | 一对多关系 | [p11.jpg](https://cs50.harvard.edu/sql/notes/1/images/p11.jpg) |
+| [many-to-many.png](many-to-many.png) | 多对多关系 | [p12.jpg](https://cs50.harvard.edu/sql/notes/1/images/p12.jpg) |
+| [crow-foot-symbols.png](crow-foot-symbols.png) | 乌鸦脚基本符号 | [p17.jpg](https://cs50.harvard.edu/sql/notes/1/images/p17.jpg) |
+| [foreign-key-rating.jpg](foreign-key-rating.jpg) | 外键建立图书与评分的联系 | [p31.jpg](https://cs50.harvard.edu/sql/notes/1/images/p31.jpg) |
+| [authored-junction.jpg](authored-junction.jpg) | `authored` 关联表表达作者与图书的多对多关系 | [p40.jpg](https://cs50.harvard.edu/sql/notes/1/images/p40.jpg) |
+| [sea-lions-tables.jpg](sea-lions-tables.jpg) | 海狮和迁徙两张表 | [p69.jpg](https://cs50.harvard.edu/sql/notes/1/images/p69.jpg) |
+| [sets-intersection.png](sets-intersection.png) | 作者与译者姓名的交集 | [p100.jpg](https://cs50.harvard.edu/sql/notes/1/images/p100.jpg) |
+| [sets-union.png](sets-union.png) | 作者与译者姓名的并集 | [p102.jpg](https://cs50.harvard.edu/sql/notes/1/images/p102.jpg) |
+| [sets-difference.png](sets-difference.png) | 作者减去译者的差集 | [p104.jpg](https://cs50.harvard.edu/sql/notes/1/images/p104.jpg) |
+| [longlist-er.png](longlist-er.png) | 图书数据库完整 ER 图 | 官方笔记 [Entity Relationship Diagrams](https://cs50.harvard.edu/sql/notes/1/#entity-relationship-diagrams) 中的 Mermaid 图 |
 
-笔记中的显示区域统一为 640 × 360 像素，窄屏等比缩小；内容等比适配，可点击查看原图。原始文件尺寸与内容不变。
+保留原则：关系类型图用于理解业务数量；乌鸦脚与完整 ER 图用于读图；外键和关联表图用于理解编号如何承载关系；海狮表用于解释连接对象；集合图用于直观区分交集、并集和差集。官方课程中的逐步关系线、图书与评分的 ISBN 中间图、未展开的对称差图与上表重复或不适合本地复习节奏，因此不保留。
 
-一对一、一对多的独立图与关系简表重复，两端均为“一或多”的独立 ER 图与完整关系图重复，因此不再单独保留。图书与评分用 ISBN 关联的课堂图也不再展示，避免与本地数据库使用的 `books.id`、`ratings.book_id` 混淆；正文直接解释实际字段。已有的关系线中间步骤图、未展开的对称差图同样不保留。
-
-依照[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。官方英文标记保持原样，中文替代文字和图注写在笔记中，不代表官方译文。所列图片均在笔记对应概念处展示，结合图注阅读。
+依照[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。

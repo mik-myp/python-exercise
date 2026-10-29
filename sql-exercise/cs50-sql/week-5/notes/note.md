@@ -6,6 +6,14 @@
 
 ### 1. 数据模型与观察方法
 
+基本语法形态：
+
+```text
+EXPLAIN QUERY PLAN
+SELECT ...;
+```
+
+
 `movies` 一行一部电影，`people` 一行一个人，`stars` 一行一个“人物出演电影”的关系。同名不代表同一个对象；查询路径沿 `id` 建立身份。
 
 <a href="images/imdb-relationships.jpg"><img src="images/imdb-relationships.jpg" alt="人物与电影为多对多关系，电影可有关联评分" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
@@ -23,6 +31,14 @@ WHERE "title" = 'Cars';
 
 ### 2. 单列索引
 
+基本语法形态：
+
+```text
+CREATE INDEX 索引名
+ON 表名 (列);
+```
+
+
 ```sql
 CREATE INDEX "title_index"
 ON "movies" ("title");
@@ -39,6 +55,15 @@ DROP INDEX "title_index";
 ```
 
 ### 3. 复合索引与覆盖索引
+
+复合与部分索引形态：
+
+```text
+CREATE INDEX 索引名
+ON 表名 (列1, 列2, ...)
+[WHERE 部分索引条件];
+```
+
 
 查找 Tom Hanks 出演的电影：
 
@@ -105,6 +130,15 @@ VACUUM;
 `VACUUM` 重建并压实文件，适合回收较多闲置空间；它不是每次 `DELETE` 的必需步骤，也不等同于安全擦除或备份压缩。
 
 ### 5. 事务与 ACID
+
+事务书写顺序：
+
+```text
+BEGIN TRANSACTION;
+-- 相关写入语句
+COMMIT;
+```
+
 
 `bank.db` 的 `accounts` 表带非负余额约束。一次转账包含加款和扣款两部分，应作为一个工作单元：
 
@@ -173,7 +207,21 @@ ROLLBACK;
 
 索引、转账、回滚和 `VACUUM` 都会修改数据库，只能在临时副本中实验；源码前提见[课堂源码说明](../lecture-source/README.md)。
 
+### 8. 优化语句书写顺序
+
+| 语句 | 书写顺序 |
+|---|---|
+| `EXPLAIN QUERY PLAN` | 前缀 → 要观察的 `SELECT / INSERT / UPDATE / DELETE` |
+| `CREATE INDEX` | 索引名 → `ON` 表 → 括号内索引列 → 可选 `WHERE` |
+| `DROP INDEX` | `DROP INDEX` → 索引名 |
+| 成功事务 | `BEGIN` → 相关写入 → `COMMIT` |
+| 失败事务 | `BEGIN` → 尝试写入 → 显式 `ROLLBACK` |
+| 锁演示 | 一个连接 `BEGIN EXCLUSIVE` → 另一连接尝试操作 → 原连接提交或回滚 |
+
+`VACUUM` 不能在打开的事务中执行。
+
 ## 方法选择速查
+
 
 ### 1. 先读题四问
 

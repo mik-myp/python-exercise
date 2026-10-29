@@ -4,7 +4,7 @@
 
 ## 示例 1：先取得多个候选课程编号
 
-对应独立练习：第 1、2 题。
+对应独立练习：第 1 题。
 
 ### 查询目标
 
@@ -44,7 +44,58 @@ WHERE "term" = '2025-Spring'
 4
 ```
 
-## 示例 2：把另一张表的字段配到结果中
+## 示例 2：把同一学生的两条选课记录配成一行
+
+对应独立练习：第 2 题。
+
+### 查询目标
+
+比较同一学生在 `2024-Fall` 的 `Python Lab` 与 `SQL Basics` 成绩，找出两门成绩相同的学生。写出学生编号和两门成绩；只比较完成且成绩已填写的记录。
+
+### 结果中的一行
+
+一行是一名学生的两门课成绩对照。输入是两条选课记录，输出则把这两条记录配到同一行，不再是“一条选课记录一行”。
+
+### 方法选择
+
+两门课的成绩都在 `enrollments`，但位于不同记录。把同一张表使用两次，并为两侧设置不同别名：一侧只取 Python Lab，另一侧只取 SQL Basics，再按学生编号配对。
+
+### 从哪里出发与条件位置
+
+从 Python 侧的 `enrollments` 出发，连接 SQL 侧的 `enrollments`。连接条件负责匹配同一学生；两侧分别限定学期、课程和完成状态，最后比较两侧成绩。空成绩不参与比较。
+
+### 示例 SQL
+
+```sql
+SELECT
+  "python"."student_id",
+  "python"."grade" AS "python_grade",
+  "sql"."grade" AS "sql_grade"
+FROM "enrollments" AS "python"
+JOIN "enrollments" AS "sql"
+  ON "sql"."student_id" = "python"."student_id"
+WHERE "python"."term" = '2024-Fall'
+  AND "sql"."term" = '2024-Fall'
+  AND "python"."status" = 'completed'
+  AND "sql"."status" = 'completed'
+  AND "python"."course_id" = (
+    SELECT "id" FROM "courses" WHERE "name" = 'Python Lab'
+  )
+  AND "sql"."course_id" = (
+    SELECT "id" FROM "courses" WHERE "name" = 'SQL Basics'
+  )
+  AND "python"."grade" IS NOT NULL
+  AND "sql"."grade" IS NOT NULL
+  AND "python"."grade" = "sql"."grade";
+```
+
+### 运行结果
+
+| 学生编号 | Python Lab 成绩 | SQL Basics 成绩 |
+|---|---:|---:|
+| 6 | 80 | 80 |
+
+## 示例 3：把另一张表的字段配到结果中
 
 对应独立练习：第 3、4 题。
 
@@ -94,7 +145,7 @@ WHERE "enrollments"."term" = '2024-Fall'
 
 一名学生有两条完成记录时出现两行，这是结果粒度决定的，不是错误重复。
 
-## 示例 3：需要学生字段，但不保留选课明细
+## 示例 4：需要学生字段，但不保留选课明细
 
 对应独立练习：第 5、6 题。
 

@@ -28,6 +28,17 @@ Schema 描述数据库有哪些表、列和规则。设计从“每行代表什�
 
 ### 2. `CREATE TABLE` 与类型
 
+基本语法形态：
+
+```text
+CREATE TABLE 表名 (
+    列名 类型 [列约束],
+    ...,
+    [表级约束]
+);
+```
+
+
 `CREATE TABLE` 后写表名，括号内定义列：
 
 ```sql
@@ -65,9 +76,17 @@ INTEGER 列 + 文本 'hello'   → 无法转换时保留文本
 TEXT 列    + 整数 25        → 通常保存文本 '25'
 ```
 
-不声明类型的列是 `BLOB` affinity，不等于默认 `NUMERIC`。SQLite 没有单独的 `BOOLEAN` 类型；常见做法是用 `0` / `1`，必要时配合 `CHECK`。
+不声明类型的列是 `BLOB` affinity，不等于默认 `NUMERIC`。官方网页笔记的问答里把未声明类型写成 `NUMERIC` affinity，这与 SQLite 官方文档和本地实验不一致；本文按 SQLite 文档修正为 `BLOB`。SQLite 没有单独的 `BOOLEAN` 类型；常见做法是用 `0` / `1`，必要时配合 `CHECK`。
 
 ### 3. 主键、外键与组合规则
+
+表级键约束的基本形态：
+
+```text
+PRIMARY KEY (列, ...)
+FOREIGN KEY (本表列) REFERENCES 另一表 (被引用列)
+```
+
 
 类型说明值的形态，约束规定什么数据可以进入表：
 
@@ -120,6 +139,13 @@ SQLite 的非整数单列主键、复合主键列仍可能允许 `NULL`；需要
 
 ### 4. 列约束与刷卡事件
 
+列约束的基本形态：
+
+```text
+列名 类型 [NOT NULL] [UNIQUE] [DEFAULT 值] [CHECK (条件)]
+```
+
+
 常见列约束：
 
 | 写法 | 作用 | 边界 |
@@ -169,6 +195,20 @@ CREATE TABLE "swipes" (
 
 ### 5. `ALTER TABLE`
 
+课堂用到的结构删除和修改形态：
+
+```text
+DROP TABLE [IF EXISTS] 表名;
+
+ALTER TABLE 表名 RENAME TO 新表名;
+ALTER TABLE 表名 ADD COLUMN 列名 类型;
+ALTER TABLE 表名 RENAME COLUMN 旧列名 TO 新列名;
+ALTER TABLE 表名 DROP COLUMN 列名;
+```
+
+`DROP TABLE` 删除整张表和其中数据；`DROP COLUMN` 只删除一列。课堂 schema 文件开头的 `DROP TABLE IF EXISTS` 用于重建演示结构，不是保留旧数据的应用迁移。
+
+
 课堂源码演示：
 
 ```sql
@@ -178,7 +218,7 @@ ALTER TABLE "swipes" RENAME COLUMN "ttpe" TO "type";
 ALTER TABLE "swipes" DROP COLUMN "type";
 ```
 
-`ttpe` 是课堂故意写错的列名。这些操作改变已有表结构；`DROP TABLE` 删除整张表及其数据，与 `DROP COLUMN` 不同。
+`ttpe` 是课堂故意写错的列名。这些操作改变已有表结构；`DROP TABLE` 删除整张表及其数据，与 `DROP COLUMN` 不同。官方笔记列出了 `DROP COLUMN`，但本地 `src2.zip` 的课堂源码只到 `alter3.sql` 重命名列，没有对应的删列脚本；本文保留该语法作为笔记补充。
 
 修改已有结构时还要考虑旧数据：
 
@@ -186,9 +226,22 @@ ALTER TABLE "swipes" DROP COLUMN "type";
 - 删除列可能被主键、唯一约束或其他定义依赖阻止；
 - 复杂迁移要按 SQLite 版本查阅官方文档，不能把本周语法当成永久功能上限。
 
-课堂 `schema0`～`schema7` 是完整结构快照，不是能在同一数据库中连续执行并保留旧数据的迁移；运行细节见[课堂源码说明](../lecture-source/README.md)。
+课堂 `schema0`～`schema7` 是完整结构快照，不是能在同一数据库中连续执行并保留旧数据的迁移；运行细节见[课堂源码说明](../lecture-source/README.md)。这些脚本开头删除演示表，且未显式启用外键；真实库中删除被引用父表前，要先确认外键、子表数据和删除顺序，不能照抄课堂数据重建脚本。
+
+### 6. Schema 语法与书写顺序
+
+| 语句 | 书写顺序 |
+|---|---|
+| `CREATE TABLE` | 表名 → 列定义和列约束 → 表级主键 / 外键 / 复合约束 |
+| 复合主键 | `PRIMARY KEY` → 括号内按约束需要的列顺序列出 |
+| 外键 | `FOREIGN KEY` → 本表列 → `REFERENCES` → 被引用表和列 |
+| `DROP TABLE` | `DROP TABLE` → 表名；可先写 `IF EXISTS` |
+| `ALTER TABLE` | 表名 → 要执行的结构变化 |
+
+列定义放在括号内，表级约束通常放在列定义之后。语法顺序只是可执行形式；业务上仍要先想清楚每张表的一行代表什么。
 
 ## 方法选择速查
+
 
 ### 1. 先读题四问
 
@@ -245,6 +298,7 @@ G. 已有表结构变化 → ALTER TABLE
 - [CS50 SQL · Week 2 官方笔记](https://cs50.harvard.edu/sql/notes/2/)
 - [本地课堂源码](../lecture-source/README.md)
 - [图片来源说明](images/README.md)
+- [SQLite · CLI](https://www.sqlite.org/cli.html)
 - [SQLite · Datatypes 与 Type Affinity](https://www.sqlite.org/datatype3.html)
 - [SQLite · CREATE TABLE](https://www.sqlite.org/lang_createtable.html)
 - [SQLite · Foreign Key Support](https://www.sqlite.org/foreignkeys.html)

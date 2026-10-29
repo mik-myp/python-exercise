@@ -6,6 +6,14 @@
 
 ### 1. 插入与自动编号
 
+基本语法形态：
+
+```text
+INSERT INTO 表名 (列清单)
+VALUES (第一行值), (第二行值), ...;
+```
+
+
 课堂表的一行是 MFA 的一件藏品：
 
 ```sql
@@ -30,9 +38,9 @@ INSERT INTO "collections" ("title", "accession_number", "acquired")
 VALUES ('Farmers working at dawn', '11.6152', '1911-08-03');
 ```
 
-显式列清单可以与表定义顺序不同；省略列清单时才必须按表定义顺序提供所有值。
+显式列清单可以与表定义顺序不同；列和值按清单位置对应。省略列清单时才必须按表定义顺序提供所有值。
 
-省略 SQLite 整数主键时，通常自动生成新编号。普通整数主键按当前最大编号生成，删除最高编号后可能复用；`AUTOINCREMENT` 防止复用已提交的历史编号，但不填补空号，也不保证连续。业务编号是否允许复用，应在设计时决定。
+省略 SQLite 整数主键时，通常自动生成新编号。普通整数主键按当前最大编号生成，删除最高编号后可能复用；`AUTOINCREMENT` 防止复用已提交的历史编号，但不填补空号，也不保证连续。业务编号是否允许复用，应在设计时决定。官方网页笔记问答中说 `AUTOINCREMENT` 会“重新启用已删除编号”，与 SQLite 官方文档相反；本文按 SQLite 文档修正。
 
 <a href="images/collections-inserted.jpg"><img src="images/collections-inserted.jpg" alt="collections 表插入两条藏品记录后的结果，第二条自动生成 id 为 2" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -91,6 +99,14 @@ WHERE "acquired" = '';
 
 ### 4. 删除与外键动作
 
+基本语法形态：
+
+```text
+DELETE FROM 表名
+[WHERE 条件];
+```
+
+
 `DELETE FROM 表` 不带 `WHERE` 会删除整表数据。删除前先用相同条件查询：
 
 ```sql
@@ -108,6 +124,31 @@ WHERE "title" = 'Spring outing';
 PRAGMA foreign_keys = ON;
 ```
 
+`ON DELETE` 写在**子表的外键约束定义里**，不是写在 `DELETE` 语句中。基本语法形态：
+
+```text
+CREATE TABLE 子表 (
+    ...,
+    FOREIGN KEY (子表外键列)
+        REFERENCES 父表 (被引用列)
+        ON DELETE [NO ACTION | RESTRICT | SET NULL | SET DEFAULT | CASCADE]
+);
+```
+
+例如，若删除艺术家时应连带删除该艺术家与藏品的关系行：
+
+```sql
+CREATE TABLE "created" (
+    "artist_id" INTEGER,
+    "collection_id" INTEGER,
+    PRIMARY KEY ("artist_id", "collection_id"),
+    FOREIGN KEY ("artist_id") REFERENCES "artists" ("id")
+        ON DELETE CASCADE,
+    FOREIGN KEY ("collection_id") REFERENCES "collections" ("id")
+        ON DELETE CASCADE
+);
+```
+
 常见 `ON DELETE` 动作：
 
 | 动作 | 父行仍被引用时 |
@@ -120,9 +161,28 @@ PRAGMA foreign_keys = ON;
 
 `NO ACTION` 不表示关闭约束或允许悬空引用。级联删除只沿声明的关系传播，不会自动删除业务上相关的所有表。
 
+选择时先问子行的业务意义：
+
+| 业务情况 | 可考虑 |
+|---|---|
+| 子行离开父行后没有保留意义 | `CASCADE` |
+| 子行仍应保留，只是关联暂时未知 | `SET NULL`，且子表外键列必须允许 `NULL` |
+| 不允许删除仍被引用的父行 | `NO ACTION` 或 `RESTRICT` |
+| 引用应回到默认对象 | `SET DEFAULT`，且默认值必须真实满足外键 |
+
+
 <a href="images/artist-collection-links.jpg"><img src="images/artist-collection-links.jpg" alt="created 表通过 artist_id 和 collection_id 连接艺术家与藏品" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
 ### 5. 更新
+
+基本语法形态：
+
+```text
+UPDATE 表名
+SET 列 = 新值
+[WHERE 条件];
+```
+
 
 `UPDATE ... SET ... WHERE` 修改匹配行的指定字段：
 
@@ -142,9 +202,60 @@ WHERE "collection_id" = (
 
 `SET` 的子查询找新作者编号；`WHERE` 的子查询定位目标作品。不要因为只改一列而省略 `WHERE`。课堂源码中的漏 `WHERE` 示例会把全部归属改成同一作者，应在临时库观察。
 
-数据清洗同样是更新。例如先统一去空格和大写，再修正拼写错误；清洗规则应保留业务判断，不能只凭字符串相似度自动改数据。
+#### 用 `UPDATE` 清洗投票数据
+
+课堂源码还演示了一个官方网页笔记未单独展开的数据清洗流程：把 `votes.csv` 导入 `votes` 表后，先观察按标题聚合的结果，再逐步统一标题写法。
+
+```sql
+-- 清洗前先观察：哪些写法会被当成不同标题？
+SELECT "title", COUNT("title")
+FROM "votes"
+GROUP BY "title";
+
+-- 全表统一去掉两端空格、再统一大写
+UPDATE "votes" SET "title" = trim("title");
+UPDATE "votes" SET "title" = upper("title");
+
+-- 先修正已确认的完整拼写
+UPDATE "votes" SET "title" = 'FARMERS WORKING AT DAWN'
+WHERE "title" = 'FARMERS WORKING';
+
+UPDATE "votes" SET "title" = 'FARMERS WORKING AT DAWN'
+WHERE "title" = 'FAMERS WORKING AT DAWN';
+
+-- 对已检查过的前缀范围做统一
+UPDATE "votes" SET "title" = 'FARMERS WORKING AT DAWN'
+WHERE "title" LIKE 'Fa%';
+
+UPDATE "votes" SET "title" = 'IMAGINATIVE LANDSCAPE'
+WHERE "title" LIKE 'Imag%';
+
+UPDATE "votes" SET "title" = 'PROFUSION OF FLOWERS'
+WHERE "title" LIKE 'Profusion %';
+
+-- 清洗后重新聚合，确认还有没有未统一的写法
+SELECT "title", COUNT("title")
+FROM "votes"
+GROUP BY "title";
+```
+
+前两条 `UPDATE` 没写 `WHERE`，因为它们有意处理全部投票行；若业务口径要求小写，也可把 `upper` 换成 `lower`，但同一批清洗应使用统一口径。之后的修正必须先用 `SELECT` 检查匹配范围。课堂脚本的 `LIKE 'Profusion %'` 不能匹配单独的 `Profusion`，所以源码演示并不等于已经清洗完所有数据；真实清洗应以清洗后的聚合结果为准。
 
 ### 6. 触发器
+
+基本语法形态：
+
+```text
+CREATE TRIGGER 触发器名
+[BEFORE | AFTER | INSTEAD OF] 事件
+ON 表名
+[FOR EACH ROW]
+[WHEN 条件]
+BEGIN
+    语句;
+END;
+```
+
 
 触发器在 `INSERT`、`UPDATE`、`DELETE` 等事件发生时自动执行一组 SQL：
 
@@ -173,7 +284,7 @@ END;
 
 `OLD` 是变化前的行，`NEW` 是变化后的行。`DELETE` 只有 `OLD`，`INSERT` 只有 `NEW`，`UPDATE` 两者都有。SQLite 按受影响行触发，改三行可能产生三条流水。
 
-触发器不能把失败的写入变成成功，也不保证外部世界真的发生买卖。它只响应数据库中的事件。
+触发器的 `BEGIN ... END` 中可以写多条 SQL 语句，语句间用分号分隔。触发器不能把失败的写入变成成功，也不保证外部世界真的发生买卖。它只响应数据库中的事件。
 
 ### 7. 软删除
 
@@ -201,9 +312,22 @@ ORDER BY "id";
 - 只监听 `DELETE` 的触发器不会触发；
 - `DEFAULT 0` 不等于 `NOT NULL`，显式写入 `NULL` 仍可能合法。
 
-若隐私或合规要求真正删除数据，软删除不能替代物理删除。写入演示必须使用临时库或数据库副本；源码状态和运行方式见[课堂源码说明](../lecture-source/README.md)。
+若隐私或合规要求真正删除数据，软删除不能替代物理删除；视频最后提到的 GDPR 和“被遗忘权”正属于这种需要按业务与合规判断的场景。写入演示必须使用临时库或数据库副本；源码状态和运行方式见[课堂源码说明](../lecture-source/README.md)。视频结尾预告的视图属于 Week 4，`TODO(SQL-WEEK4-6)` 已登记为后续选学，不作为进入 ORM 前置。
+
+### 8. 写入语句书写顺序
+
+| 语句 | 书写顺序 | 特别注意 |
+|---|---|---|
+| `INSERT` | 表名 → 列清单 → `VALUES` → 值组 | 列和值按位置对应 |
+| `UPDATE` | 表名 → `SET` → `WHERE` | 先写“改成什么”，再用 `WHERE` 定位 |
+| `DELETE` | 表名前有 `FROM` → `WHERE` | 无 `WHERE` 会删除整表数据 |
+| `CREATE TRIGGER` | 名称 → 时机和事件 → 表 → 触发体 | 触发体在 `BEGIN ... END` 中 |
+| 软删除 | 加标记列 → `UPDATE` 标记 → 查询过滤 | 它是一组操作，不是新删除关键字 |
+
+执行任何修改前，先用相同条件 `SELECT` 确认目标行。
 
 ## 方法选择速查
+
 
 ### 1. 先读题四问
 

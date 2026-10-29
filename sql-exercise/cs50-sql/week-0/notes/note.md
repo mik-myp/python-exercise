@@ -2,7 +2,7 @@
 
 这份讲义用于看完 Week 0 视频后的复盘。主线是：把“我要什么数据”翻译成 `SELECT`、`WHERE`、`ORDER BY`、`LIMIT`、逐行表达式、聚合和去重。
 
-Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个属性。`title`、`author`、`translator`、`publisher`、`format`、`published`、`year`、`pages`、`rating`、`votes` 等字段共同描述这本书；`translator` 可能缺失。`published` 以 `YYYY-MM-DD` 文本保存，统一格式时可按范围比较。
+Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个属性。数据来源由课程整理，主要结合 Booker Prize 入围名单与 Goodreads 评分等信息；查询时仍以数据库实际字段和值为准。`title`、`author`、`translator`、`publisher`、`format`、`published`、`year`、`pages`、`rating`、`votes` 等字段共同描述这本书；`translator` 可能缺失。`published` 以 `YYYY-MM-DD` 文本保存，统一格式时可按范围比较。
 
 <a href="images/book-table.jpg"><img src="images/book-table.jpg" alt="图书表中每行记录一本书，title 和 author 列分别记录书名和作者" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -10,7 +10,11 @@ Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个�
 
 ### 1. 数据库、SQL 与一行
 
-数据库是组织数据并支持创建、读取、更新、删除的体系；DBMS 是操作数据库的软件。SQL 是与数据库交互的语言。SQLite、MySQL、PostgreSQL 都支持 SQL，但具体行为和方言细节仍要按所用 DBMS 核对。
+数据库是组织数据并支持创建、读取、更新、删除的体系；DBMS 是操作数据库的软件。SQL 是与数据库交互的语言。SQL 有 ANSI / ISO 标准，但各 DBMS 通常只实现一个子集并加入方言；SQLite、MySQL、PostgreSQL 都支持 SQL，具体行为和语法仍要按所用 DBMS 核对。
+
+相对电子表格，数据库更适合大量数据、高频更新和更快检索。选择 DBMS 时也有取舍：商业软件可能提供支持和服务，开源软件可免费使用但要承担更多部署维护责任。SQLite 轻量、嵌入在手机、桌面应用和网站中，不只课程玩具；PostgreSQL、MySQL 更常作为独立数据库服务使用。
+
+进入 SQLite 后先会几个点命令：`.help` 查帮助，`.quit` 退出，`.tables` 列出表，`.schema` 查看建表结构；`.headers on` 和 `.mode column` 只改善显示格式，不改变数据。它们是 SQLite CLI 命令，不是 SQL 语句。
 
 开始查询前，先确定结果中的一行代表什么：
 
@@ -24,6 +28,14 @@ Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个�
 有数字不等于要聚合：每本书的评分是明细；所有书的平均评分才是统计。
 
 ### 2. 选列与 `LIMIT`
+
+基本语法形态：
+
+```text
+SELECT 列或表达式, ...
+FROM 表
+[LIMIT 行数];
+```
 
 `SELECT` 决定输出哪些列，`FROM` 指定来源表：
 
@@ -48,6 +60,20 @@ LIMIT 10;
 没有 `ORDER BY` 时，它不是“前十名”，只是当前返回顺序下的 10 行。
 
 ### 3. 筛选、空值、模式与范围
+
+基本语法形态：
+
+```text
+SELECT ...
+FROM 表
+[WHERE 条件];
+
+条件:
+列 比较运算符 值
+列 IS [NOT] NULL
+列 [NOT] LIKE '文本模式'
+列 [NOT] BETWEEN 起点 AND 终点
+```
 
 `WHERE` 保留满足条件的输入行。多个条件混合时优先写括号：
 
@@ -76,7 +102,7 @@ SELECT "title" FROM "longlist" WHERE "title" LIKE 'The %';
 SELECT "title" FROM "longlist" WHERE "title" LIKE 'P_re';
 ```
 
-`The%` 也会匹配 `Their`；要限定单词 `The` 后接空格，应写 `The %`。SQLite 默认对 `LIKE` 中的 ASCII 字母不区分大小写，但 `=` 比较区分；迁移 DBMS 时要重新核对大小写规则。
+`The%` 也会匹配 `Their`；要限定单词 `The` 后接空格，应写 `The %`。一个模式里可以使用多个通配符，例如 `The%love%` 表示以 `The` 开头且后面出现 `love`。SQLite 默认对 `LIKE` 中的 ASCII 字母不区分大小写，但 `=` 比较区分；迁移 DBMS 时要重新核对大小写规则。
 
 范围有两种常见写法：
 
@@ -90,9 +116,26 @@ FROM "longlist"
 WHERE "year" BETWEEN 2019 AND 2022;
 ```
 
-`BETWEEN` 两端都包含。日期文本使用同样规则时，必须先确认格式一致，否则字典序不一定等于业务时间顺序。
+`BETWEEN` 两端都包含。比较运算不只能用于整数，也可用于浮点数、统一格式的日期文本等；但先要确认列的实际存储形态和排序规则。课堂日期示例用 `date()` 生成标准日期文本：
+
+```sql
+SELECT "title", "published"
+FROM "longlist"
+WHERE "published" BETWEEN date('2022-05-01') AND date('2022-08-01');
+```
+
+若各行为 `YYYY-MM-DD`，字典序与时间顺序一致；格式混杂时不能直接比较。
 
 ### 4. 排序与截取
+
+基本语法形态：
+
+```text
+SELECT ...
+FROM 表
+[ORDER BY 排序列 [ASC | DESC], ...]
+[LIMIT 行数];
+```
 
 `ORDER BY` 决定结果顺序，`LIMIT` 在顺序确定后截取行数：
 
@@ -107,6 +150,13 @@ LIMIT 10;
 
 ### 5. 逐行表达式与 `AS`
 
+基本语法形态：
+
+```text
+SELECT 表达式 AS 输出列名, ...
+FROM 表;
+```
+
 `ROUND` 可以对每一行的评分做计算，`AS` 给输出列命名：
 
 ```sql
@@ -118,6 +168,16 @@ FROM "longlist";
 `ROUND(rating, 1)` 的输入是一行中的一个评分；`ROUND(AVG(rating), 2)` 的输入是一批书聚合后的平均分。两者不是同一种操作。
 
 ### 6. 聚合与去重
+
+聚合与去重的基本形态：
+
+```text
+SELECT 聚合函数(列), ...
+FROM 表;
+
+SELECT DISTINCT 列, ...
+FROM 表;
+```
 
 `AVG`、`MIN`、`MAX`、`SUM`、`COUNT` 把多行输入收拢成一个输出值：
 
@@ -146,25 +206,23 @@ ORDER BY "year", "publisher";
 
 第二例的一行是“年份 + 出版社”组合；同一出版社在不同年份仍是不同结果。`DISTINCT` 输出唯一组合，但不统计组数。
 
-`MAX(rating)` 返回最高评分这个值，不是拥有最高评分的那本书。要取记录，应排序后 `LIMIT`；并列时必须定义并列规则。
+`MAX(rating)` 返回最高评分这个值，不是拥有最高评分的那本书。要取记录，应排序后 `LIMIT`；并列时必须定义并列规则。`MAX` / `MIN` 也可用于文本，按排序规则取“最后 / 最前”，不是取最长标题。
 
-### 7. 子句顺序与逻辑过程
+### 7. 子句书写顺序
 
-```text
-SELECT [DISTINCT] 列或表达式 [AS 别名], ...
-FROM 表
-[WHERE 条件]
-[ORDER BY 排序项]
-[LIMIT 行数];
-```
-
-逻辑上可读成：
+书写顺序：
 
 ```text
-来源 → 筛选行 → 逐行计算或聚合 → 去重 → 排序、截取
+SELECT [DISTINCT] → FROM → WHERE → ORDER BY → LIMIT
 ```
 
-这是理解结果的顺序，不等于数据库实际执行顺序。Week 0 还不能用 `WHERE` 筛选聚合后的结果；这会在 Week 1 的 `HAVING` 中展开。
+理解和检查结果时，常按逻辑阅读顺序推一遍：
+
+```text
+FROM → WHERE → SELECT / DISTINCT → ORDER BY → LIMIT
+```
+
+逻辑阅读顺序帮助解释语义，不等于数据库实际执行顺序。聚合函数把多行收拢成一个值，因此不能用 Week 0 的 `WHERE` 筛选聚合后的结果；`HAVING` 会在 Week 1 展开。
 
 ## 方法选择速查
 
@@ -228,6 +286,7 @@ F. 输出唯一组合 → SELECT DISTINCT
 - [CS50 SQL · Week 0 官方笔记](https://cs50.harvard.edu/sql/notes/0/)
 - [本地课堂源码](../lecture-source/README.md)
 - [图片来源说明](images/README.md)
+- [SQLite · CLI](https://www.sqlite.org/cli.html)
 - [SQLite · SELECT](https://www.sqlite.org/lang_select.html)
 - [SQLite · 表达式](https://www.sqlite.org/lang_expr.html)
 - [SQLite · 聚合函数](https://www.sqlite.org/lang_aggfunc.html)

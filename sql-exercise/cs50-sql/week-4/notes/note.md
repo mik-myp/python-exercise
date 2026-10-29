@@ -61,6 +61,19 @@ GROUP BY "year";
 
 ### 3. 普通视图、临时视图与 CTE
 
+基本语法形态：
+
+```text
+CREATE [TEMPORARY] VIEW 视图名 AS
+SELECT ...;
+
+WITH CTE 名 AS (
+    SELECT ...
+)
+SELECT ...;
+```
+
+
 普通视图写入数据库 schema，跨连接存在，直到显式删除。临时视图属于当前连接：
 
 ```sql
@@ -93,6 +106,8 @@ GROUP BY "year";
 
 视图中的 `ORDER BY` 不保证外层查询顺序；外层需要确定顺序时，应在最终 `SELECT` 再写。
 
+`DROP VIEW` 只删除视图定义，不删除底表数据；但若另一个临时视图依赖这个视图，被依赖视图删除后，依赖它的视图再查询会失效。这是对象依赖，不是底表数据被删除。
+
 ### 4. 逻辑分区
 
 ```sql
@@ -117,6 +132,19 @@ FROM "rides";
 视图可以不输出敏感列，也可以把固定值呈现为新列。但在 SQLite 中，这只是查询结果没有暴露该列，**不构成访问控制**。有权限读取底表的人仍可绕过视图。真正的权限控制要在支持账号和授权的 DBMS 中配置。
 
 ### 6. 软删除视图与 `INSTEAD OF`
+
+基本语法形态：
+
+```text
+CREATE TRIGGER 触发器名
+INSTEAD OF [INSERT | UPDATE | DELETE]
+ON 视图名
+FOR EACH ROW
+BEGIN
+    转换到底表的语句;
+END;
+```
+
 
 先给底表加软删除标记：
 
@@ -183,7 +211,20 @@ END;
 
 课堂源码中的同名视图、重复脚本和官方笔误不应在同一个数据库中连续执行；运行方式见[课堂源码说明](../lecture-source/README.md)。
 
+### 8. 查询复用语法与书写顺序
+
+| 对象 | 书写顺序 |
+|---|---|
+| 普通视图 | `CREATE VIEW` → 视图名 → `AS` → 查询 |
+| 临时视图 | `CREATE TEMPORARY VIEW` → 视图名 → `AS` → 查询 |
+| CTE | `WITH` → CTE 名 → `AS (...)` → 主 `SELECT` |
+| 逻辑分区视图 | 视图名 → `AS SELECT` → 来源表 → `WHERE` 子集条件 |
+| `INSTEAD OF` 触发器 | 触发器名 → `INSTEAD OF` 操作 → `ON` 视图 → 触发体 |
+
+CTE 要写在整条主查询之前；视图查询中的 `ORDER BY` 不保证外层查询顺序，最终顺序应在外层 `SELECT` 里定义。
+
 ## 方法选择速查
+
 
 ### 1. 先读题四问
 

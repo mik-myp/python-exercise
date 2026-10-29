@@ -27,6 +27,17 @@ MySQL 常用反引号标识对象，PostgreSQL 常用双引号，两者都用单
 
 ### 2. MySQL 类型与枚举
 
+MySQL 建表基本形态：
+
+```text
+CREATE TABLE `表名` (
+    `列名` 类型 [列约束],
+    ...,
+    [表级约束]
+);
+```
+
+
 课堂继续使用 MBTA 的交通卡、刷卡、车站模型：
 
 <a href="images/mbta-card-swipe-station.jpg"><img src="images/mbta-card-swipe-station.jpg" alt="交通卡、刷卡事件和车站的关系，每次刷卡关联一张卡和一个车站" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
@@ -71,6 +82,13 @@ CREATE TABLE `swipes` (
 
 <a href="images/mysql-integer-ranges.jpg"><img src="images/mysql-integer-ranges.jpg" alt="MySQL TINYINT、SMALLINT、MEDIUMINT、INT、BIGINT 的存储大小和有符号范围对照" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
+MySQL 修改列定义的基本形态：
+
+```text
+ALTER TABLE 表名
+MODIFY 列名 新类型或新约束;
+```
+
 修改允许线路：
 
 ```sql
@@ -80,7 +98,41 @@ MODIFY `line` ENUM('blue', 'green', 'orange', 'red', 'silver') NOT NULL;
 
 这不是更新几行数据，而是修改列定义和允许集合。选项会持续演化时，独立线路表加关联常常比不断修改 `ENUM` 更容易维护。
 
+课堂源码还演示了 MySQL 服务器端 CSV 导入。语法顺序如下：
+
+```text
+LOAD DATA INFILE '服务器上的文件'
+INTO TABLE 表名
+FIELDS TERMINATED BY ','
+ENCLOSED BY '"'
+LINES TERMINATED BY '\n'
+IGNORE 1 ROWS
+(列清单);
+```
+
+`LOAD DATA INFILE` 读取的是 MySQL 服务器可访问的文件，受 `secure_file_priv`、服务器文件权限和路径影响；不等同于把文件放在客户端当前目录就一定能读取。课堂 `red.csv` 只有 `name` 和 `line`，导入自增 `id` 的 `stations` 表时应显式写 `(name, line)`，不能把原始脚本当作所有环境都能直接成功的完整导入方案。
+
 ### 3. 存储过程
+
+MySQL 服务端过程与客户端调用流程：
+
+```text
+-- mysql 客户端命令：临时改变语句分隔符
+DELIMITER //
+
+-- 发送给 MySQL 服务器的 SQL
+CREATE PROCEDURE `过程名`(参数)
+BEGIN
+    语句;
+END //
+
+-- mysql 客户端命令：恢复分隔符
+DELIMITER ;
+
+-- 调用过程
+CALL 过程名(参数);
+```
+
 
 存储过程把一组 SQL 操作命名，之后用 `CALL` 调用：
 
@@ -117,9 +169,36 @@ BEGIN
 END //
 ```
 
-过程把语句组织起来，不自动保证业务正确、事务安全或权限最小化。重复创建同名过程、重复加列或重复写流水，仍需显式处理。
+课堂源码随后改进 `sell`：只有当传入的 `sold_id` 仍出现在未软删除藏品中时，才执行更新和写流水。最小结构如下：
+
+```sql
+IF `sold_id` IN (
+    SELECT `id` FROM `collections` WHERE `deleted` = 0
+) THEN
+    UPDATE `collections`
+    SET `deleted` = 1
+    WHERE `id` = `sold_id`;
+
+    INSERT INTO `transactions` (`title`, `action`)
+    VALUES ((SELECT `title` FROM `collections` WHERE `id` = `sold_id`), 'sold');
+END IF;
+```
+
+过程把语句组织起来，不自动保证业务正确、事务安全或权限最小化。重复创建同名过程、重复加列或重复写流水，仍需显式处理；条件可以防止已售藏品再次写入 `sold` 流水，但整个业务是否应放入事务仍要另行设计。
 
 ### 4. PostgreSQL 类型
+
+PostgreSQL 命名枚举要先创建类型，再在需要该类型的建表列中使用：
+
+```text
+CREATE TYPE 类型名 AS ENUM (...);
+
+CREATE TABLE 表名 (
+    列名 类型 [约束],
+    ...
+);
+```
+
 
 PostgreSQL 可用 `SERIAL` 创建自增整数标识，枚举先定义命名类型：
 
@@ -166,6 +245,15 @@ CREATE TABLE "swipes" (
 
 ### 6. 权限控制
 
+MySQL 权限语句基本形态：
+
+```text
+CREATE USER '用户名' IDENTIFIED BY '密码';
+GRANT 权限 ON 数据库.对象 TO '用户名';
+REVOKE 权限 ON 数据库.对象 FROM '用户名';
+```
+
+
 创建用户并授权：
 
 ```sql
@@ -183,6 +271,16 @@ REVOKE SELECT ON `rideshare`.`analysis` FROM 'carter';
 权限演示需要两个连接：管理员负责创建和授权，普通用户验证可见范围。预期拒绝是实验结果，不是环境故障。SQLite 视图隐藏列不提供这种服务器级权限隔离。
 
 ### 7. SQL 注入与参数绑定
+
+MySQL 预处理语句顺序：
+
+```text
+PREPARE 语句名 FROM '含 ? 的 SQL';
+SET @参数 = 值;
+EXECUTE 语句名 USING @参数;
+DEALLOCATE PREPARE 语句名;
+```
+
 
 拼接用户输入可能改变 SQL 结构：
 
@@ -216,7 +314,20 @@ DEALLOCATE PREPARE `balance_check`;
 
 服务器 SQL 必须在对应 MySQL / PostgreSQL 环境执行；运行前提和源码状态见[课堂源码说明](../lecture-source/README.md)。
 
+### 8. 方言语法与书写顺序
+
+| 环境 | 语法顺序 |
+|---|---|
+| MySQL 建表 | 反引号表名 → 列和类型 → 列约束 → 表级约束 |
+| MySQL 存储过程 | 客户端改 `DELIMITER` → `CREATE PROCEDURE` → 参数 → `BEGIN ... END` → 恢复 delimiter → `CALL` |
+| PostgreSQL 枚举 | 先 `CREATE TYPE`，再在建表列中使用该类型 |
+| MySQL 授权 | 用户 → 权限 → 数据库和对象 → 授权或收回 |
+| MySQL 预处理 | `PREPARE` → 参数变量 → `EXECUTE USING` → `DEALLOCATE` |
+
+这些形态不能跨方言混用；同一段代码旁要始终记得它属于 SQLite、MySQL 还是 PostgreSQL。
+
 ## 方法选择速查
+
 
 ### 1. 先读题四问
 
@@ -284,8 +395,10 @@ J. 用户输入作为查询值 → 预处理语句 / 参数绑定
 - [MySQL · DECIMAL](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/fixed-point-types.html)
 - [MySQL · ENUM](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/enum.html)
 - [MySQL · CREATE PROCEDURE](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/create-procedure.html)
+- [MySQL · Flow Control Statements](https://dev.mysql.com/doc/refman/8.0/en/flow-control-statements.html)
 - [MySQL · GRANT](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/grant.html)
 - [MySQL · PREPARE](https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/sql-prepared-statements.html)
+- [MySQL · LOAD DATA](https://dev.mysql.com/doc/refman/8.0/en/load-data.html)
 - [PostgreSQL · Numeric Types](https://www.postgresql.org/docs/current/datatype-numeric.html)
 - [PostgreSQL · Enum Types](https://www.postgresql.org/docs/current/datatype-enum.html)
 

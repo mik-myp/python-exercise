@@ -37,15 +37,35 @@ WHERE scans.package_id = (
 	SELECT packages.id
 	FROM packages
 	WHERE packages.from_address_id IS NULL AND packages.contents LIKE '%duck%'
-);
+)
+ORDER BY scans.timestamp;
 
+-- 用上一步定位到的包裹编号 5098 查看包裹详情，确认物品描述的英文原文。
+SELECT *
+FROM packages
+WHERE packages.id = 5098;
+
+-- 时间顺序显示包裹先从 123 Sesame Street 被取走，随后被放下，最后一次动作是 Drop。
 -- 用最终放下包裹的扫描记录中的地址编号 348，确认实际地点及其类型。
 SELECT * 
 FROM addresses
 WHERE addresses.id = 348;
 -- *** The Forgotten Gift ***
--- 根据寄出地址和原定收件地址定位礼物包裹，再查询最后一次取走它的配送员姓名。
--- 这里按取件时间降序取第一条，用于核对礼物的持有人。
+-- 先根据寄出地址和原定收件地址定位礼物包裹，核对物品内容。
+SELECT *
+FROM packages
+WHERE packages.from_address_id = (
+	SELECT addresses.id
+	FROM addresses
+	WHERE addresses.address = '109 Tileston Street'
+) AND packages.to_address_id = (
+	SELECT addresses.id
+	FROM addresses
+	WHERE addresses.address = '728 Maple Place'
+);
+
+-- 再用定位到的包裹编号查询最后一次取走它的配送员姓名。
+-- 按取件时间降序取第一条，用于核对礼物的当前持有人。
 SELECT name
 FROM drivers
 WHERE drivers.id = (

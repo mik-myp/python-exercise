@@ -8,9 +8,9 @@
 
 找出在 `2024-Fall` 完成 `SQL Basics` 或 `Python Lab` 的学生。写出学生编号，每名学生的编号只出现一次。
 
-### 2. 秋季另外两门课的完成学生
+### 2. 秋季 Python 成绩高于 SQL 成绩的学生
 
-找出在 `2024-Fall` 完成 `Python Lab` 或 `Data Ethics` 的学生。写出学生编号，每名学生的编号只出现一次。
+比较同一学生在 `2024-Fall` 的 `Python Lab` 与 `SQL Basics` 成绩，找出 Python Lab 成绩更高的学生。写出学生编号、Python Lab 成绩和 SQL Basics 成绩，一名学生一行；只比较两门课均为 `completed` 且成绩已填写的记录。
 
 ### 3. 春季完成记录与学生姓名
 

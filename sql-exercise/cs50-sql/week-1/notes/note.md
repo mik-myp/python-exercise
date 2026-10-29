@@ -7,6 +7,8 @@
 | `longlist.db` | 图书、作者、译者、出版社、评分之间的关系；子查询、集合运算、分组 |
 | `sea_lions.db` | 用很小的两张表观察 `JOIN` 如何配对记录 |
 
+打开多表数据库先运行 `.tables` 看有哪些表，再用 `.schema 表名` 查看字段和外键。ER 图表达设计意图，实际能查什么仍以 schema 为准。
+
 ## 课堂主线
 
 ### 1. 为什么需要分表
@@ -78,9 +80,17 @@ LIMIT 5;
 
 <a href="images/authored-junction.jpg"><img src="images/authored-junction.jpg" alt="authored 关联表分别保存作者编号和图书编号，一行表示一条署名关系" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
-`authored` 一行表示“某位作者写了某本书”。数值相同的两个编号不代表同一个对象：`book_id = 1` 和 `author_id = 1` 分别指向图书表和作者表。
+`authored` 一行表示“某位作者写了某本书”。数值相同的两个编号不代表同一个对象：`book_id = 1` 和 `author_id = 1` 分别指向图书表和作者表。中间表会占用额外空间，但这是用结构表达多对多、减少非编号资料重复的代价；主键在本表内唯一，外键在子表内可以重复。编号是较稳定的抽象标识，通常不随意修改；若修改被引用编号，还必须处理关联表或外键动作。
 
 ### 4. 子查询与 `IN`
+
+基本语法形态：
+
+```text
+WHERE 外层列 = (返回一行一列的子查询)
+WHERE 外层列 IN (返回一列候选值的子查询)
+```
+
 
 子查询适合处理“我知道名称，但查询条件需要编号”的问题。先查出一个出版社编号，再把它用于外层条件：
 
@@ -110,11 +120,22 @@ WHERE "id" IN (
 );
 ```
 
-读法是从内向外：先定位作者编号，再找出该作者署名的图书编号，最后取出图书标题。使用 `NOT IN` 时尤其要检查子查询是否可能返回 `NULL`；名单含 `NULL` 时，未匹配行可能被排除。
+读法是从内向外：先定位作者编号，再找出该作者署名的图书编号，最后取出图书标题。内层查询没有找到值时，外层条件得不到可用编号，结果也可能为空。课堂源码还演示了嵌套 `IN`：先让内层子查询找出多位作者的编号，再让外层图书判断 `id` 是否在对应图书名单中。使用 `NOT IN` 时尤其要检查子查询是否可能返回 `NULL`；名单含 `NULL` 时，未匹配行可能被排除。
 
 ### 5. `JOIN`：把两边字段配成结果
 
-`JOIN` 不是把两张表“粘在一起”，而是按 `ON` 条件为可配对的记录生成组合。需要同时展示另一张表的字段时，通常用 `JOIN`。
+基本语法形态：
+
+```text
+SELECT 输出列
+FROM 左表
+[INNER | LEFT | RIGHT | FULL] JOIN 右表
+    ON 连接条件
+[WHERE 筛选条件];
+```
+
+
+`JOIN` 不是把两张表“粘在一起”，而是按 `ON` 条件为可配对的记录生成组合。需要同时展示另一张表的字段时，通常用 `JOIN`。每个 `JOIN` 只看它自己的左右表：`FROM` 后的表是该次连接的左表，`JOIN` 后的表是右表；多表连接时逐段判断。查询产生的连接结果只是当前结果集，默认不会保存成新表。
 
 <a href="images/sea-lions-tables.jpg"><img src="images/sea-lions-tables.jpg" alt="海狮表和迁徙表通过相同编号建立联系" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -168,6 +189,15 @@ WHERE "migrations"."distance" > 1500;
 
 ### 6. 集合运算：比较两个查询结果
 
+基本语法形态：
+
+```text
+SELECT ...
+[UNION | UNION ALL | INTERSECT | EXCEPT]
+SELECT ...;
+```
+
+
 集合运算的操作对象不是两张表，而是两个查询的结果集。两侧列数必须相同，对应类型也必须兼容。
 
 | 运算 | 结果 |
@@ -204,9 +234,22 @@ SELECT "name" FROM "translators";
 </tr>
 </table>
 
-`UNION` 去重比较的是整行。只选姓名时，同名作者和译者会被视为同一行；加上 `profession` 后，同一个姓名的作者身份和译者身份是两行不同结果。
+课堂源码还将集合运算与子查询组合：分别查两位译者翻译过的 `book_id`，再用 `INTERSECT` 取两个编号集合的交集，就能找出两人共同参与翻译的图书。这比只按姓名求交集多了一层“对象身份用编号识别”的提醒。
+
+`UNION` 去重比较的是整行。只选姓名时，同名作者和译者会被视为同一行；加上 `profession` 后，同一个姓名的作者身份和译者身份是两行不同结果。多个结果集也可以连续使用多个集合运算符，但每个结果集仍必须满足列数和类型兼容。
 
 ### 7. `GROUP BY` 与 `HAVING`
+
+基本语法形态：
+
+```text
+SELECT 分组列或聚合结果
+FROM 表
+[WHERE 分组前条件]
+GROUP BY 分组列
+[HAVING 聚合后条件];
+```
+
 
 分组前先确认结果粒度：一行代表一本书的评分汇总，还是一条具体评分？`GROUP BY` 把输入按指定列分组，聚合函数在每组内计算：
 
@@ -225,10 +268,11 @@ SELECT "book_id",
        ROUND(AVG("rating"), 2) AS "average_rating"
 FROM "ratings"
 GROUP BY "book_id"
-HAVING "average_rating" >= 4.0;
+HAVING "average_rating" >= 4.0
+ORDER BY "average_rating" DESC;
 ```
 
-`WHERE` 在分组前筛输入行；`HAVING` 在分组后筛组。左连接后计数还要区分“没有匹配”和“匹配值为空”：
+`ORDER BY` 可在分组和 `HAVING` 之后排序最终结果。`WHERE` 在分组前筛输入行；`HAVING` 在分组后筛组。左连接后计数还要区分“没有匹配”和“匹配值为空”：
 
 ```sql
 SELECT "b"."id",
@@ -238,9 +282,28 @@ LEFT JOIN "ratings" AS "r" ON "r"."book_id" = "b"."id"
 GROUP BY "b"."id";
 ```
 
-`COUNT("r.rating")` 只数非空评分；要数左表每一行，用 `COUNT(*)` 或按业务定义选择计数对象。
+`COUNT("r.rating")` 只数非空评分；要数左表每一行，用 `COUNT(*)` 或按业务定义选择计数对象。课堂源码在连接 `books` 后输出 `title` 却只按 `book_id` 分组；SQLite 允许这种写法，迁移到更严格的 DBMS 时，更稳的写法是把输出标题也纳入 `GROUP BY`，或先按 `books.id` 聚合再关联标题。
+
+### 8. 查询子句书写顺序
+
+普通多表查询的书写顺序：
+
+```text
+SELECT → FROM → JOIN → ON → WHERE → GROUP BY → HAVING → ORDER BY → LIMIT
+```
+
+逻辑阅读顺序：
+
+```text
+FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT
+```
+
+这说明 `WHERE` 先筛输入行，`HAVING` 后筛组；`ORDER BY` 和 `LIMIT` 通常处理最终结果。逻辑阅读顺序不是数据库实际执行顺序。
+
+集合运算写在两个 `SELECT` 查询之间。要排序合并后的结果时，`ORDER BY` 通常放在整个组合查询末尾，而不是随便插入某一个分支中。
 
 ## 方法选择速查
+
 
 ### 1. 先读题四问
 
@@ -312,6 +375,7 @@ E. 多条输入收拢成每组一行 → GROUP BY
 - [CS50 SQL · Week 1 官方笔记](https://cs50.harvard.edu/sql/notes/1/)
 - [本地课堂源码](../lecture-source/README.md)
 - [图片来源说明](images/README.md)
+- [SQLite · CLI](https://www.sqlite.org/cli.html)
 - [SQLite · SELECT](https://www.sqlite.org/lang_select.html)
 - [SQLite · JOIN 子句](https://www.sqlite.org/syntax/join-clause.html)
 - [SQLite · 表达式与 IN](https://www.sqlite.org/lang_expr.html)

@@ -1,15 +1,21 @@
 -- 第 1 题
--- 需求拷问（先回答，再写 SQL）：
+-- 需求确认（先根据题面回答；不确定可写“不确定”）：
 -- 1. 结果中的一行代表什么？
--- 2. 需要输出哪些列？分别来自哪些表？
--- 3. 需要哪些表？从哪张表出发？为什么？
--- 4. 准备采用什么结构？为什么适合本题？
--- 5. 哪些记录必须保留为 0？筛选条件应放在 ON 还是 WHERE？
+-- 2. 需要输出哪些列？（照题面列出即可）
+-- 3. 没有匹配记录的学生，也要以数量 0 保留吗？
 --
--- 你的回答：
--- 1.
--- 2.
--- 3.
--- 4.
--- 5.
+-- 你的回答（写短语即可，不用解释原因）：
+-- 1. 一行代表：一个学生在2024-Fall 的完成记录数
+-- 2. 输出列：学生编号、姓名和数量
+-- 3. 保留
+-- 表、起点和 SQL 方法不用在这里一次想清；卡住时按题号看 hints.md。
 -- 请在下方自行作答：
+SELECT
+  "students"."id",
+  "students"."name",
+  COUNT("enrollments"."course_id")
+FROM "students"
+LEFT JOIN "enrollments" ON "enrollments"."student_id" = "students"."id"
+  AND "enrollments"."status" = 'completed'
+  AND "enrollments"."term" = '2024-Fall'
+GROUP BY "students"."id";

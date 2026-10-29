@@ -9,7 +9,7 @@
 | [本地笔记](notes/note.md) | 规范化、类型、键与约束、刷卡模型和结构修改；含图解及可运行示例 |
 | [课堂源码](lecture-source/README.md) | 12 个官方 SQL 文件，注释已译为中文 |
 | [官方 Psets 中文说明](psets/README.md) | ATL、Happy to Connect、Union Square Donuts 三套设计作业 |
-| [额外持续练习](practice/README.md) | 3 套、23 题，含固定测试数据与独立约束探针 |
+| [额外持续练习](practice/README.md) | 3 套、20 题，含固定测试数据、事件表设计与独立约束探针 |
 
 按“视频 → 自行记录简易笔记 → AI 补充润色 → 复习 → 官方 Psets → 额外持续练习”推进。两类练习都逐套按“检查 → 自行修改 → 再检查”循环，当前套必做内容无正确性问题后，再开始下一套；每天可以只做一部分。
 

@@ -9,7 +9,7 @@
 | [本地复习笔记](notes/note.md) | 当周 SQL、图解与本地课堂示例 |
 | [课堂源码](lecture-source/README.md) | 官方下载、中文注释、运行前提与来源校验 |
 | [官方作业](psets/README.md) | Don’t Panic!、Meteorite Cleaning |
-| [额外持续练习](practice/README.md) | 原创中文写入练习、固定数据与空白作答 |
+| [额外持续练习](practice/README.md) | 4 套、32 题；含 CSV 导入、外键删除策略和触发器范围练习 |
 
 按“视频 → 自行简易笔记 → AI 润色 → 复习 → 当周官方 Psets → 当周额外练习”推进。两类练习逐套检查，可分题反馈；由学习者修改答案，再请求复查。
 

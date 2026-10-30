@@ -40,7 +40,7 @@ VALUES ('Farmers working at dawn', '11.6152', '1911-08-03');
 
 显式列清单可以与表定义顺序不同；列和值按清单位置对应。省略列清单时才必须按表定义顺序提供所有值。
 
-省略 SQLite 整数主键时，通常自动生成新编号。普通整数主键按当前最大编号生成，删除最高编号后可能复用；`AUTOINCREMENT` 防止复用已提交的历史编号，但不填补空号，也不保证连续。业务编号是否允许复用，应在设计时决定。官方网页笔记问答中说 `AUTOINCREMENT` 会“重新启用已删除编号”，与 SQLite 官方文档相反；本文按 SQLite 文档修正。
+省略 SQLite 整数主键时，通常自动生成新编号。普通整数主键按当前最大编号生成，删除最高编号后可能复用；`AUTOINCREMENT` 防止复用已提交的历史编号，但不填补空号，也不保证连续。业务编号是否允许复用，应在设计时决定。官方网页笔记问答说 `AUTOINCREMENT` 会让已删除的编号重新启用，与本地实验相反：普通整数主键在 `DELETE` 后新插入会复用被删编号，`AUTOINCREMENT` 则不复用；本文按 SQLite 官方文档与本地实验修正。
 
 <a href="images/collections-inserted.jpg"><img src="images/collections-inserted.jpg" alt="collections 表插入两条藏品记录后的结果，第二条自动生成 id 为 2" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -159,7 +159,7 @@ CREATE TABLE "created" (
 | `SET DEFAULT` | 引用列置默认值；默认值也必须满足外键 |
 | `CASCADE` | 自动删除引用该父行的子行 |
 
-`NO ACTION` 不表示关闭约束或允许悬空引用。级联删除只沿声明的关系传播，不会自动删除业务上相关的所有表。
+`NO ACTION` 不表示关闭约束或允许悬空引用。官方笔记把 `NO ACTION` 写成“允许删除且什么都不发生”，这与 SQLite 实际行为不符——在 `PRAGMA foreign_keys = ON` 的课堂上，`NO ACTION` 的删除同样被拒绝（课堂源码 `delete1.sql` 的报错正是 `FOREIGN KEY constraint failed`）。级联删除只沿声明的关系传播，不会自动删除业务上相关的所有表。
 
 选择时先问子行的业务意义：
 
@@ -310,7 +310,8 @@ ORDER BY "id";
 - 所有需要隐藏该数据的查询都必须带条件；
 - 唯一登记号仍被原行占用；
 - 只监听 `DELETE` 的触发器不会触发；
-- `DEFAULT 0` 不等于 `NOT NULL`，显式写入 `NULL` 仍可能合法。
+- `DEFAULT 0` 不等于 `NOT NULL`，显式写入 `NULL` 仍可能合法；
+- 官方笔记用 `WHERE "deleted" != 1` 过滤；用 `WHERE "deleted" = 0` 同样能筛掉 `NULL` 标记行，两种写法都能过滤掉未显式标记为删除的行。本讲义统一用 `= 0` 表示“未删除”。
 
 若隐私或合规要求真正删除数据，软删除不能替代物理删除；视频最后提到的 GDPR 和“被遗忘权”正属于这种需要按业务与合规判断的场景。写入演示必须使用临时库或数据库副本；源码状态和运行方式见[课堂源码说明](../lecture-source/README.md)。视频结尾预告的视图属于 Week 4，`TODO(SQL-WEEK4-6)` 已登记为后续选学，不作为进入 ORM 前置。
 

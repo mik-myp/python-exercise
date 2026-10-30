@@ -1,4 +1,1 @@
-SELECT "schools"."name"
-FROM "schools"
-JOIN "districts" ON "districts"."id" = "schools"."district_id"
-WHERE "districts"."name" = 'Cambridge';
+-- dese/7：请在下方自行作答：

@@ -1,6 +1,1 @@
-SELECT "city", COUNT(*)
-FROM "schools"
-WHERE "type" = 'Public School'
-GROUP BY "city"
-HAVING COUNT(*) <= 3
-ORDER BY COUNT(*) DESC, city ASC;
+-- dese/5：请在下方自行作答：

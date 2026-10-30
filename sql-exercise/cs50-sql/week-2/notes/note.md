@@ -76,7 +76,7 @@ INTEGER 列 + 文本 'hello'   → 无法转换时保留文本
 TEXT 列    + 整数 25        → 通常保存文本 '25'
 ```
 
-不声明类型的列是 `BLOB` affinity，不等于默认 `NUMERIC`。官方网页笔记的问答里把未声明类型写成 `NUMERIC` affinity，这与 SQLite 官方文档和本地实验不一致；本文按 SQLite 文档修正为 `BLOB`。SQLite 没有单独的 `BOOLEAN` 类型；常见做法是用 `0` / `1`，必要时配合 `CHECK`。
+不声明类型的列没有类型亲和性（无 affinity），存什么值就是什么 storage class，不主动转换。官方网页笔记问答把未声明类型写成"默认 NUMERIC affinity"，与 SQLite 官方文档和本地实验不一致——实测未声明类型的列插入 `25` 存整数、插入 `'25'` 存文本，不发生转换；本文按 SQLite 文档与实测修正。SQLite 没有单独的 `BOOLEAN` 类型；常见做法是用 `0` / `1`，必要时配合 `CHECK`。
 
 ### 3. 主键、外键与组合规则
 

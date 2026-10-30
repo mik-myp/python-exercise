@@ -1,6 +1,1 @@
-SELECT "city", COUNT(*)
-FROM "schools"
-WHERE "type" = 'Public School'
-GROUP BY "city"
-ORDER BY COUNT(*) DESC, city ASC
-LIMIT 10;
+-- dese/4：请在下方自行作答：

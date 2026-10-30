@@ -5,15 +5,8 @@
 -- 3. 统计后，完成记录数少于三条的学生要保留吗？
 --
 -- 你的回答（写短语即可，不用解释原因）：
--- 1. 一行代表：至少有三条完成记录的学生
--- 2. 输出列：学生编号和完成记录数
--- 3. 不保留
+-- 1.
+-- 2.
+-- 3.
 -- 表、起点和 SQL 方法不用在这里一次想清；卡住时按题号看 hints.md。
 -- 请在下方自行作答：
-SELECT
-  "student_id",
-  COUNT(*)
-FROM "enrollments"
-WHERE "status" = 'completed'
-GROUP BY "student_id"
-HAVING COUNT(*) >= 3;

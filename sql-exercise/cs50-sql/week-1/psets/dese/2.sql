@@ -1,3 +1,1 @@
-SELECT "name"
-FROM "districts"
-WHERE "name" LIKE '%(non-op)';
+-- dese/2：请在下方自行作答：

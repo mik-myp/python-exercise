@@ -5,22 +5,8 @@
 -- 3. 同名但编号不同的学生，要合并成一名吗？
 --
 -- 你的回答（写短语即可，不用解释原因）：
--- 1. 一行代表：完成过 Python Lab 的学生
--- 2. 输出列：学生编号和姓名
--- 3. 不要
+-- 1.
+-- 2.
+-- 3.
 -- 表、起点和 SQL 方法不用在这里一次想清；卡住时按题号看 hints.md。
 -- 请在下方自行作答：
-SELECT
-  "students"."id",
-  "students"."name"
-FROM "students"
-WHERE "students"."id" IN (
-  SELECT "enrollments"."student_id"
-  FROM "enrollments"
-  WHERE "enrollments"."status" = 'completed'
-    AND "enrollments"."course_id" IN (
-      SELECT "courses"."id"
-      FROM "courses"
-      WHERE "courses"."name" = 'Python Lab'
-    )
-);

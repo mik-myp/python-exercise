@@ -118,7 +118,7 @@ FROM "longlist"
 WHERE "year" BETWEEN 2019 AND 2022;
 ```
 
-`BETWEEN` 两端都包含。比较运算不只能用于整数，也可用于浮点数、统一格式的日期文本等；但先要确认列的实际存储形态和排序规则。课堂日期示例用 `date()` 生成标准日期文本：
+`BETWEEN` 两端都包含。比较运算不只能用于整数，也可用于浮点数、统一格式的日期文本等；但先要确认列的实际存储形态和排序规则。不等号除 `!=` 外还可写 `<>`，且 `WHERE NOT "format" = 'hardcover'` 与两者等价。课堂日期示例用 `date()` 生成标准日期文本：
 
 ```sql
 SELECT "title", "published"
@@ -126,7 +126,7 @@ FROM "longlist"
 WHERE "published" BETWEEN date('2022-05-01') AND date('2022-08-01');
 ```
 
-若各行为 `YYYY-MM-DD`，字典序与时间顺序一致；格式混杂时不能直接比较。
+若各行为 `YYYY-MM-DD`，字典序与时间顺序一致；格式混杂时不能直接比较。本讲义与练习中 `YYYY-MM-DD` 文本之间用 `<`、`>`、`BETWEEN` 比较，均以此一致性假设为前提。
 
 ### 4. 排序与截取
 

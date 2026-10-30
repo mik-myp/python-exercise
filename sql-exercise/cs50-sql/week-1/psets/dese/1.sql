@@ -1,7 +1,1 @@
-SELECT "name", "city"
-FROM "schools"
-WHERE "type" = 'Public School'
-EXCEPT
-SELECT "name", "city"
-FROM "schools"
-WHERE "type" = 'Charter School';
+-- dese/1：请在下方自行作答：

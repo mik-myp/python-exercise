@@ -2,6 +2,8 @@
 
 基于 `../backend/memory` 的中文个人书架，使用 React、TypeScript、Ant Design、Tailwind、Axios 与 Vite+。
 
+协作约定见 [AGENTS.md](AGENTS.md)，Vite+ 工具链说明见 [VITE-PLUS.md](VITE-PLUS.md)，实施计划见 [docs/plans/2026-10-15-books-frontend.md](docs/plans/2026-10-15-books-frontend.md)。
+
 ## 启动
 
 在后端目录运行：

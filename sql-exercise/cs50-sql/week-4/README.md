@@ -6,9 +6,9 @@
 |---|---|
 | [官方视频](https://cs50.harvard.edu/sql/weeks/4/) | 本周视频与源码下载入口 |
 | [官方笔记](https://cs50.harvard.edu/sql/notes/4/) | 本周课程原始说明 |
-| [本地笔记](notes/note.md) | 中文个人复习笔记与本地插图 |
+| [本地笔记](notes/note.md) | 中文复习讲义：视图、CTE、逻辑分区、隐藏列与软删除视图 |
 | [课堂源码](lecture-source/README.md) | 官方源码、课堂数据、中文注释与哈希清单 |
-| [官方 Psets](psets/README.md) | 全部作业分支、中文要求、官方数据和空白作答 |
+| [官方 Psets 中文说明](psets/README.md) | 全部作业分支、中文要求、官方数据和空白作答 |
 | [额外持续练习](practice/README.md) | 3 套不同业务情境，每套 8 题，共 24 题 |
 | [来源清单](sources.json) | 已读页面哈希、官方分发清单入口与资源限制 |
 

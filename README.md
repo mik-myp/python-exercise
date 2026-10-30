@@ -15,6 +15,9 @@
 | [Java 学习路线](Java学习路线.md) | Python 求职作品包完成后的 Java／Spring 后置对照路线 |
 | [TODO 清单](TODO.md) | 跨阶段待办、后续扩展、条件触发事项和等待学习者提供的信息 |
 | [学习背景](学习背景.md) | 已确认的基础、当前进度、未决问题与学习偏好 |
+| [术语表](GLOSSARY.md) | 路线、知识全景与 SQL 资料中反复出现的概念定义和易混说法 |
+| [架构决策记录](docs/adr/README.md) | 影响多个阶段的已采纳决策及其代价和复审条件 |
+| [实施计划与设计](docs/superpowers/README.md) | 已执行的练习重构与笔记整理计划，供追溯，不作为学习依据 |
 | [资料整理规范](规范.md) | 笔记、图片、Psets 翻译与检查约定 |
 | [项目协作约定](AGENTS.md) | AI 协助时需要遵守的规则 |
 
@@ -22,7 +25,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[memory](fastapi-exercise/backend/memory/README.md) 由学习者实现，[memory-plus](fastapi-exercise/backend/memory-plus/README.md) 为 AI 参考 |
+| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[memory](fastapi-exercise/backend/memory/README.md) 由学习者实现，[memory-plus](fastapi-exercise/backend/memory-plus/README.md) 为 AI 参考，[memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 为 M5 ORM 化练习位置 |
 | [pydantic-exercise](pydantic-exercise/README.md) | Pydantic 学习与练习 |
 | [sql-exercise](sql-exercise/cs50-sql/README.md) | CS50 SQL 全周次资料入口：笔记、课堂源码、官方作业与持续练习 |
 
@@ -49,6 +52,10 @@ cd fastapi-exercise/backend/memory-plus
 uv sync
 uv run uvicorn app.main:app --reload
 
+# M5 ORM 化练习位置（当前为脚手架）
+cd fastapi-exercise/backend/memory-sqlalchemy
+uv sync
+
 # Pydantic 练习
 cd pydantic-exercise
 uv sync
@@ -60,4 +67,4 @@ vp install
 vp dev
 ```
 
-各 SQL 周次的运行前提、数据重建和自测方式见对应 `practice/README.md` 或 `psets/README.md`。Week 6 的 MySQL、PostgreSQL 任务需要相应数据库环境，不能直接使用 SQLite 结果代替。
+各 SQL 周次的运行前提、数据重建和自测方式见对应周入口 `README.md` 中的 `practice/README.md` 或 `psets/README.md`。Week 6 的 MySQL、PostgreSQL 任务需要相应数据库环境，不能直接使用 SQLite 结果代替。

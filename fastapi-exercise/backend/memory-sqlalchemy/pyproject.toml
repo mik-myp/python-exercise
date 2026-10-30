@@ -1,7 +1,7 @@
 [project]
 name = "memory-sqlalchemy"
 version = "0.1.0"
-description = "Add your description here"
+description = "书单后端从内存存储迁移到 SQLAlchemy 的练习位置"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

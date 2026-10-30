@@ -2,6 +2,8 @@
 
 图片来自 CS50 / Harvard University 的 [Week 1 官方课程笔记](https://cs50.harvard.edu/sql/notes/1/)。图像内容未修改，仅调整本地文件名；笔记中的中文替代文字和图解说明为本地编写，不代表官方译文。
 
+正文图片默认使用 640 × 360 显示区域；关系类型图和集合图以表格并排呈现，使用规范允许的 320 × 180 缩略尺寸，仍保持 16:9、`object-fit: contain` 且可点开原图。
+
 | 本地图片 | 内容 | 原始资源 |
 |---|---|---|
 | [single-table-redundancy.jpg](single-table-redundancy.jpg) | 单表设计中同一作者资料随多本图书重复 | [p8.jpg](https://cs50.harvard.edu/sql/notes/1/images/p8.jpg) |

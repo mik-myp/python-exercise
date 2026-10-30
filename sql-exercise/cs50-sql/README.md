@@ -6,9 +6,9 @@
 
 | 周次 | 主题 | 本地笔记 | 课堂源码 | 官方作业 | 持续练习 |
 |---|---|---|---|---|---|
-| Week 0 | 查询 | [笔记](week-0/notes/note.md) | [源码](week-0/lecture-source/README.md) | [Psets](week-0/psets/README.md) | [持续练习](week-0/practice/README.md) |
-| Week 1 | 关系与多表查询 | [笔记](week-1/notes/note.md) | [源码](week-1/lecture-source/README.md) | [Psets](week-1/psets/README.md) | [持续练习](week-1/practice/README.md) |
-| Week 2 | 表设计与约束 | [笔记](week-2/notes/note.md) | [源码](week-2/lecture-source/README.md) | [Psets](week-2/psets/README.md) | [持续练习](week-2/practice/README.md) |
+| [Week 0](week-0/README.md) | 查询 | [笔记](week-0/notes/note.md) | [源码](week-0/lecture-source/README.md) | [Psets](week-0/psets/README.md) | [持续练习](week-0/practice/README.md) |
+| [Week 1](week-1/README.md) | 关系与多表查询 | [笔记](week-1/notes/note.md) | [源码](week-1/lecture-source/README.md) | [Psets](week-1/psets/README.md) | [持续练习](week-1/practice/README.md) |
+| [Week 2](week-2/README.md) | 表设计与约束 | [笔记](week-2/notes/note.md) | [源码](week-2/lecture-source/README.md) | [Psets](week-2/psets/README.md) | [持续练习](week-2/practice/README.md) |
 | [Week 3](week-3/README.md) | 写入与触发器 | [笔记](week-3/notes/note.md) | [源码](week-3/lecture-source/README.md) | [Psets](week-3/psets/README.md) | [持续练习](week-3/practice/README.md) |
 | [Week 4](week-4/README.md) | 视图与 CTE | [笔记](week-4/notes/note.md) | [源码](week-4/lecture-source/README.md) | [Psets](week-4/psets/README.md) | [持续练习](week-4/practice/README.md) |
 | [Week 5](week-5/README.md) | 索引、事务与并发 | [笔记](week-5/notes/note.md) | [源码](week-5/lecture-source/README.md) | [Psets](week-5/psets/README.md) | [持续练习](week-5/practice/README.md) |

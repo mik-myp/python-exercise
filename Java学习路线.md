@@ -15,7 +15,7 @@
 1. **启动条件明确**：Python 路线 M13 求职作品包完成后，才启动 J1。LLM 理论补强不阻塞 Java。
 2. **目标是对照与扩展**：用现代 Java 和 Spring Boot 复盘 Python 项目中的业务 API、持久化、认证和权限边界，能向面试官解释两套生态的取舍。
 3. **不做第二 AI 作品**：不实现 Spring AI 版 RAG、Agent 或完整工作流；仅在 J3 做轻量 Java 调 Python AI 服务或 Spring AI 概念对照。
-4. **版本从新但不追新**：启动时核对 Spring Boot 当前稳定版和官方系统要求；现代 Spring Boot 主线至少按 Java 17 级别理解，不回到 Java 8、JSP、Servlet 或旧式 Java EE。
+4. **版本从新但不追新**：启动时核对 Spring Boot 当前稳定版和官方系统要求；现代 Spring Boot 主线按 Java 21 及以上理解（实际以启动时版本快照为准，见[学习资源候选](学习资源候选.md)的版本基线与 `TODO(SPRING-VERSION-SNAPSHOT)`），不回到 Java 8、JSP、Servlet 或旧式 Java EE。
 5. **保持精简**：不做微服务、Spring Cloud、Redis、消息队列、Kubernetes、分布式事务和完整企业平台工程。
 
 ## 二、路线总览

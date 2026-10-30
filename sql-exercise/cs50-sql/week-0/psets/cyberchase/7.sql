@@ -1,1 +1,1 @@
-SELECT "title", "topic" FROM "episodes" WHERE "topic" LIKE '%fractions%';
+-- cyberchase/7：请在下方自行作答：

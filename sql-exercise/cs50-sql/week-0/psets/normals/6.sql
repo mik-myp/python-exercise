@@ -1,3 +1,1 @@
-SELECT "latitude", "longitude", "50m"
-FROM "normals"
-WHERE ("latitude" BETWEEN 0 AND 20) AND ("longitude" BETWEEN 55 AND 75);
+-- normals/6：请在下方自行作答：

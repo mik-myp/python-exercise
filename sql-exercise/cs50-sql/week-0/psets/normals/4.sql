@@ -1,2 +1,1 @@
-SELECT MIN("0m")
-FROM "normals";
+-- normals/4：请在下方自行作答：

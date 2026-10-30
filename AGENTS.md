@@ -33,7 +33,7 @@
 
 ## 学习协助
 
-- `fastapi-exercise/backend/memory/` 由学习者实现，`memory-plus/` 是 AI 参考实现，`memory-sqlalchemy/` 是 M5 阶段的 ORM 化练习位置（当前为脚手架，不影响 memory 的推进）。
+- `fastapi-exercise/backend/memory/` 由学习者实现，`memory-plus/` 是 AI 参考实现，`memory-sqlalchemy/` 是新路线 M2（SQLAlchemy 三卷）的 ORM 化练习位置（当前为脚手架，不影响 memory 的推进）。
 - CS50 SQL 的每周顺序、两类练习的逐套检查循环和文件位置统一以 `规范.md` 为准。
 - 对练习求助默认先给思路和提示；学习者明确要求完整解答时再提供。检查时先报告问题，不直接覆盖学习者 SQL。
 - 对自选位置、自选问题等开放环节，在资料准备阶段给出具体 AI 拟题，同时保留官方要求；不提前填写答案。

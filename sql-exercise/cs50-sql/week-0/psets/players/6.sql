@@ -1,4 +1,1 @@
-SELECT "first_name", "last_name", "debut"
-FROM "players"
-WHERE "birth_state" = 'PA' AND "birth_city" = 'Pittsburgh'
-ORDER BY "debut" DESC, "first_name", "last_name"; 
+-- players/6：请在下方自行作答：

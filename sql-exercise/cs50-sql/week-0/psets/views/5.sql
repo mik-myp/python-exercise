@@ -1,3 +1,1 @@
-SELECT MAX("contrast") AS "Maximum Contrast"
-FROM "views"
-WHERE "artist" = 'Hokusai';
+-- views/5：请在下方自行作答：

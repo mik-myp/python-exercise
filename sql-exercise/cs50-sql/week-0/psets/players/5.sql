@@ -1,4 +1,1 @@
-SELECT "first_name", "last_name"
-FROM "players"
-WHERE "bats" = 'R'
-ORDER BY "first_name", "last_name";
+-- players/5：请在下方自行作答：

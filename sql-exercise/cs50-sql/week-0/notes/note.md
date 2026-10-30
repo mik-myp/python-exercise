@@ -2,6 +2,8 @@
 
 这份讲义用于看完 Week 0 视频后的复盘。主线是：把“我要什么数据”翻译成 `SELECT`、`WHERE`、`ORDER BY`、`LIMIT`、逐行表达式、聚合和去重。
 
+> 本讲义由 AI 撰写、学习者复查；复查时请亲手运行文中的每个最小示例。讲义是复习资料，练习按 L1～L4 档位与三层验收进行（见[本周入口](../README.md)），讲义本身不按验收检验。
+
 Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个属性。数据来源由课程整理，主要结合 Booker Prize 入围名单与 Goodreads 评分等信息；查询时仍以数据库实际字段和值为准。`title`、`author`、`translator`、`publisher`、`format`、`published`、`year`、`pages`、`rating`、`votes` 等字段共同描述这本书；`translator` 可能缺失。`published` 以 `YYYY-MM-DD` 文本保存，统一格式时可按范围比较。
 
 <a href="images/book-table.jpg"><img src="images/book-table.jpg" alt="图书表中每行记录一本书，title 和 author 列分别记录书名和作者" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>

@@ -1,130 +1,88 @@
-"阶段","ID","优先级","名称","链接","资源类型/语言/版本","内容覆盖与适配点","用法与风险","你的选择(主线/备选/暂缓/跳过)","备注"
-"M1 · Python 基础复盘","M1-01","P0","Python 官方教程中文版","https://docs.python.org/zh-cn/3/tutorial/","官方文档 / 中文 / 3.15","简介、控制流、数据结构、模块、输入输出、异常、类、标准库一/二、虚拟环境","按薄弱点查章，不从零重读；示例本地运行","",""
-"M1 · Python 基础复盘","M1-02","P0","Python typing / Static Typing","https://docs.python.org/3/library/typing.html ; https://typing.python.org/en/latest/","官方文档 / 英文","alias、NewType、Callable、Generic、ParamSpec、narrowing","只读后端和 Pydantic 用得到的部分","",""
-"M1 · Python 基础复盘","M1-03","P0","uv 官方文档","https://docs.astral.sh/uv/","官方文档 / 英文 / 0.13.6","projects、python、tools、resolution、Docker、GitHub Actions","新项目统一 uv；不回到手写 venv","",""
-"M1 · Python 基础复盘","M1-04","P1","Python Full Course for Beginners","https://www.youtube.com/watch?v=K5KVEU3aaeQ","视频 / 英文 / 2025-02 / 2:02:21","44 个时间点，止于函数与参数；无 OOP/异常/模块","只作复习；不要把它当完整 Python 课","",""
-"M1 · Python 基础复盘","M1-05","P1","廖雪峰 Python 教程","https://liaoxuefeng.com/books/python/introduction/index.html","中文教程 / Python 3","基础、函数、高级特性、函数式、OOP、错误调试、IO、正则、常用模块","中文补概念；Web/异步章滞后，跳过","",""
-"M1 · Python 基础复盘","M1-06","P2","futurecoder","https://futurecoder.io/","交互课程 / 英文","浏览器内 Python、逐步提示、调试器、Parsons 题","只做不熟的交互题","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-01","P0","FastAPI 中文教程","https://fastapi.tiangolo.com/zh/","官方文档 / 中文 / 0.162","First Steps、路径/查询参数、请求体、依赖、安全、测试、部署","中文页与英文页互查；版本以英文页为准","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-02","P0","FastAPI Tutorial","https://fastapi.tiangolo.com/tutorial/","官方文档 / 英文 / 0.162","40+ 章：参数、Body、Response Model、Dependencies、Security、Testing、Deployment","API 行为和安全边界以这页为准","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-03","P0","Pydantic Validation","https://docs.pydantic.dev/latest/concepts/models/","官方文档 / 英文 / 2.14.1","Models、Fields、JSON Schema、Types、Unions、Alias、Configuration、Serialization、Validators、Settings、Performance","只读 v2 概念；v1 迁移文只作对照","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-04","P0","Pydantic Settings","https://docs.pydantic.dev/latest/concepts/settings/","官方文档 / 英文 / 2.x","环境变量、`.env`、嵌套设置、secrets、别名","求职项目配置入口；密钥不入库","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-05","P0","Corey FastAPI 19 集","https://www.youtube.com/playlist?list=PL-osiE80TeTsak-c-QsVeg0YYG_0TeyXI","视频 / 英文 / 2026-01～04 / 14h39","见下方逐集表","示例依赖 FastAPI≥0.128、SQLAlchemy≥2.0.45、Alembic≥1.18、pytest≥9","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-06","P0","Python Pydantic Tutorial","https://www.youtube.com/watch?v=M81pfi64eeM","视频 / 英文 / 2025-10 / 1:29:25","模型、字段校验、自定义 validator、类型转换、嵌套模型、配置","与 M2-03 对照；不照抄旧式 Config","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-07","P1","Pydantic Crash Course","https://www.youtube.com/watch?v=PkQIREapb9o","视频 / 英文 / 2026-01 / 1:22:22","类型注解、首个模型、校验与字段、嵌套、Settings、LLM 结构化输出","1:10 以后可留到 M7","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-08","P1","FastAPI Full Course","https://www.youtube.com/watch?v=pGQfWLN2tMY","视频 / 英文 / 2026-10 / 8:37:56","API 基础、路径/查询参数、分页、Pydantic、CRUD、PostgreSQL、Docker、Render","2026-10 录制，版本较新；质量未长期验证，作第二视角","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-09","P1","黑马 FastAPI 从入门到实战","https://www.youtube.com/watch?v=bUGv2dROTTA","视频 / 中文 / 2026-06 / 43+ 集","01 导学、02 框架简介、03 第一个程序、18 ORM 建表、42～43 用户注册项目","中文对照；Pydantic/SQLAlchemy 版本未逐项核对","",""
-"M2 · FastAPI 与 Pydantic 复盘","M2-10","P2","FastAPI Full Stack Template","https://github.com/fastapi/full-stack-fastapi-template","官方模板 / 英文 / 当前仓库","FastAPI、SQLModel、PostgreSQL、React、JWT、Compose、CI","只看工程结构与测试；项目不用 SQLModel","",""
-"M3 · SQL 查询巩固","M3-01","P0","CS50 SQL","https://cs50.harvard.edu/sql/","官方课程+视频 / 英文 / 2024 版","Week 0～6：查询、关联、设计、写入、视图、索引、扩展","与本地讲义、Psets 配合；不重复看已掌握周","",""
-"M3 · SQL 查询巩固","M3-02","P0","SQLBolt","https://sqlbolt.com/","交互课程 / 英文 / 2026","18 课：SELECT、WHERE、JOIN、NULL、表达式、聚合、增删改、建表改表、子查询、集合","只做不熟的交互题，不替代本地 Practice","",""
-"M3 · SQL 查询巩固","M3-03","P1","SQLite SELECT / Foreign Keys","https://www.sqlite.org/lang_select.html ; https://www.sqlite.org/foreignkeys.html","官方手册 / 英文","SELECT 语法、compound、ORDER/LIMIT、FK 行为","本地 SQLite 行为以手册为准","",""
-"M3 · SQL 查询巩固","M3-04","P1","PostgreSQL 18 Tutorial","https://www.postgresql.org/docs/18/tutorial.html","官方文档 / 英文 / 18.6","3 章：Getting Started、SQL Language、Advanced Features","进 M6 前看；与 SQLite 差异对照","",""
-"M3 · SQL 查询巩固","M3-05","P1","Modern SQL Full Course","https://www.youtube.com/watch?v=U4qvLA1QwEE","视频 / 英文 / 2025-11 / 3:36:08","PostgreSQL 安装、建库建表、类型、约束、建模、查询、JOIN、CTE、窗口、视图、存储过程","3 小时按章选看；窗口/存储过程后置","",""
-"M3 · SQL 查询巩固","M3-06","P2","SQLZoo","https://sqlzoo.net/wiki/SQL_Tutorial","交互练习 / 英文","SELECT、JOIN、聚合、NULL、窗口入门","第二练习源；本地题足够时不看","",""
-"M4 · SQL 设计与写入","M4-01","P0","CS50 Week 2 Designing","https://cs50.harvard.edu/sql/weeks/2/","官方课程 / 英文","schema、规范化、类型、存储类、亲和性、约束、ALTER","当前重点；配本地讲义","",""
-"M4 · SQL 设计与写入","M4-02","P0","CS50 Week 3 Writing","https://cs50.harvard.edu/sql/weeks/3/","官方课程 / 英文","INSERT、CSV、DELETE、FK、UPDATE、触发器、软删除","与维修工单/选课练习配合","",""
-"M4 · SQL 设计与写入","M4-03","P1","PostgreSQL SQL Language","https://www.postgresql.org/docs/18/sql.html","官方手册 / 英文 / 18.6","DDL、数据类型、约束、索引、触发器、事务","按问题查章，不通读","",""
-"M4 · SQL 设计与写入","M4-04","P2","尚硅谷 MySQL","https://www.atguigu.com/video/309/","视频 / 中文 / 待核对","CRUD、函数、分组、连接、子查询、约束、事务、窗口","方言与版本需核对；只看通用 SQL/约束/事务","",""
-"M5 · SQLAlchemy 持久化","M5-01","P0","SQLAlchemy 2.1 Unified Tutorial","https://docs.sqlalchemy.org/en/21/tutorial/","官方教程 / 英文 / 2.1.6","Engine、事务、Metadata、Data、Selecting、ORM Data Manipulation、ORM Related Objects","M5 主教程；先脱离 FastAPI 做脚本","",""
-"M5 · SQLAlchemy 持久化","M5-02","P0","ORM Quick Start","https://docs.sqlalchemy.org/en/21/orm/quickstart.html","官方教程 / 英文 / 2.1","DeclarativeBase、Mapped、mapped_column、engine、persist、select、join、update、delete","快速建立 2.x 语法骨架","",""
-"M5 · SQLAlchemy 持久化","M5-03","P0","Session Basics","https://docs.sqlalchemy.org/en/21/orm/session_basics.html","官方文档 / 英文 / 2.1","Session 生命周期、identity map、commit/rollback/close、flush、expire/refresh、线程安全","面试与排错核心；必须配回滚实验","",""
-"M5 · SQLAlchemy 持久化","M5-04","P1","ORM Related Objects","https://docs.sqlalchemy.org/en/21/tutorial/orm_related_objects.html","官方教程 / 英文 / 2.1","relationship 配置、一对多、关联加载、查询关联对象","书单项目后按需；不提前读级联高级配置","",""
-"M5 · SQLAlchemy 持久化","M5-05","P0","Alembic Tutorial","https://alembic.sqlalchemy.org/en/latest/tutorial.html","官方教程 / 英文 / 1.20.1","环境、ini/pyproject、创建迁移、upgrade/downgrade、历史、相对 revision","M5 末了解；M6 实操","",""
-"M5 · SQLAlchemy 持久化","M5-06","P1","Alembic Autogenerate","https://alembic.sqlalchemy.org/en/latest/autogenerate.html","官方文档 / 英文","能检测/不能检测的变更、人工审查","不把 autogenerate 当绝对正确","",""
-"M5 · SQLAlchemy 持久化","M5-07","P1","Corey 第 5 集","https://www.youtube.com/watch?v=NvOV3ig2tGY","视频 / 英文 / 2026-01 / 1:03:00","SQLite 连接、模型、User/Post 关系、模型与 schema 分离","与 FastAPI 绑定；只借模型/关系讲法","",""
-"M5 · SQLAlchemy 持久化","M5-08","P1","SQLAlchemy Crash Course","https://www.youtube.com/watch?v=529LYDgRTgQ","视频 / 英文 / 2025-03 / 1:00:32","Engine、模型、CRUD、关系（无公开章节）","2025-03 录制，2.0 风格；按标题跳转","",""
-"M5 · SQLAlchemy 持久化","M5-09","P1","SQLAlchemy 2.0-style Models","https://www.youtube.com/watch?v=T5n1UMD2c1w","视频 / 英文 / 2026-02 / 15:13","2:31 Mapped/mapped_column；9:26 模型重构测试；12:12 Annotated 复用类型","补现代模型写法，不替代官方教程","",""
-"M5 · SQLAlchemy 持久化","M5-10","P0","SQLAlchemy 2 In Practice","https://courses.miguelgrinberg.com/product/sqlalchemy2","书 / 英文 / 2023 版（SQLAlchemy 2.0）；2026 博客连载 / 192 页","9 章：setup、tables、1:N、M:N、advanced M:N、analytics、async、web（FastAPI）、solutions","最系统的项目式教程；第 8 章才讲 FastAPI，示例仓库仍是 2023 栈，代码只借结构","",""
-"M5 · SQLAlchemy 持久化","M5-11","P0","Ch2 Database Tables","https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-1---database-tables","免费章节 / 英文 / 2026","Core vs ORM、Engine、Models、Metadata、Sessions、首个应用、查询、过滤、排序、聚合、分组","先读这章；Sessions 部分与 M5-03 对照","",""
-"M5 · SQLAlchemy 持久化","M5-12","P0","Ch3 One-To-Many / Ch4 Many-To-Many + Migrations","https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-3---one-to-many-relationships ; https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-4---many-to-many-relationships","免费章节 / 英文 / 2026","1:N 实现/查询、lazy vs eager、cascade；M:N、关联表、删除、Alembic 初体验","关系与加载策略；迁移只先看流程","",""
-"M5 · SQLAlchemy 持久化","M5-13","P1","Ch7 Asynchronous SQLAlchemy","https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-7-asynchronous-sqlalchemy","免费章节 / 英文 / 2026","async 差异、驱动、engines/metadata/sessions、relationship loaders、Alembic、隐式 I/O、查询","做 async 时读；同步主线先跳过","",""
-"M5 · SQLAlchemy 持久化","M5-14","P1","Ch8 SQLAlchemy and the Web","https://blog.miguelgrinberg.com/post/sqlalchemy-2-in-practice---chapter-8-sqlalchemy-and-the-web","免费章节 / 英文 / 2026-05-16","集成方式、导入命名、模型序列化、Alchemical、示例应用、FastAPI routes/backend","直接补“官方文档不结合 FastAPI”；用 Alchemical 封装，需换回原生 Session/Depends","",""
-"M5 · SQLAlchemy 持久化","M5-15","P1","BugBytes: Async SQLAlchemy","https://www.youtube.com/watch?v=T0JXFhJ7pM0","视频 / 英文 / 2026-02 / 16:52","00:28 async 介绍；01:49 为什么；03:36 async engine；05:23 async session；06:22 FastAPI 依赖；09:06 async/await","讲清 async `Depends(get_db)`；同步主线先看结构","",""
-"M5 · SQLAlchemy 持久化","M5-16","P1","BugBytes: FastAPI + Alembic","https://www.youtube.com/watch?v=zTSmvUVbk8M","视频 / 英文 / 2024-04 / 18:33","00:51 Alembic 介绍；02:48 FastAPI 接入；08:09 生成迁移；13:52 模型变更","2024 录制，流程仍适用；配置按 1.20.1 核对","",""
-"M5 · SQLAlchemy 持久化","M5-17","P0","Tushar: FastAPI Crash Course 2026","https://www.youtube.com/watch?v=FlCLHpysurc","视频 / 英文 / 2026-01 / 1:57:05","35:36 数据库配置（约 30 分钟）；1:06 Todo API；1:20 Auth API","同步栈（FastAPI 0.128/SQLAlchemy 2.0.45/Pydantic 2.12/Alembic 1.17）；仓库可对照","",""
-"M5 · SQLAlchemy 持久化","M5-18","P1","FastAPI Best Practices","https://github.com/zhanymkanov/fastapi-best-practices","指南 / 英文 / 2026-08 更新","项目结构、依赖、Pydantic、REST、响应序列化、DB 命名、Alembic、SQL-first、测试","约定与分层；不是 SQLAlchemy 教程","",""
-"M5 · SQLAlchemy 持久化","M5-19","P1","minimal-fastapi-postgres-template","https://github.com/rafsaf/minimal-fastapi-postgres-template","模板 / 英文 / 2026-10","SQLAlchemy 2.1.6、FastAPI 0.162、Alembic 1.20、pytest、async engine/session","读 `database_session.py`、`conftest.py` 和测试；不照抄 auth","",""
-"M5 · SQLAlchemy 持久化","M5-20","P2","FastAPI Cookbook","https://github.com/PacktPublishing/FastAPI-Cookbook","书+代码 / 英文 / 2024","Ch2 数据存储、Ch4 认证、Ch5 测试、Ch6 SQL 数据库、Ch8 高级、Ch12 部署","食谱式；SQLAlchemy 2.0，但 FastAPI/Pydantic 版本未锁","",""
-"M5 · SQLAlchemy 持久化","M5-21","P2","Building High-Performance Web APIs with FastAPI","https://github.com/OrangeAVA/Building-High-Performance-Web-APIs-with-FASTAPI","书+代码 / 英文 / 2025","9 章：FastAPI 基础、Pydantic、上传、数据库、测试、部署、项目","代码 FastAPI 0.95/Pydantic 1.10，只借项目结构","",""
-"M5 · SQLAlchemy 持久化","M5-22","P2","FastAPI Beyond CRUD","https://jod35.github.io/fastapi-beyond-crud-docs/site/","课程+视频 / 英文 / 2024","项目结构、路由、SQLModel、认证、RBAC、关系、错误处理、测试","用 SQLModel 不是 SQLAlchemy；只看架构与测试思路","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-01","P0","Dependencies with yield","https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/","官方文档 / 英文 / 0.162","yield 依赖、清理时机、异常、context manager、后台任务边界","设计 `get_db()`、`get_current_user()` 必读","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-02","P0","Testing / Testing a Database / Dependency Overrides","https://fastapi.tiangolo.com/tutorial/testing/ ; https://fastapi.tiangolo.com/how-to/testing-database/ ; https://fastapi.tiangolo.com/advanced/testing-dependencies/","官方文档 / 英文","TestClient、pytest、数据库 fixture、依赖替换","测试隔离和 fake 模型的基础","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-03","P0","OAuth2 + JWT","https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/","官方文档 / 英文 / 0.162","密码哈希（pwdlib/Argon2）、token、当前用户","起点不是终点；refresh rotation 另设计","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-04","P0","OWASP FastAPI Security","https://cheatsheetseries.owasp.org/cheatsheets/FastAPI_Security_Cheat_Sheet.html","安全检查表 / 英文","依赖注入访问控制、JWT、批量赋值、CORS、OpenAPI 暴露、上传、限流","M6/M12 安全总清单","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-05","P0","OWASP JWT","https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html","安全检查表 / 英文","claims、issuer/audience、密钥、撤销、重放","refresh token 设计前读","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-06","P0","pytest 文档","https://docs.pytest.org/en/stable/","官方文档 / 英文 / 9.2","fixtures、parametrize、monkeypatch、临时目录、插件","与 TestClient/依赖覆盖配合","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-07","P0","Corey 第 8/10/11/15/17 集","https://www.youtube.com/playlist?list=PL-osiE80TeTsak-c-QsVeg0YYG_0TeyXI","视频 / 英文 / 2026-01～04","路由拆分、JWT、当前用户、Alembic、pytest；第 13/14 集可选","示例是博客项目；结构只借分层，不照抄","",""
-"M6 · 求职项目基础：FastAPI + PostgreSQL","M6-08","P2","FastAPI Full Stack Template","https://github.com/fastapi/full-stack-fastapi-template","官方模板 / 英文","项目结构、Compose、CI、测试、迁移","只看组织方式；不用 SQLModel","",""
-"M7 · AI 基础与可靠模型调用","M7-01","P0","Structured Outputs","https://developers.openai.com/api/docs/guides/structured-outputs","官方文档 / 英文 / 2026","schema、strict、支持类型、边界、流式","先核对 compatible provider 是否支持同等 strict 能力","",""
-"M7 · AI 基础与可靠模型调用","M7-02","P0","Function Calling","https://developers.openai.com/api/docs/guides/function-calling","官方文档 / 英文 / 2026","tools、tool call/output、命名空间、并行、strict、流式","M10 工具边界的基础；模型不能直接拿全量权限","",""
-"M7 · AI 基础与可靠模型调用","M7-03","P0","Streaming Responses","https://developers.openai.com/api/docs/guides/streaming-responses","官方文档 / 英文","`stream=true`、SSE、事件读取","只做独立小练习，不进项目主线","",""
-"M7 · AI 基础与可靠模型调用","M7-04","P0","Error Codes","https://developers.openai.com/api/docs/guides/error-codes","官方文档 / 英文","401/429/503、超时、参数、内部错误、重试策略","fake model 测试要覆盖这些路径","",""
-"M7 · AI 基础与可靠模型调用","M7-05","P0","Evals / Evaluation Best Practices","https://developers.openai.com/api/docs/guides/evals ; https://developers.openai.com/api/docs/guides/evaluation-best-practices","官方文档 / 英文","eval 类型、metric、LLM judge、edge cases、工作流评估","M8 固定评估集设计前读","",""
-"M7 · AI 基础与可靠模型调用","M7-06","P0","OpenAI API Tutorial 2026","https://www.youtube.com/watch?v=DTYq1TFlr9I","视频 / 英文 / 2026-10 / 33:35","Responses API、会话状态、function calling、内置工具、结构化输出/流式、推理/缓存/批处理/成本","与官方文档逐条对照；不把视频当 API 规范","",""
-"M7 · AI 基础与可靠模型调用","M7-07","P1","Microsoft Generative AI for Beginners","https://github.com/microsoft/generative-ai-for-beginners","免费课程 / 英文 / 21 课 / 持续更新","概念、模型选择、负责任 AI、Prompt、文本/聊天、向量检索、function calling、安全、生命周期、RAG、agents、微调","选 Lesson 1～8、11、13～15；跳过图片/低代码/微调实践","",""
-"M7 · AI 基础与可靠模型调用","M7-08","P1","Anthropic Prompt Engineering","https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview","官方指南 / 英文","结构化提示、示例、评估、agentic 提示","只借方法论；不混用 provider 的工具协议","",""
-"M7 · AI 基础与可靠模型调用","M7-09","P2","Hugging Face LLM Course","https://huggingface.co/learn/llm-course/chapter1/1","官方课程 / 英文","Transformer、tokenizer、推理、数据集、微调、评估","M7 只读第 1～2 章概念；微调后置 M14","",""
-"M7 · AI 基础与可靠模型调用","M7-10","P2","DeepLearning.AI 短课","https://www.deeplearning.ai/courses/chatgpt-prompt-eng/","免费短课 / 英文","Prompt 原则、summarize/infer/transform、聊天机器人","API 可能偏旧，实现以官方文档为准","",""
-"M8 · 可靠 RAG 基线","M8-01","P0","Production RAG with LangChain & Vector Databases","https://www.youtube.com/watch?v=mHxLXzYjQRE","视频 / 英文 / 2026-05 / 7:38:39","见下方分节表","2026-05 录制，LangChain/LangGraph 较新；Chroma 只做对照","",""
-"M8 · 可靠 RAG 基线","M8-02","P1","Learn RAG From Scratch","https://www.youtube.com/watch?v=sVcwVQRHIc8","视频 / 英文 / 2024-04 / 2:33:11","索引、检索、生成、查询翻译、路由、CRAG、Adaptive RAG","LangChain 0.x 旧 API；只看问题和结构","",""
-"M8 · 可靠 RAG 基线","M8-03","P0","LangChain Semantic Search / Retrieval","https://docs.langchain.com/oss/python/langchain/knowledge-base ; https://docs.langchain.com/oss/python/langchain/retrieval","官方文档 / 英文 / 1.4.7","documents、embeddings、vector store、split、index、query、retriever","手写实现通过后再对照，不先引框架","",""
-"M8 · 可靠 RAG 基线","M8-04","P0","Text Splitters / Embeddings","https://docs.langchain.com/oss/python/integrations/splitters/index ; https://docs.langchain.com/oss/python/integrations/embeddings/index","官方文档 / 英文","结构切分、长度切分、相似度指标、模型选型、缓存","用来对照自写 Markdown/HTML/PDF 切分","",""
-"M8 · 可靠 RAG 基线","M8-05","P0","OpenAI Embeddings","https://developers.openai.com/api/docs/guides/embeddings","官方文档 / 英文","embedding 生成、相似度、维度/token、检索示例","模型和维度由 provider 决定","",""
-"M8 · 可靠 RAG 基线","M8-06","P0","pgvector","https://github.com/pgvector/pgvector","官方仓库 / 英文 / 0.8.7","exact/ANN、向量类型、距离函数、索引、Postgres 13+","存储、距离、索引起点","",""
-"M8 · 可靠 RAG 基线","M8-07","P0","pgvector-python","https://github.com/pgvector/pgvector-python","官方库 / 英文 / 0.5.1","SQLAlchemy、psycopg、asyncpg、vector 列、距离排序、索引","与自建 SQLAlchemy 检索直接对应","",""
-"M8 · 可靠 RAG 基线","M8-08","P0","OWASP RAG Security","https://cheatsheetseries.owasp.org/cheatsheets/RAG_Security_Cheat_Sheet.html","安全规范 / 英文","文档投毒、embedding 操纵、上下文攻击、权限继承、删除保留、输出校验","M8/M12 安全设计核心","",""
-"M8 · 可靠 RAG 基线","M8-09","P1","RAGAS Metrics / Hamel: evals","https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/ ; https://hamel.dev/blog/posts/evals/","评估文档+博客 / 英文","context precision/recall、faithfulness、answer accuracy；失败样例驱动","借指标定义，主线仍自建固定评估报告","",""
-"M8 · 可靠 RAG 基线","M8-10","P1","pypdf / pdfplumber / Beautiful Soup / trafilatura / markdown-it-py","https://pypdf.readthedocs.io/en/stable/user/extract-text.html ; https://pypi.org/project/pdfplumber/ ; https://beautiful-soup.readthedocs.io/en/latest/ ; https://trafilatura.readthedocs.io/en/stable/ ; https://markdown-it-py.readthedocs.io/en/latest/using.html","解析库文档 / 英文","PDF 文本/表格、HTML 正文、Markdown token","首版只需 Markdown/TXT/HTML/PDF；表格另用 pdfplumber","",""
-"M8 · 可靠 RAG 基线","M8-11","P1","Datawhale LLM Universe","https://github.com/datawhalechina/llm-universe","中文开源教程 / 2026-08 更新","LLM API、Prompt、LangChain、知识库、RAG、Streamlit、评估","中文概念辅助；依赖版本需按当前 LangChain 1.x 改写","",""
-"M9 · RAG 增强层","M9-01","P0","Pinecone Chunking Strategies","https://www.pinecone.io/learn/chunking-strategies/","博客 / 英文 / 持续更新","fixed-size、recursive、document structure、semantic、contextual chunking；如何测试 chunk size","概念清晰；实现仍按 pgvector + 评估集","",""
-"M9 · RAG 增强层","M9-02","P0","Anthropic Contextual Retrieval","https://www.anthropic.com/research/contextual-retrieval","官方博客 / 英文 / 2024","为 chunk 添加上下文、contextual embeddings、BM25、reranker","只在“片段缺上下文”失败时试","",""
-"M9 · RAG 增强层","M9-03","P0","PostgreSQL Text Search Types / Controlling Text Search","https://www.postgresql.org/docs/18/datatype-textsearch.html ; https://www.postgresql.org/docs/18/textsearch-controls.html","官方文档 / 英文 / 18.6","`tsvector`、`tsquery`、lexeme、权重、ranking、headline","混合检索前置","",""
-"M9 · RAG 增强层","M9-04","P0","pgvector hybrid RRF example","https://github.com/pgvector/pgvector-python/blob/master/examples/hybrid_search/rrf.py","官方示例 / Python","Reciprocal Rank Fusion 融合向量与关键词结果","只有评估显示向量漏精确词时引入","",""
-"M9 · RAG 增强层","M9-05","P2","LlamaIndex Node Parsers / Cohere Rerank","https://developers.llamaindex.ai/python/framework/module_guides/loading/node_parsers/ ; https://docs.cohere.com/docs/rerank","官方文档 / 英文","sentence/semantic/window parser；rerank 选上下文","只对照，不并行引入第二框架","",""
-"M10 · 审批工作流与工具边界","M10-01","P0","PostgreSQL Transaction Isolation","https://www.postgresql.org/docs/18/transaction-iso.html","官方文档 / 英文 / 18.6","Read Committed、Repeatable Read、Serializable、序列化失败","工单状态与审批并发基础","",""
-"M10 · 审批工作流与工具边界","M10-02","P0","PostgreSQL Explicit Locking","https://www.postgresql.org/docs/18/explicit-locking.html","官方文档 / 英文","表锁、行锁、`SELECT FOR UPDATE`、advisory lock","只在出现竞争时选一种并测试","",""
-"M10 · 审批工作流与工具边界","M10-03","P0","Stripe: idempotency / MDN Idempotency-Key","https://stripe.com/blog/idempotency ; https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Idempotency-Key","工程博客+HTTP 参考 / 英文","重试导致重复写入、key 规则、过期、错误格式","幂等键表设计依据","",""
-"M10 · 审批工作流与工具边界","M10-04","P0","LangGraph Interrupts","https://docs.langchain.com/oss/python/langgraph/interrupts","官方文档 / 英文 / 1.2","interrupt、Command 恢复、thread_id、checkpointer","M10 只理解概念，M11 实操","",""
-"M10 · 审批工作流与工具边界","M10-05","P0","OWASP Prompt Injection Prevention","https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html","安全规范 / 英文","直接/间接注入、工具边界、权限在模型外、日志、隔离解析","工具与文档库安全核心","",""
-"M10 · 审批工作流与工具边界","M10-06","P1","HITL with LangGraph / How to Build HITL","https://www.youtube.com/watch?v=8ba85UqDAww ; https://www.youtube.com/watch?v=7GOxUgVTz3s","视频 / 英文 / 2026-07、2026-01 / 3:21、24:48","interrupt/resume/checkpointer；tool calling vs routing、审批步骤、SSE、异步","前者看最小 API，后者看生产模式","",""
-"M11 · LangGraph 持久化工作流","M11-01","P0","LangGraph Persistence","https://docs.langchain.com/oss/python/langgraph/persistence","官方文档 / 英文 / 1.2","checkpointer 与 store、graph state、thread_id、中断恢复、生产持久化","M11 主文档","",""
-"M11 · LangGraph 持久化工作流","M11-02","P0","Checkpointers","https://docs.langchain.com/oss/python/langgraph/checkpointers","官方文档 / 英文","每步状态、HITL、容错、序列化","理解 checkpoint 与业务审计表不同","",""
-"M11 · LangGraph 持久化工作流","M11-03","P0","Interrupts","https://docs.langchain.com/oss/python/langgraph/interrupts","官方文档 / 英文","interrupt、Command resume、事件流、生产 checkpointer","与数据库状态机对照","",""
-"M11 · LangGraph 持久化工作流","M11-04","P0","Postgres Checkpointer","https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint-postgres","官方仓库 / 英文 / 3.2.0","PostgresSaver/AsyncPostgresSaver、setup、put/get/list、连接要求","项目落地时精读","",""
-"M11 · LangGraph 持久化工作流","M11-05","P1","LangGraph Complete Course","https://www.youtube.com/watch?v=jGg_1h0qzaM","视频 / 英文 / 2025-05 / 3:09:52","类型注解、图元素、Agent 1～5、AI Agent 1～4、RAG Agent","2025-05 录制，API 需对照 1.x","",""
-"M11 · LangGraph 持久化工作流","M11-06","P1","LangGraph Crash Course","https://www.youtube.com/watch?v=uWLJAtMOVT0","视频 / 英文 / 2026-05 / 53:13","基本工作流、memory、条件边、RAG、HITL、可视化、循环","2026-05 录制，版本较新；深度有限","",""
-"M11 · LangGraph 持久化工作流","M11-07","P0","LangGraph V1 Essentials / 课程仓库","https://academy.langchain.com/courses/langgraph-essentials-python ; https://github.com/langchain-ai/lca-langgraph-essentials","官方免费课 / 英文 / V1","L1 nodes、L2 edges、L3/L4 conditional edges+memory、L5 interrupts、L6 email agent","Academy 页面有 Cloudflare；以仓库 notebook 为准","",""
-"M11 · LangGraph 持久化工作流","M11-08","P0","Agentic RAG","https://docs.langchain.com/oss/python/langgraph/agentic-rag","官方教程 / 英文","loader、splitter、embedding、vector store、retriever tool、State/Nodes/Edges","把 M8 能力包进图，不替代 M8 基线","",""
-"M12 · 生产化与上线","M12-01","P0","Learn Docker in 2026","https://www.youtube.com/watch?v=zFa9_K8BS8I","视频 / 英文 / 2025-09 / 31:19","基础、镜像/仓库、命令、Dockerfile、网络、Compose、卷、最佳实践、Registry/CI","路线图，不是完整实验课","",""
-"M12 · 生产化与上线","M12-02","P1","Learn Docker – Full DevOps Course","https://www.youtube.com/watch?v=rjjES5IsPdg","视频 / 英文 / 2026-06 / 7:29:48","容器化、VM 对比、架构、安装、命令、网络、卷、Compose、Dockerfile、镜像层、CMD/RUN","7.5 小时；只选 1:42～4:04 与 Compose 段","",""
-"M12 · 生产化与上线","M12-03","P0","Deployment Concepts / Containers / Behind a Proxy","https://fastapi.tiangolo.com/deployment/concepts/ ; https://fastapi.tiangolo.com/deployment/docker/ ; https://fastapi.tiangolo.com/advanced/behind-a-proxy/","官方文档 / 英文 / 0.162","HTTPS、容器、并发、重启、root_path、proxy headers、OpenAPI servers","VPS 反代与容器部署必读","",""
-"M12 · 生产化与上线","M12-04","P0","Docker Compose in Production","https://docs.docker.com/compose/how-tos/production/","官方文档 / 英文 / Compose v5","production override、环境变量、restart、部署变更","单 VPS 部署核心","",""
-"M12 · 生产化与上线","M12-05","P0","Caddy Reverse Proxy / Automatic HTTPS","https://caddyserver.com/docs/quick-starts/reverse-proxy ; https://caddyserver.com/docs/automatic-https","官方文档 / 英文 / 2.11.7","最小反代、Caddyfile、域名、443、证书、DNS/端口要求","上线流程入口","",""
-"M12 · 生产化与上线","M12-06","P0","PostgreSQL Backup / pg_dump / pg_restore","https://www.postgresql.org/docs/18/backup.html ; https://www.postgresql.org/docs/18/app-pgdump.html ; https://www.postgresql.org/docs/18/app-pgrestore.html","官方文档 / 英文 / 18.6","SQL dump、文件系统备份、连续归档；一致性导出、恢复","必须做一次恢复演练","",""
-"M12 · 生产化与上线","M12-07","P1","structlog","https://www.structlog.org/en/stable/","官方文档 / 英文","结构化日志、context、processor、JSON 输出","请求 ID、用户、工具、耗时","",""
-"M12 · 生产化与上线","M12-08","P1","OTel FastAPI Instrumentation","https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/fastapi/fastapi.html","官方文档 / 英文","FastAPIInstrumentor 自动埋点","先 trace/span，不一次上全观测栈","",""
-"M12 · 生产化与上线","M12-09","P0","GitHub Actions Python / uv in Actions / pip-audit","https://docs.github.com/en/actions/tutorials/build-and-test-code/python ; https://docs.astral.sh/uv/guides/integration/github/ ; https://github.com/pypa/pip-audit","官方文档 / 英文","workflow、setup-uv、缓存、依赖同步、漏洞扫描","CI 最小闭环：测试+迁移检查+扫描","",""
-"M12 · 生产化与上线","M12-10","P0","OWASP Docker / HTTP Headers / Secrets","https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html ; https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html ; https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html","安全规范 / 英文","镜像/权限/socket/secret/root；CSP/HSTS；轮换/隔离","Compose 生产化前逐项对照","",""
-"M13 · 求职作品包","M13-01","P0","Documenting Architecture Decisions","https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions","经典文章 / 英文","ADR 的 Context/Decision/Status/Consequences；为什么小而版本化","每个重大取舍一页","",""
-"M13 · 求职作品包","M13-02","P0","C4 Model","https://c4model.com/","架构图方法 / 英文","Context、Container、Component、Code 四层","只画 Context + Container","",""
-"M13 · 求职作品包","M13-03","P1","Mermaid","https://mermaid.js.org/","文本图表工具 / 英文","flowchart、sequence、architecture 图","图随文档版本化","",""
-"M13 · 求职作品包","M13-04","P1","OpenAPI 3.2.1","https://spec.openapis.org/oas/v3.2.1.html","官方规范 / 英文 / 2026-09-10","servers、paths、schemas、security","以 FastAPI 导出版本为准，不手写高版本","",""
-"M14 · LLM 理论补强","M14-01","P0","3Blue1Brown: Transformers / Attention","https://www.youtube.com/watch?v=wjZofJX0v4M ; https://www.youtube.com/watch?v=eMlx5fFNoYc","视频 / 英文 / 2024 / 27:14、26:10","Transformer 整体、attention 逐步","建立直觉，不手推矩阵","",""
-"M14 · LLM 理论补强","M14-02","P0","Deep Dive into LLMs like ChatGPT","https://www.youtube.com/watch?v=7xTGNNLPyMI","视频 / 英文 / 2025 / 3:31:24","预训练、tokenizer、后训练、推理、工具、幻觉","只求能解释，不要求复现","",""
-"M14 · LLM 理论补强","M14-03","P2","Let's build GPT","https://www.youtube.com/watch?v=kCc8FmEb1nY","视频 / 英文 / 2023 / 1:56:20","从零实现字符级 GPT","代码演示为主；不阻塞主线","",""
-"M14 · LLM 理论补强","M14-04","P1","CS336 Spring 2026 Lecture 1 / Lecture 3 / Lecture 10","https://www.youtube.com/watch?v=JuoVZkPBiKk ; https://www.youtube.com/watch?v=lVynu4bo1rY ; https://www.youtube.com/watch?v=EfM546A79aM","视频 / 英文 / 2026 / 各 1:20 左右","tokenization、架构、推理","只选 3 讲；不做作业/训练","",""
-"M14 · LLM 理论补强","M14-05","P0","The Illustrated Transformer / HF LLM Course","https://jalammar.github.io/illustrated-transformer/ ; https://huggingface.co/learn/llm-course/chapter1/1","图文+课程 / 英文","attention、encoder/decoder、tokenizer、推理","与视频互补；微调章后置","",""
-"J1 · Java 语言与工具","J1-01","P0","dev.java Learn","https://dev.java/learn/","官方教程 / 英文 / Java 25","Your First Steps、Language Basics、OOP、Generics/Lambda/Pattern Matching、Annotations/Exceptions、Collections/Streams、Modules、JVM 工具","官方主线；按主题跳转","",""
-"J1 · Java 语言与工具","J1-02","P1","Java Full Course","https://www.youtube.com/watch?v=xTtL8E4LzTQ","视频 / 英文 / 2025 / 12:00:00","语法、OOP、集合、异常、文件、基础项目","12 小时偏长；只作语法速览","",""
-"J1 · Java 语言与工具","J1-03","P1","Gearing up to Java 25","https://www.youtube.com/watch?v=bbS_p4A3xfc","视频 / 英文 / 2026-05 / 59:16","Java 25 关键语言特性与演进方向","先看这篇，再回 dev.java 查细节","",""
-"J1 · Java 语言与工具","J1-04","P0","JUnit 5 / Maven Guides","https://junit.org/junit5/ ; https://maven.apache.org/guides/","官方文档 / 英文","参数化测试、异常断言、生命周期；compile/test/package","与 Python 测试对照","",""
-"J2 · Spring Boot 4","J2-01","P1","Spring Boot 4 Tutorial","https://www.youtube.com/watch?v=59twysAveKI","视频 / 英文 / 2025-12 / 28:11","Initializr、REST、API 版本化、新 Bean API、@HttpExchange、Resilience","28 分钟概览，不覆盖 JPA/Security","",""
-"J2 · Spring Boot 4","J2-02","P1","Spring Boot 4 Full Course","https://www.youtube.com/watch?v=Bf-doYpY7JU","视频 / 英文 / 2026-05 / 11:24:29","0:00 介绍；0:39 Student REST；1:56 Banking；3:23 Web；5:39 React；7:54 全栈","只看 0:00～3:23；React/全栈跳过","",""
-"J2 · Spring Boot 4","J2-03","P0","Spring Boot 4.1 Reference","https://docs.spring.io/spring-boot/index.html","官方文档 / 英文 / 4.1.2","Web、Data、Security、Testing、Actuator、Packaging","项目结构、配置、profiles 以此为准","",""
-"J2 · Spring Boot 4","J2-04","P0","Spring Data JPA","https://docs.spring.io/spring-data/jpa/reference/","官方文档 / 英文","repository、query methods、transaction、pagination","与 SQLAlchemy Session 对照","",""
-"J2 · Spring Boot 4","J2-05","P0","Spring Security","https://docs.spring.io/spring-security/reference/","官方文档 / 英文","认证、授权、过滤器链、方法安全","Boot 4 用 Security 7；不照抄 Boot 2/3 配置","",""
-"J2 · Spring Boot 4","J2-06","P1","Flyway / Testcontainers","https://documentation.red-gate.com/flyway ; https://java.testcontainers.org/","官方文档 / 英文","migration、baseline、undo；容器化测试","与 Alembic、pytest 对照","",""
-"J3 · Java + Python AI 对照","J3-01","P0","Spring AI Reference","https://docs.spring.io/spring-ai/reference/","官方文档 / 英文","ChatClient、Tool、RAG、Advisors","只对照 Python 实现，不重写","",""
-"J3 · Java + Python AI 对照","J3-02","P1","Spring RestClient","https://docs.spring.io/spring-framework/reference/integration/rest-clients.html","官方文档 / 英文","RestClient、HTTP Interface、错误处理","Java 调 Python 服务","",""
-"J3 · Java + Python AI 对照","J3-03","P1","Resilience4j","https://resilience4j.readme.io/","官方文档 / 英文","timeout、retry、circuit breaker、bulkhead","Python 超时/错误时 Java 有降级","",""
-"J3 · Java + Python AI 对照","J3-04","P1","OpenTelemetry Java","https://opentelemetry.io/docs/languages/java/","官方文档 / 英文","instrumentation、context propagation、export","串联 request ID/trace","",""
+阶段,ID,优先级,资源,类型,用法/风险,学习者选择
+M1,M1-01,P0,CS50 SQL (https://cs50.harvard.edu/sql/),官方课程+视频,Week 0~3 全周重读重做；与本地讲义、Psets 配合,
+M1,M1-02,P0,SQLBolt (https://sqlbolt.com/),交互课程,只做不熟的交互题,
+M1,M1-03,P1,SQLite SELECT/FK + PostgreSQL 18 Tutorial,官方手册,SQLite 行为以手册为准；PG 为 M2 双库铺路,
+M1,M1-04,P1,Modern SQL Full Course (YouTube U4qvLA1QwEE),视频 2025-11,3 小时按章选看；窗口/存储过程后置,
+M1,M1-05,P2,SQLZoo (https://sqlzoo.net/wiki/SQL_Tutorial),交互练习,第二练习源,
+M2,M2-01,P0,SQLAlchemy 2.1 Unified Tutorial,官方教程,主线是 AI 讲义；此页为排错与细节基准,
+M2,M2-02,P0,ORM Quick Start,官方教程,2.x 语法骨架,
+M2,M2-03,P0,Session Basics,官方文档,配回滚实验,
+M2,M2-04,P0,Alembic Tutorial + Autogenerate,官方教程,卷2 实操；不盲信 autogenerate,
+M2,M2-05,P1,SQLAlchemy 2 In Practice (Miguel Grinberg),书+免费章节,代码只借结构；示例仓库是 2023 栈,
+M2,M2-06,P1,Corey FastAPI 第 5 集,视频 2026-01,只借模型/关系讲法,
+M2,M2-07,P1,Tushar FastAPI Crash Course 2026,视频 2026-01,卷3 可对照数据库段 35:36,
+M2,M2-08,P2,SQLAlchemy Crash Course (YouTube 529LYDgRTgQ),视频 2025-03,2.0 风格；按标题跳转,
+M2,M2-09,P2,SQLAlchemy 2.0-style Models (YouTube T5n1UMD2c1w),视频 2026-02,补现代模型写法,
+M2,M2-10,P2,BugBytes FastAPI + Alembic (YouTube zTSmvUVbk8M),视频 2024-04,流程仍适用；配置按 1.20.1 核对,
+M3,M3-01,P0,FastAPI Tutorial (含中文版),官方文档,API 行为与安全边界以此页为准,
+M3,M3-02,P0,Testing / Testing a Database / Dependency Overrides / yield,官方文档,测试隔离与 get_db 设计,
+M3,M3-03,P0,OAuth2 + JWT,官方文档,refresh rotation 另设计,
+M3,M3-04,P0,Corey FastAPI 19 集,视频 2026-01~04,选集 8/10/11/13/14/15/17,
+M3,M3-05,P0,OWASP FastAPI Security + JWT,安全检查表,refresh token 设计前读,
+M3,M3-06,P0,pytest 文档,官方文档,fixtures/parametrize/monkeypatch,
+M3,M3-07,P0,Docker Compose 快速上手 + PostgreSQL 官方镜像,官方文档,本地 PostgreSQL 第一天 Compose 化,
+M3,M3-08,P1,fastapi-best-practices (GitHub),指南,约定与分层参考,
+M3,M3-09,P2,FastAPI Full Stack Template,官方模板,只看工程结构；不用 SQLModel,
+M3,M3-F1,P1,VitePlus 文档 (viteplus.dev),官方文档,前端构建；AI 生成代码时锁定用法,
+M3,M3-F2,P1,shadcn/ui + Base UI,官方文档,Base UI 为 1.0-rc，锁定版本,
+M3,M3-F3,P1,TanStack Query,官方文档,审读 API 对接代码的参照,
+M3,M3-F4,P1,openapi-typescript,官方文档,OpenAPI 生成 TS 类型,
+M3,M3-F5,P2,React 官方文档,官方文档,审读前端时按需查,
+M4,M4-01,P0,OpenAI Structured Outputs,官方文档,先核对 provider 是否支持 strict,
+M4,M4-02,P0,OpenAI Function Calling,官方文档,M6 工具边界基础,
+M4,M4-03,P0,OpenAI Streaming Responses,官方文档,只做独立小练习,
+M4,M4-04,P0,OpenAI Error Codes,官方文档,fake model 测试覆盖这些路径,
+M4,M4-05,P0,OpenAI Evals + Evaluation Best Practices,官方文档,M5 评估集设计前读,
+M4,M4-06,P1,OpenAI API Tutorial 2026 (YouTube DTYq1TFlr9I),视频 2026-10,与官方文档逐条对照,
+M4,M4-07,P1,Microsoft Generative AI for Beginners,免费课程,选 Lesson 1~8/11/13~15,
+M4,M4-08,P2,Anthropic Prompt Engineering,官方指南,只借方法论,
+M4,M4-09,P2,Hugging Face LLM Course,官方课程,M4 只读 1~2 章概念,
+M5,M5-01,P0,Production RAG with LangChain (YouTube mHxLXzYjQRE),视频 2026-05,Chroma 只做对照；项目用 pgvector,
+M5,M5-02,P2,Learn RAG From Scratch (YouTube sVcwVQRHIc8),视频 2024-04,旧 API；只看问题和结构,
+M5,M5-03,P0,LangChain Semantic Search + Retrieval,官方文档,手写实现通过后再对照,
+M5,M5-04,P0,LangChain Text Splitters + Embeddings,官方文档,对照自写切分,
+M5,M5-05,P0,OpenAI Embeddings,官方文档,模型和维度由 provider 决定,
+M5,M5-06,P0,pgvector (GitHub),官方仓库,存储、距离、索引起点,
+M5,M5-07,P0,pgvector-python (GitHub),官方库,与自建 SQLAlchemy 检索对应,
+M5,M5-08,P0,OWASP RAG Security,安全规范,M5/M7 安全设计核心,
+M5,M5-09,P1,RAGAS Metrics + Hamel evals,评估文档,借指标定义；主线自建评估报告,
+M5,M5-10,P1,pypdf/pdfplumber/BeautifulSoup/trafilatura/markdown-it-py,解析库文档,首版 Markdown/TXT/HTML/PDF,
+M5,M5-11,P1,Pinecone Chunking Strategies,博客,增强卷概念参考,
+M5,M5-12,P1,Anthropic Contextual Retrieval,官方博客,片段缺上下文失败时才试,
+M5,M5-13,P1,PostgreSQL Text Search Types/Controls,官方文档,混合检索前置,
+M5,M5-14,P1,pgvector hybrid RRF example,官方示例,向量漏精确词时引入,
+M5,M5-15,P2,LlamaIndex Node Parsers + Cohere Rerank,官方文档,只对照，不引入第二框架,
+M5,M5-16,P2,Datawhale LLM Universe,中文教程,中文概念辅助；版本需改写,
+M6,M6-01,P0,PostgreSQL Transaction Isolation + Explicit Locking,官方文档,审批状态机并发基础,
+M6,M6-02,P0,Stripe idempotency + MDN Idempotency-Key,工程博客+HTTP 参考,幂等键表设计依据,
+M6,M6-03,P0,OWASP Prompt Injection Prevention,安全规范,工具与文档库安全核心,
+M6,M6-04,P0,LangGraph Persistence/Checkpointers/Interrupts,官方文档,卷3 主文档,
+M6,M6-05,P0,langgraph checkpoint-postgres (GitHub),官方仓库,项目落地时精读,
+M6,M6-06,P1,LangGraph V1 Essentials (课程仓库),官方免费课,站点有 Cloudflare；以仓库 notebook 为准,
+M6,M6-07,P1,HITL with LangGraph + How to Build HITL,视频 2026,前者最小 API，后者生产模式,
+M6,M6-08,P2,LangGraph Crash Course (YouTube uWLJAtMOVT0),视频 2026-05,版本较新；深度有限,
+M6,M6-09,P2,LangGraph Complete Course (YouTube jGg_1h0qzaM),视频 2025-05,API 需对照 1.x,
+M6,M6-10,P2,Vanna (vanna.ai),开源项目,只读思路；本路线自写 text-to-SQL,
+M6,M6-11,P1,LangGraph Agentic RAG,官方教程,把 M5 能力包进图,
+M7,M7-01,P0,Learn Docker in 2026 (YouTube zFa9_K8BS8I),视频 2025-09,路线图，不是完整实验课,
+M7,M7-02,P2,Learn Docker Full DevOps Course (YouTube rjjES5IsPdg),视频 2026-06,只选 1:42~4:04 与 Compose 段,
+M7,M7-03,P0,FastAPI Deployment Concepts/Containers/Behind a Proxy,官方文档,VPS 反代与容器部署必读,
+M7,M7-04,P0,Docker Compose in Production,官方文档,单 VPS 部署核心,
+M7,M7-05,P0,Caddy Reverse Proxy + Automatic HTTPS,官方文档,上线流程入口,
+M7,M7-06,P0,PostgreSQL Backup/pg_dump/pg_restore,官方文档,必须做一次恢复演练,
+M7,M7-07,P1,structlog,官方文档,结构化日志,
+M7,M7-08,P2,OTel FastAPI Instrumentation,官方文档,先 trace/span，不一次上全观测栈,
+M7,M7-09,P0,GitHub Actions Python + uv in Actions + pip-audit,官方文档,CI 最小闭环,
+M7,M7-10,P0,OWASP Docker/HTTP Headers/Secrets/File Upload,安全规范,生产化前逐项对照,
+M7,M7-11,P0,Documenting Architecture Decisions,经典文章,每个重大取舍一页,
+M7,M7-12,P0,C4 Model,架构图方法,只画 Context + Container,
+M7,M7-13,P1,Mermaid,文本图表工具,图随文档版本化,
+M7,M7-14,P1,OpenAPI 3.2.1 规范,官方规范,以 FastAPI 导出版本为准,
+后置,X1-01,P1,LangChain Multi-Agent,官方文档,只读结构与模式,
+后置,X1-02,P1,LangGraph Workflows and Agents,官方文档,与 M6 卷3 衔接,
+后置,X1-03,P2,LangGraph fCC 多 Agent 段,视频 2025-05,复用 M6-09,
+后置,X2-01,P0,3Blue1Brown Transformers + Attention,视频 2024,建立直觉,
+后置,X2-02,P0,Deep Dive into LLMs (YouTube 7xTGNNLPyMI),视频 2025,只求能解释,
+后置,X2-03,P1,Illustrated Transformer + HF LLM Course,图文+课程,微调章后置,
+后置,X2-04,P2,CS336 Spring 2026 选 3 讲,视频 2026,不做作业/训练,
+后置,X2-05,P2,Let's build GPT (YouTube kCc8FmEb1nY),视频 2023,代码演示为主,

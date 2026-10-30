@@ -1,2 +1,1 @@
-SELECT "japanese_title", "english_title"
-FROM "views";
+-- views/1：请在下方自行作答：

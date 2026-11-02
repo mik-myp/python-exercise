@@ -36,7 +36,7 @@
 
 | TODO ID | 状态 | 触发条件 | 事项与执行说明 |
 |---|---|---|---|
-| `TODO(API-SNAPSHOT-M2)` | 阶段启动前必做 | M1 通过，准备 M2 SQLAlchemy | 核对 SQLAlchemy 当前版本、教程入口、SQLite/PostgreSQL 驱动和 Alembic 版本；补三卷讲义所需最小语法骨架。 |
+| `TODO(API-SNAPSHOT-M2)` | 已完成：2026-11-02 | M1 通过，准备 M2 SQLAlchemy | 核对 SQLAlchemy 当前版本、教程入口、SQLite/PostgreSQL 驱动和 Alembic 版本；补三卷讲义所需最小语法骨架。**执行结果**：SQLAlchemy 2.0.55（PyPI 稳定线最新，官方 `latest` 文档已展示 2.1.6、PyPI 上 2.1 仅至 2.1.0b3 beta）、Alembic 1.20.1、psycopg 3.3.6、FastAPI 0.162.0、SQLite 驱动内置；教程入口 `docs.sqlalchemy.org/en/latest/tutorial/`；三卷讲义已按该版本重写并全部片段实测。 |
 | `TODO(API-SNAPSHOT-M3)` | 阶段启动前必做 | M2 通过，准备建求职项目 | 核对 FastAPI、Pydantic、SQLAlchemy、Alembic、PostgreSQL、pwdlib/PyJWT 当前版本和迁移说明。 |
 | `TODO(PROJECT-DESIGN-M3)` | 阶段启动前必做 | M2 通过，创建求职项目前 | 写字段级 ER 图（用户、书单、笔记、任务、消费、学习进度，全部 user_id 多用户就绪）、API 契约、认证与审计设计。 |
 | `TODO(API-SNAPSHOT-M4)` | 阶段启动前必做 | M3 通过，准备接模型 | 核对 provider 支持 Chat Completions 还是 Responses、structured outputs、tools、streaming、usage 字段和错误格式。 |

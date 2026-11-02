@@ -5,8 +5,16 @@
 -- 3. 同一学生有两条完成记录时，可以在结果中出现两行吗？
 --
 -- 你的回答（写短语即可，不用解释原因）：
--- 1.
--- 2.
--- 3.
+-- 1. 一条完整记录
+-- 2. 学生编号、学生姓名和课程编号
+-- 3. 可以
 -- 表、起点和 SQL 方法不用在这里一次想清；卡住时按题号看 hints.md。
 -- 请在下方自行作答：
+SELECT
+  "students"."id",
+  "students"."name",
+  "enrollments"."course_id"
+FROM "enrollments"
+JOIN "students" ON "students"."id" = "enrollments"."student_id"
+WHERE "enrollments"."term" = '2025-Spring'
+  AND "enrollments"."status" = 'completed';

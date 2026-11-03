@@ -5,8 +5,15 @@
 -- 3. 统计后，完成记录数少于三条的学生要保留吗？
 --
 -- 你的回答（写短语即可，不用解释原因）：
--- 1.
--- 2.
--- 3.
+-- 1. 一名学生
+-- 2. 学生编号和完成记录数
+-- 3. 不保留
 -- 表、起点和 SQL 方法不用在这里一次想清；卡住时按题号看 hints.md。
 -- 请在下方自行作答：
+SELECT
+  "enrollments"."student_id",
+  COUNT("enrollments"."status")
+FROM "enrollments"
+WHERE "enrollments"."status" = 'completed'
+GROUP BY "enrollments"."student_id"
+HAVING COUNT("enrollments"."status") >= 3;

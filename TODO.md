@@ -1,6 +1,6 @@
 # 跨阶段 TODO 清单
 
-最近更新：2026-10-30
+最近更新：2026-11-02
 
 本文集中登记路线设计、知识全景和求职项目中**已明确后置、等待触发或等待学习者提供信息**的事项。`TODO(ID)` 是文档标记，不是学习完成状态；实际学习进度仍以[学习背景](学习背景.md)为准。
 
@@ -28,7 +28,7 @@
 | `TODO(MODEL-ENV)` | 等待学习者 | 进入 M4 前，或更早需要做真实模型连通性验证 | 学习者后续提供 `BASE_URL`、`API_KEY`、`MODEL`、向量模型等环境变量。文档只保留变量名，不保存真实值；收到后只写入本地受控 `.env` 或服务器密钥环境。 | [学习路线](学习路线.md) |
 | `TODO(VPS-DOMAIN)` | 等待学习者 | 进入 M7 前 | 学习者后续提供 VPS、域名和 DNS 控制信息。执行前需确认服务器系统、访问方式、80/443 端口、DNS 解析和备份策略；真实地址与凭据不写入文档。 | [学习路线](学习路线.md) |
 | `TODO(ROOT-RENAME)` | 等待学习者 | 学习者决定把根目录 `python-exercise` 重命名时 | 重命名前检查本地脚本、IDE 配置、Git remote、绝对路径、文档链接和外部说明。默认只改根目录名，不在当前文档中提前改相对链接。 | [README](README.md)、路线文档 |
-| `TODO(JAVA-DECISION)` | 等待学习者 | M7 求职作品包完成前后 | 重新决定 Java 定位：对照层 / 第二就业技能 / 放弃；依据当时市场、精力与兴趣。决定后依结果重写 Java 路线与知识全景。 | [学习路线](学习路线.md)、[Java学习路线](Java学习路线.md)、[Java学习知识全景](Java学习知识全景.md) |
+| `TODO(JAVA-DECISION)` | 等待学习者 | M7 求职作品包完成前后 | 重新决定 Java 定位：对照层 / 第二就业技能 / 放弃；依据当时市场、精力与兴趣。决定后依结果重写 Java 路线与知识全景。 | [学习路线](学习路线.md)、[Java学习路线](Java学习路线.md)（决定后重写路线并重建知识全景） |
 
 ---
 
@@ -36,7 +36,7 @@
 
 | TODO ID | 状态 | 触发条件 | 事项与执行说明 |
 |---|---|---|---|
-| `TODO(API-SNAPSHOT-M2)` | 已完成：2026-11-02 | M1 通过，准备 M2 SQLAlchemy | 核对 SQLAlchemy 当前版本、教程入口、SQLite/PostgreSQL 驱动和 Alembic 版本；补三卷讲义所需最小语法骨架。**执行结果**：SQLAlchemy 2.0.55（PyPI 稳定线最新，官方 `latest` 文档已展示 2.1.6、PyPI 上 2.1 仅至 2.1.0b3 beta）、Alembic 1.20.1、psycopg 3.3.6、FastAPI 0.162.0、SQLite 驱动内置；教程入口 `docs.sqlalchemy.org/en/latest/tutorial/`；三卷讲义已按该版本重写并全部片段实测。 |
+| `TODO(API-SNAPSHOT-M2)` | 已完成：2026-11-02 | M2 阶段1与 M1 并行启动前 | 核对 SQLAlchemy 当前版本、教程入口、SQLite/PostgreSQL 驱动和 Alembic 版本；补讲义所需最小语法骨架。**执行结果**：讲义全部片段在 2.0.55 实测；旧 `scripts/` 环境曾确认安装并可导入 2.1.6，核心片段已复验；学习者已于同日清空目录，当前环境待随单元重新建立。Alembic 1.20.1、psycopg 3.3.6、FastAPI 0.162.0、SQLite 驱动内置；教程入口 `docs.sqlalchemy.org/en/latest/tutorial/`。 |
 | `TODO(API-SNAPSHOT-M3)` | 阶段启动前必做 | M2 通过，准备建求职项目 | 核对 FastAPI、Pydantic、SQLAlchemy、Alembic、PostgreSQL、pwdlib/PyJWT 当前版本和迁移说明。 |
 | `TODO(PROJECT-DESIGN-M3)` | 阶段启动前必做 | M2 通过，创建求职项目前 | 写字段级 ER 图（用户、书单、笔记、任务、消费、学习进度，全部 user_id 多用户就绪）、API 契约、认证与审计设计。 |
 | `TODO(API-SNAPSHOT-M4)` | 阶段启动前必做 | M3 通过，准备接模型 | 核对 provider 支持 Chat Completions 还是 Responses、structured outputs、tools、streaming、usage 字段和错误格式。 |
@@ -54,7 +54,7 @@
 | TODO ID | 状态 | 触发条件 | 事项与执行说明 |
 |---|---|---|---|
 | `TODO(KNOWLEDGE-M1)` | 已登记 | 当前立即执行（M1 进行中） | 重建 M1 SQL 概念卡片：新里程碑编号映射（旧 M3+M4 内容合并），知识本身未变处只做编号调整；补 L1～L4 档位与三层验收标注。 |
-| `TODO(KNOWLEDGE-M2)` | 阶段启动前必做 | M1 通过，准备 M2 | 重建 SQLAlchemy 三卷概念卡片，同步 `sqlalchemy-exercise/` 讲义重写。 |
+| `TODO(KNOWLEDGE-M2)` | 已登记 | M2 阶段1已于 2026-11-02 启动，随对应单元整理 | 重建 SQLAlchemy 三阶段概念卡片；讲义按单元级详写（ADR 0006），概念卡片随对应单元整理，不以讲义代替学习者掌握。 |
 | `TODO(KNOWLEDGE-M3)` | 阶段启动前必做 | M2 通过，准备 M3 | 重建求职项目基础概念卡片（FastAPI 应用结构、多用户 schema、认证权限、Alembic、测试）。 |
 | `TODO(KNOWLEDGE-M4)` | 阶段启动前必做 | M3 通过，准备 M4 | 重建 AI 基础与模型调用概念卡片（token、上下文窗口、Embedding、结构化输出、工具调用、评估概念）。 |
 | `TODO(KNOWLEDGE-M5)` | 阶段启动前必做 | M4 通过，准备 M5 | 重建可靠 RAG 概念卡片（摄取、pgvector、引用拒答、评估集、增强层）。 |
@@ -62,7 +62,7 @@
 | `TODO(KNOWLEDGE-M7)` | 阶段启动前必做 | M6 通过，准备 M7 | 重建生产部署、日志、观测、配额、备份恢复、CI、安全扫描和运行手册卡片。 |
 | `TODO(KNOWLEDGE-POST)` | 后置学习 | M7 作品包完成 | 按兴趣扩展多 Agent 编排与 LLM 理论（Transformer、attention、采样、量化、推理优化）卡片。 |
 | `TODO(RESOURCE-M1)` | 阶段启动前必做 | M1 重建启动时 | 从候选池筛选 CS50 SQL 对应周次资源，补充新资源，回填为 M1 主资料。候选池已于 2026-10-30 按新路线全面复核增删（187 链接体检、视频全存活、版本基线一致）。 |
-| `TODO(RESOURCE-M2)` | 阶段启动前必做 | M1 通过，准备 M2 | 从候选池筛选 SQLAlchemy 资源；外部资源不符合预期，以 AI 讲义为主资料。 |
+| `TODO(RESOURCE-M2)` | 已完成：2026-11-02（2026-11-03 由 ADR 0004 修订） | M2 与 M1 并行启动前 | 已筛选 SQLAlchemy 资源。2026-11-03 起主资料改为视频/教程顺序主线 + 官方教程核对，AI 讲义随堂补充；已选定 [M2-08 SQLAlchemy Crash Course](https://www.youtube.com/watch?v=529LYDgRTgQ) 为顺序主线（2026-11-03）；候选与补充见 [学习资源候选](学习资源候选.md) M2 段。 |
 | `TODO(RESOURCE-M3..M7)` | 阶段启动前必做 | 每次进入对应里程碑 | 为该阶段筛选补充资源并回填主资料，不提前固化远期资源。 |
 
 ---

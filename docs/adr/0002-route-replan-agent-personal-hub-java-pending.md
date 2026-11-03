@@ -1,6 +1,6 @@
 # ADR 0002：路线重规划——目标扩为含单 Agent 的 AI 应用，求职项目改为个人数据中枢 + 问答 Agent，Java 定位待定
 
-- 状态：已采纳（Accepted）
+- 状态：部分决策被 [ADR 0003](0003-sqlalchemy-parallel-with-sql-rebuild.md) 与 [ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 修订（其余已采纳决策继续有效）
 - 日期：2026-10-30
 - 决策者：学习者（通过逐题提问逐条确认）
 - 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[术语表](../../GLOSSARY.md)
@@ -25,6 +25,7 @@
 5. **SQL 重建**：CS50 SQL Week 0～3 的笔记与练习按新阶梯与验收标准全部重建，学习者从 Week 0 起重读笔记、重做练习至 Week 3；旧"检查通过"记录不再作为新验收依据。
 6. **SQLAlchemy 阶段**：重写为三卷（入门使用 / 高级特性 / 搭配 FastAPI），每卷含 L1～L4 练习；入门卷 SQLite 与 PostgreSQL 双库跑，后两卷固定 PostgreSQL；MySQL 不进入练习。
 7. **并行纪律**：SQL 重建为主线，Python/FastAPI 精简复盘为轻量副线（每周少量时间，SQL Week 0～1 稳定后约一两周启动）；两条线均通过新验收标准后才进入 SQLAlchemy。
+   - **后续修订（2026-11-02）**：本条由 [ADR 0003](0003-sqlalchemy-parallel-with-sql-rebuild.md) 取代；M2 卷1与 M1 并行，Python/FastAPI/Pydantic 副线不阻塞卷1。
 8. **阶段资料与 TODO 按需准备**：资源候选、知识全景、TODO 清单不一次性全部重建；每个里程碑启动前为该阶段补充资源和版本快照，路线引用的 TODO(ID) 必须先登记。
 
 ## 后果

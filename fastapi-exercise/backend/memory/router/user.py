@@ -59,12 +59,12 @@ def get_current_user(token: Annotated[str, Depends(oauth2_schema)]):
             algorithms=[ALGORITHM],
             options={"require": ["sub", "exp"]},
         )
-        user_sub_username = payload.get("sub")
-        if not user_sub_username:
+        user_sub_id = payload.get("sub")
+        if not user_sub_id:
             raise credentials_exception
     except jwt.InvalidTokenError:
         raise credentials_exception
-    user = users_dict.get(user_sub_username)
+    user = users_dict.get(user_sub_id)
     if not user:
         raise credentials_exception
     return UserPublic(id=user.id, username=user.username)
@@ -72,9 +72,17 @@ def get_current_user(token: Annotated[str, Depends(oauth2_schema)]):
 
 async def exist_user(username: str):
     """判断是否存在相同的用户"""
-    result = users_dict.get(username)
+    result = find_user_by_username(username)
     if result:
         raise HTTPException(status_code=409, detail="用户名已存在")
+
+
+def find_user_by_username(username: str):
+    """按唯一用户名查找用户；内存字典本身以用户 UUID 为键。"""
+    return next(
+        (user for user in users_dict.values() if user.username == username),
+        None,
+    )
 
 
 @router.post("/register", response_model=UserPublic, status_code=201)
@@ -86,14 +94,14 @@ async def register(user: Annotated[UserCreate, Body()]):
     user_store = UserStored(
         id=user_id, username=user.username, hashed_password=hashed_password
     )
-    users_dict[user.username] = user_store
+    users_dict[user_id] = user_store
     return UserPublic(id=user_id, username=user.username)
 
 
 @router.post("/login")
 async def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
     """用户登录"""
-    user_store = users_dict.get(form_data.username.strip())
+    user_store = find_user_by_username(form_data.username.strip())
     if (not user_store) or (
         not verify_password(form_data.password, user_store.hashed_password)
     ):
@@ -102,7 +110,7 @@ async def login(form_data: Annotated[OAuth2PasswordRequestForm, Depends()]):
             detail="用户名或密码错误",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token = create_access_token({"sub": user_store.username})
+    access_token = create_access_token({"sub": user_store.id})
     return Token(access_token=access_token, token_type="bearer")
 
 

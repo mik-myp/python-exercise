@@ -1,1 +1,1 @@
--- 第 1 题：按 README 的表结构自行创建三张表。
+-- 第 1 题：按 README 的表结构自行创建 students、courses、enrollments 三张表。

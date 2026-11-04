@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "sqlalchemy", specifier = ">=2.0" }]
+requires-dist = [{ name = "sqlalchemy", specifier = ">=2.1.6" }]
 
 [[package]]
 name = "sqlalchemy"

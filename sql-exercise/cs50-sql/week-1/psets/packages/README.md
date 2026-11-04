@@ -150,7 +150,7 @@ flowchart LR
 .read log.sql
 ```
 
-这会依次运行日志中的查询。用 `.quit` 退出 SQLite。更多本地操作见[练习入口](../README.md#使用-sqlite3-自测)。
+这会依次运行日志中的查询。用 `.quit` 退出 SQLite。更多本地操作见[练习入口](../README.md#可选使用-sqlite3-自测)。
 
 ## 自测（How to Test）
 

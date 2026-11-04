@@ -5,8 +5,18 @@
 -- 3. 没有已填成绩完成记录的课程，也要以数量 0 保留吗？
 --
 -- 你的回答（写短语即可，不用解释原因）：
--- 1.
--- 2.
--- 3.
+-- 1. 课程 + 完成数
+-- 2. 课程编号、课程名和数量
+-- 3. 保留
 -- 表、起点和 SQL 方法不用在这里一次想清；卡住时按题号看 hints.md。
 -- 请在下方自行作答：
+SELECT
+  "courses"."id",
+  "courses"."name",
+  COUNT("enrollments"."student_id")
+FROM "courses"
+LEFT JOIN "enrollments" ON "enrollments"."course_id" = "courses"."id"
+  AND "enrollments"."term" = '2024-Fall'
+  AND "enrollments"."status" = 'completed'
+  AND "enrollments"."grade" IS NOT NULL
+GROUP BY "courses"."id", "courses"."name";

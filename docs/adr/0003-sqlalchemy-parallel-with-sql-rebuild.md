@@ -1,6 +1,6 @@
 # ADR 0003：SQLAlchemy 卷1与 SQL 重建并行启动
 
-- 状态：已采纳（Accepted）；其中“卷”术语与 SQLAlchemy 主资料提法随 [ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 调整
+- 状态：已采纳（Accepted）；其中“卷”术语与 SQLAlchemy 主资料提法随 [ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 调整，SQL 每日顺序由 [ADR 0009](0009-sql-practice-order-and-doc-boundaries.md) 修订
 - 日期：2026-11-02
 - 决策者：学习者
 - 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)

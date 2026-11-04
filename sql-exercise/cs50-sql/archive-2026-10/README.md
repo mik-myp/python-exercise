@@ -10,3 +10,9 @@
 
 - `week-0/psets/`：Cyberchase、Players、Views、Normals 旧作答（43 题；schema.sql 不归档，仍保留在原目录）
 - `week-0/practice/`：01-book-shelf、02-screenings、03-weather-stations 旧作答（18 题）
+- `week-1/psets/`：Packages、DESE、Moneyball 旧作答
+- `week-1/practice/`：方法选择专项与四套 Practice 旧作答
+- `week-2/psets/`：ATL、Happy to Connect、Union Square Donuts 的 `schema.sql` 旧作答
+- `week-2/practice/`：01-members、02-campus、03-schema-evolution 的作答、说明和退役文件
+- `week-3/psets/`：Don’t Panic! 与 Meteorite Cleaning 的空白原始作答备份
+- `week-3/practice/`：01-stock、02-sensors、03-members、04-repairs 的作答、说明和建表草稿

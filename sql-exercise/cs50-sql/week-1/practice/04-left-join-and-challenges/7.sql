@@ -5,8 +5,18 @@
 -- 3. 在某学期没有完成记录的学生，要参与该学期的平均吗？
 --
 -- 你的回答（写短语即可，不用解释原因）：
--- 1.
--- 2.
--- 3.
+-- 1. 完成记录数
+-- 2. 学期和平均数量
+-- 3. 不参与
 -- 表、起点和 SQL 方法不用在这里一次想清；卡住时按题号看 hints.md。
 -- 请在下方自行作答：
+SELECT 
+  "term",
+  ROUND(AVG("completed_records"), 2)
+FROM (
+  SELECT "term", "student_id", COUNT(*) AS "completed_records"
+  FROM "enrollments"
+  WHERE "status" = 'completed'
+  GROUP BY "term", "student_id"
+)
+GROUP BY "term";

@@ -3,6 +3,7 @@ SELECT
   "id",
   "station",
   "condition",
+  "temp_c",
   "wind_kmh"
 FROM "readings"
 WHERE ("station" = 'Harbor' OR "station" = 'Ridge')

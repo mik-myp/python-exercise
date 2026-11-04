@@ -1,9 +1,9 @@
 # ADR 0007：SQLAlchemy 主线拆分——视频 M2-08 承担 Core 段，ORM 段以官方教程 + M2-09 为主线
 
-- 状态：已采纳
+- 状态：已采纳；固定单元编号映射由 [ADR 0008](0008-sqlalchemy-handout-rebuild-by-stage.md) 修订，资料分工继续有效
 - 日期：2026-11-03
 - 决策者：学习者（委托 AI 定夺）
-- 相关文档：[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)、[guide.md](../../sqlalchemy-exercise/guide.md)、[学习资源候选](../../学习资源候选.md)、[学习路线](../../学习路线.md)
+- 相关文档：[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)、旧 `guide.md`（已由三份阶段讲义取代）、[学习资源候选](../../学习资源候选.md)、[学习路线](../../学习路线.md)
 - 修订：[ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 决策 2 中"单一视频为顺序主线"的部分
 
 ## 背景

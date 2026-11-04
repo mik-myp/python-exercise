@@ -2,7 +2,7 @@
 
 这是学习者自行实现的 FastAPI 内存版个人书单后端，用于练习注册、登录、JWT 认证、书本 CRUD、用户归属和 PATCH 部分更新。数据只保存在当前 Python 进程内，服务重启后清空。
 
-本阶段以[内存书单后端练习计划](../../docs/superpowers/plans/2026-10-14-memory-books-api.md)为实施依据，以[项目协作约定](AGENTS.md)和[错题速查](MISTAKES.md)为学习与检查入口。`../memory-plus/` 是 AI 参考实现，不用于替代本目录中的自主练习。
+[历史练习计划](../../docs/superpowers/plans/2026-10-14-memory-books-api.md)保留当时的功能要求；[项目协作约定](AGENTS.md)是当前协作与检查入口，[错题速查](MISTAKES.md)只提供历史案例导航。`../memory-plus/` 是 AI 参考实现，不用于替代本目录中的自主练习。
 
 ## 启动
 
@@ -40,4 +40,4 @@ uv run uvicorn main:app --reload --host 127.0.0.1 --port 8000
 | `router/book.py` | 书本 CRUD 与当前用户归属 |
 | `mistakes/` | 按主题保留的错误现场、修正与概念说明 |
 
-当前阶段不编写或运行自动化测试，也不把 `/docs` 手动验收作为自动完成证明。代码是否运行、接口行为如何，应以实际执行记录为准。
+测试与手动观察的约定见[项目协作约定](AGENTS.md)。代码是否运行、接口行为如何，应以实际执行记录为准。

@@ -205,5 +205,5 @@ sqlite3 -readonly players.db < 1.sql > output.txt
 ## 致谢与来源（Acknowledgements）
 
 - 题目与官方练习文件来自 [CS50 SQL / Harvard University：Players](https://cs50.harvard.edu/sql/psets/0/players/)。本文按本地学习流程译写和整理，保留原题要求，并单独标明 AI 拟题。
-- 官方说明，球员数据取自并改编自 [chadwickbureau/baseballdatabank](https://github.com/chadwickbureau/baseballdatabank/tree/master)，数据采用 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 许可；课程许可不替代数据自身的许可。
+- [CS50 官方题页](https://cs50.harvard.edu/sql/psets/0/players/)注明，球员数据取自并改编自 Chadwick Baseball Bureau 的 `baseballdatabank`，数据采用 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 许可；课程许可不替代数据自身的许可。原始仓库 `github.com/chadwickbureau/baseballdatabank` 于 2026-11-04 核对时已失效（404），本练习不从其他镜像替代原始出处；官方课程数据库已按 `sources.json` 验证，可访问[数据提供方官网](https://www.chadwick-bureau.com/)了解来源。
 - 课程题目资料采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可，本中文改编采用相同许可。

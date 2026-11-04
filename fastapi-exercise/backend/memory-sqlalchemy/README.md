@@ -1,21 +1,16 @@
 # Memory SQLAlchemy：书单后端 ORM 化练习
 
-这是 `fastapi-exercise/backend/memory` 的下一阶段练习位置：把内存存储换成 SQLAlchemy 持久化。当前只有脚手架，主要实现尚未开始。
+这是 `fastapi-exercise/backend/memory` 的下一阶段练习位置：把内存存储换成 SQLAlchemy 持久化。当前只有脚手架和模型设计，主要实现尚未开始。
 
-## 状态
+模型与业务范围已于 2026-11-03 重新规划：书目与个人书架记录分离，阶段2再增加个人标签。字段、约束、关系和验收场景见[模型与练习设计](DESIGN.md)；本目录的具体协作约定见[AGENTS.md](AGENTS.md)。
 
-| 项 | 状态 |
-|---|---|
-| 目录与依赖 | 已建立（`uv`、FastAPI、SQLAlchemy 2.x） |
-| `main.py` | 仅有一个占位路由 |
-| `database.py`、`models.py` | 只有待填写的注释 |
-| 迁移、测试、业务路由 | 未开始 |
+当前实现进度以根目录[学习背景](../../../学习背景.md)为准。
 
-本目录属于[学习路线](../../../学习路线.md) M2（SQLAlchemy 三阶段）。M2 阶段3 起把书单接口迁到 ORM；阶段1、阶段2 的动手练习以 `sqlalchemy-exercise/` 的独立脚本为主，因此这里保留为迁移位置，不代表 M2 已经开始。
+本目录属于[学习路线](../../../学习路线.md) M2（SQLAlchemy 三阶段）。M2 阶段3 起把书单接口迁到 ORM；阶段1、阶段2 的动手练习以 `sqlalchemy-exercise/` 的独立脚本为主。
 
 ## 与 M2 三阶段的关系
 
-M2 阶段1（会用，SQLite+PostgreSQL 双库）与阶段2（正确用，PostgreSQL）在 `sqlalchemy-exercise/` 的独立脚本中完成；阶段3（接 FastAPI 上生产）把相同的映射与 Session 用法迁移到本目录的 FastAPI 路由中。
+M2 阶段1（会用，SQLite+PostgreSQL 双库）与阶段2（正确用，PostgreSQL）在 `sqlalchemy-exercise/` 的独立脚本中完成；阶段3（接入 FastAPI 的生产基础）按[同一份模型设计](DESIGN.md)在本目录实现 ORM 模型，再接入 FastAPI 路由与 Session 管理。三阶段按顺序增加功能，不在阶段1一次实现全部扩展。
 
 ## 启动
 

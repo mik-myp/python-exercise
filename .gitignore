@@ -3,3 +3,6 @@ __pycache__
 node_modules
 # SQLAlchemy 练习产生的数据库文件
 sqlalchemy-exercise/scripts/*.db
+sqlalchemy-exercise/scripts/*.db-shm
+sqlalchemy-exercise/scripts/*.db-wal
+sqlalchemy-exercise/scripts/*.db-journal

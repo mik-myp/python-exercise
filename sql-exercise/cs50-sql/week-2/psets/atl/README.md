@@ -77,23 +77,23 @@ Hartsfield-Jackson International Airport 位于美国 Georgia 州 Atlanta，常�
 
 先在临时空库中建表，仅写入官方样例，完成 A1～A4。英文列名为本地报告使用的输出别名，不是官方规定的 schema 标识符。
 
-### A1：找回旅客
+### A1：找回旅客〔L1〕
 
 找回样例旅客，依次输出 `first_name`、`last_name`、`age`，预期 **1 行、3 列**。姓名和年龄都应与原题一致。
 
-### A2：找回航空公司使用的所有区域
+### A2：找回航空公司使用的所有区域〔L1〕
 
 找回 `Delta` 使用的全部 concourse，每行一个区域，依次输出 `airline`、`concourse`，按 `concourse` 升序；预期 **5 行、2 列**。不要将五个区域挤成一段不可独立关联的文本后当成一条区域记录。
 
-### A3：找回航班详情
+### A3：找回航班详情〔L1〕
 
 找回官方样例中的具体一次航班，依次输出 `airline`、`flight_number`、`origin`、`destination`、`departure`、`arrival`；预期 **1 行、6 列**。时间显示精确到分钟，航班号作为编号比较，文本或数值表示均可。
 
-### A4：找回值机对应的旅客和航班
+### A4：找回值机对应的旅客和航班〔L1〕
 
 仅针对 A3 的具体一次航班，依次输出 `first_name`、`last_name`、`flight_number`、`checked_in_at`；预期 **1 行、4 列**，值机时间显示精确到分钟。
 
-### A5：重复航班号仍能区分航班
+### A5：重复航班号仍能区分航班〔L2〕
 
 在官方样例基础上，**AI 增加**以下两次航班：
 
@@ -102,21 +102,21 @@ Hartsfield-Jackson International Airport 位于美国 Georgia 州 Atlanta，常�
 
 依次输出全部三个航班的 `airline`、`flight_number`、`departure`，按 `departure` 升序、同时间再按 `airline` 升序；预期 **3 行、3 列**。这同时检查同一公司不同日期、不同公司相同航班号的情形；不额外要求支持完全相同公司、航班号、起飞时间的重复记录。
 
-### A6：同一旅客可为不同航班值机
+### A6：同一旅客可为不同航班值机〔L2〕
 
 继续 A5 的数据，**AI 增加** `Amelia Earhart` 在 `2023-08-04 15:03` 为第二天那次 `Delta Flight 300` 的值机记录。
 
 找回她的两次值机，依次输出 `airline`、`departure`、`checked_in_at`，按 `departure` 升序；预期 **2 行、3 列**。每次必须关联正确的日期，不能串到 `British Airways` 或另一天的航班上。是否允许同一旅客对同一次航班重复值机，不在本次判定范围内。
 
-### A7：航空公司之间的区域互不串联
+### A7：航空公司之间的区域互不串联〔L2〕
 
 继续已有数据，分别统计两家公司的区域数，依次输出 `airline`、`concourse_count`，按 `airline` 升序；预期 **2 行、2 列**。新增 `British Airways` 不应改变 `Delta` 原有的区域集合。
 
-### A8：同名旅客不必是同一人
+### A8：同名旅客不必是同一人〔L3〕
 
 **AI 增加**另一位名为 `Amelia Earhart`、年龄 `30` 的旅客，不为她添加值机。找回同名两人的 `first_name`、`last_name`、`age`，按 `age` 升序；预期 **2 行、3 列**。再确认 A6 仍只返回原来那位旅客的两次值机。
 
-### A9～A10：完整性检查
+### A9～A10：完整性检查〔L2〕
 
 - A9：`PRAGMA foreign_key_check;` 预期无结果，即 **0 行、4 列**。
 - A10：`PRAGMA integrity_check;` 预期 **1 行、1 列**，值为 `ok`。

@@ -1,2 +1,2 @@
--- 第 1 题：按 README 的表结构和删除行为自行创建三张子表。
--- 请在下方自行作答：
+-- 第 1 题：按 README 创建 enrollments、bookings、messages。
+-- 每个外键的 ON DELETE 动作必须显式写出。

@@ -1,2 +1,1 @@
--- 第 6 题：增加授课安排
--- 请在下方自行作答：
+-- 第 6 题：创建 instructors，再为 courses 添加 instructor_id。

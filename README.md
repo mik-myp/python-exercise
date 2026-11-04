@@ -9,7 +9,7 @@
 | [学习路线](学习路线.md) | 里程碑/卷与阶段、项目任务、主资料、前进条件；L1～L4 阶梯与三层验收的唯一定义 |
 | [学习背景](学习背景.md) | 当前进度、当前焦点、未决问题与学习偏好 |
 | [资料整理与练习检查规范](规范.md) | 资料整理、练习检查、资源与知识全景维护、文档维护的操作规则 |
-| [学习资源候选](学习资源候选.md) | 资源候选池与使用规则（版本基线、推进顺序、启动核对清单、选择标记） |
+| [学习资源候选](学习资源候选.md) | 资源候选池与选择规则（版本基线、启动核对清单、选择标记） |
 | [术语表](GLOSSARY.md) | 纯术语口径：概念定义与易混说法 |
 | [Python学习知识全景](Python学习知识全景.md) | 概念卡片：M1 已建，其余里程碑启动前重建 |
 | [Java 学习路线](Java学习路线.md) | Java 定位待定的占位文档；M7 完成前后决定后再处理 |
@@ -24,10 +24,10 @@
 
 | 目录 | 内容 |
 |---|---|
-| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[memory](fastapi-exercise/backend/memory/README.md) 由学习者实现，[memory-plus](fastapi-exercise/backend/memory-plus/README.md) 为 AI 参考，[memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 为 M2 阶段3 的 ORM 化练习位置（当前为脚手架） |
+| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[memory](fastapi-exercise/backend/memory/README.md) 由学习者实现，[memory-plus](fastapi-exercise/backend/memory-plus/README.md) 为 AI 参考，[memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 为 M2 阶段3 的 ORM 化练习位置（当前为脚手架，模型设计已准备） |
 | [pydantic-exercise](pydantic-exercise/README.md) | Pydantic 学习与练习 |
 | [sql-exercise](sql-exercise/cs50-sql/README.md) | CS50 SQL 全周次资料入口：笔记、课堂源码、官方作业与持续练习 |
-| [sqlalchemy-exercise](sqlalchemy-exercise/README.md) | SQLAlchemy 2.x 三阶段讲义与动手脚本（大纲先行、边讲边带写细化） |
+| [sqlalchemy-exercise](sqlalchemy-exercise/README.md) | SQLAlchemy 2.x 三阶段完整大纲、分阶段学习讲义与动手脚本 |
 
 ## 环境与快速启动
 

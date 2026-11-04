@@ -1,0 +1,2 @@
+-- Meteorite Cleaning：根据 README 从 CSV 导入、中转清洗并建立最终 meteorites 表。
+-- .import 等 SQLite 客户端命令相对于本目录运行，不要修改源 CSV。

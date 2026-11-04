@@ -1,6 +1,6 @@
 # ADR 0005：文档架构重组——单一事实源与最小文档集
 
-- 状态：已采纳
+- 状态：已采纳；M2 知识全景边界由 [ADR 0009](0009-sql-practice-order-and-doc-boundaries.md) 具体修订
 - 日期：2026-11-03
 - 相关文档：`README.md`、`AGENTS.md`、`学习路线.md`、`学习背景.md`、`规范.md`、`GLOSSARY.md`、`学习资源候选.md`、`TODO.md`
 

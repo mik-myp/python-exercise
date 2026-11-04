@@ -554,7 +554,7 @@ username = user_sub_info.username  # 预期 AttributeError。
 
 具体先在哪一步失败，取决于当时还保留了哪些写法；不要把这三个原因都理解成同一个错误日志。
 
-**当前改法：** 只放用户名字符串，并用它查询内存：
+**当时采用的改法：** 只放用户名字符串，并用它查询内存：
 
 ```python
 access_token = create_access_token({"sub": user_store.username})
@@ -564,13 +564,13 @@ username = payload.get("sub")
 user = users_dict.get(username)
 ```
 
-**为什么当前选择可用：** 这版用户名唯一、没有改名功能，且 `users_dict` 本来就用用户名作键，签发与查找使用了同一个标识。
+**当时选择可用的原因：** 那版用户名唯一、没有改名功能，且 `users_dict` 用用户名作键，签发与查找使用了同一个标识。
 
 早先方案建议用用户 ID，这也是合理选择；不能把“没有采用建议的 ID”记成错误。如果未来使用 `str(user_store.id)` 作 `sub`，查询用户的结构或逻辑也要改为按 ID 查找，不能只改签发端。
 
 **以后回看时记住：** 签发时写入什么身份标识，验证后就用同一种标识查询。`sub` 是标识，不需要携带整个用户模型。
 
-**状态：** 已按代码阅读确认修正，当前 `sub` 为用户名字符串。声明类型和解码行为可查 [PyJWT API 文档](https://pyjwt.readthedocs.io/en/stable/api.html#jwt.types.Options.verify_sub)。
+**状态：** 当时的用户名方案已按代码阅读确认可用。2026-11-04 学习者确认并授权采用历史计划的用户 UUID 口径，当前 `users_dict` 按用户 ID 建键，`sub` 保存用户 ID；注册和登录仍按用户名查找，已用一次性接口验证身份与书籍归属。声明类型和解码行为可查 [PyJWT API 文档](https://pyjwt.readthedocs.io/en/stable/api.html#jwt.types.Options.verify_sub)。
 
 </details>
 

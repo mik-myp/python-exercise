@@ -27,10 +27,30 @@ books = Table(
 
 metadata.create_all(engine)
 
+"""
+delete_statement 对应的 sql 语句：
+
+DELETE FROM books
+"""
+delete_statement = delete(books)
+
+"""
+statement 对应的 sql 语句：
+
+INSERT INTO books (title, author, score)
+VALUES
+  ('Python 入门', '甲', 80),
+  ('Web 开发', '甲', 90),
+  ('SQL 指南', '乙', 95),
+  ('未评分笔记', '乙', NULL)
+"""
+statement = insert(books)
+
 with engine.begin() as connection:
-    connection.execute(delete(books))
+    connection.execute(delete_statement)
+
     connection.execute(
-        insert(books),
+        statement,
         [
             {"title": "Python 入门", "author": "甲", "score": 80},
             {"title": "Web 开发", "author": "甲", "score": 90},
@@ -39,6 +59,15 @@ with engine.begin() as connection:
         ],
     )
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+  count(*) AS row_count, 
+  count(books.score) AS score_count, 
+  avg(books.score) AS average_score 
+FROM books 
+"""
 statement = select(
     func.count().label("row_count"),
     func.count(books.c.score).label("score_count"),
@@ -56,6 +85,18 @@ print("非 NULL 评分数：", row.score_count)
 print("平均分：", row.average_score)
 
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+  books.author, 
+  count(*) AS book_count, 
+  count(books.score) AS score_count, 
+  avg(books.score) AS average_score 
+FROM books 
+GROUP BY books.author
+ORDER BY books.author
+"""
 statement = (
     select(
         books.c.author,
@@ -73,6 +114,16 @@ with engine.connect() as connection:
 
 print("按作者统计：", rows)
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+  books.author, 
+  count(books.score) AS score_count 
+FROM books 
+GROUP BY books.author
+HAVING count(books.score) >= 2
+"""
 statement = (
     select(books.c.author, func.count(books.c.score).label("score_count"))
     .group_by(books.c.author)
@@ -86,6 +137,17 @@ with engine.connect() as connection:
 print("至少两本评分书的作者：", rows)
 
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+  books.author, 
+  count(books.score) AS high_score_count 
+FROM books 
+WHERE books.score >= 80
+GROUP BY books.author
+HAVING count(books.score) >= 2
+"""
 statement = (
     select(books.c.author, func.count(books.c.score).label("high_score_count"))
     .where(books.c.score >= 80)

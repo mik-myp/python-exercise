@@ -26,13 +26,30 @@ books = Table(
 
 metadata.create_all(engine)
 
+"""
+delete_statement 对应的 sql 语句：
+
+DELETE FROM books
+"""
+delete_statement = delete(books)
+
+"""
+statement 对应的 sql 语句：
+
+INSERT INTO books (title, author, score)
+VALUES
+    ('Python 入门', '甲', 80),
+    ('SQL 指南', '乙', 95),
+    ('Web 开发', '丙', 90)
+"""
 statement = insert(books)
 
 print("插入语句：", statement)
 
 with engine.begin() as connection:
     # 删除与插入放在同一事务，测试数据要么整体替换成功，要么整体回滚。
-    connection.execute(delete(books))
+    connection.execute(delete_statement)
+
     connection.execute(
         statement,
         [
@@ -42,6 +59,18 @@ with engine.begin() as connection:
         ],
     )
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+    books.id, 
+    books.title, 
+    books.score 
+FROM books 
+WHERE books.score >= 85
+ORDER BY books.score DESC, books.id
+LIMIT 1 OFFSET 1
+"""
 statement = (
     select(books.c.id, books.c.title, books.c.score)
     .where(books.c.score >= 85)
@@ -59,6 +88,16 @@ with engine.begin() as connection:
 print("查询结果：", result)
 
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+    books.title 
+FROM books 
+WHERE books.author = '甲'
+ORDER BY books.score DESC
+LIMIT 1
+"""
 statement = (
     select(books.c.title)
     .where(books.c.author == "甲")
@@ -72,17 +111,36 @@ with engine.begin() as connection:
 print("甲的最高分书目：", title)
 
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+    books.title, 
+    books.score 
+FROM books 
+WHERE books.score >= 85 AND books.author = '丙'
+"""
 statement = select(books.c.title, books.c.score).where(
     books.c.score >= 85, books.c.author == "丙"
 )
 
 with engine.connect() as connection:
     # 只读查询不需要提交；connect() 结束时关闭 SQLAlchemy Connection。
+    # 当前数据中“丙”只有一行，因此 one_or_none() 是安全的。
     row = connection.execute(statement).one_or_none()
 
 print("多条件查询：", row)
 
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+  books.title 
+FROM books 
+WHERE books.author = '不存在'
+LIMIT 1
+"""
 statement = select(books.c.title).where(books.c.author == "不存在").limit(1)
 
 with engine.connect() as connection:
@@ -90,6 +148,14 @@ with engine.connect() as connection:
 
 print("零行查询：", title)
 
+"""
+statement 对应的 sql 语句：
+
+SELECT 
+  books.title, 
+  books.score 
+FROM books 
+"""
 statement = select(books.c.title, books.c.score)
 
 with engine.connect() as connection:

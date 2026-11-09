@@ -26,6 +26,17 @@ print("name 允许 NULL：", User.__table__.c.name.nullable)
 print("nickname 允许 NULL：", User.__table__.c.nickname.nullable)
 
 
+"""
+Base.metadata.create_all(engine) 生成的建表 SQL（表不存在时）：
+
+CREATE TABLE users (
+    id INTEGER NOT NULL,
+    name VARCHAR(50) NOT NULL,
+    nickname VARCHAR(50),
+    PRIMARY KEY (id),
+    UNIQUE (name)
+)
+"""
 Base.metadata.create_all(engine)
 
 

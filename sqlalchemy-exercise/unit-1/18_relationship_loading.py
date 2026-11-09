@@ -59,6 +59,18 @@ with Session(engine) as session:
     loaded_user = session.get(User, 1)
 
     print("第一次访问前")
+
+    """
+    第一次访问 loaded_user.books 产生的 sql 语句：
+
+    SELECT
+      books.id,
+      books.title,
+      books.user_id
+    FROM books
+    WHERE books.user_id = 1
+    """
+
     titles = [book.title for book in loaded_user.books]
     print("第一次访问后：", titles)
 

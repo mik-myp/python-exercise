@@ -13,7 +13,6 @@ SQLAlchemy 2.x 的学习与练习目录，对应[学习路线](../学习路线.m
 | [unit-1/](unit-1/) | 阶段1 练习脚本与 SQLite 数据库文件 |
 | [unit-2/](unit-2/) | 阶段2 练习脚本与数据文件 |
 | [unit-3/](unit-3/) | 阶段3 练习脚本与数据文件 |
-| [tests/](tests/) | SQLAlchemy 练习脚本的回归测试 |
 
 ## 运行
 
@@ -21,7 +20,6 @@ SQLAlchemy 2.x 的学习与练习目录，对应[学习路线](../学习路线.m
 cd sqlalchemy-exercise
 cd unit-1
 uv run python 01_environment_and_sqlite.py
-uv run --with pytest python -m pytest tests
 ```
 
 每个阶段目录直接存放本阶段脚本与 SQLite 数据库文件。SQLite Engine 统一使用 `create_engine("sqlite:///unitNN.db")`；运行前先进入对应 `unit-N` 目录，让相对数据库文件自然落在本阶段内。

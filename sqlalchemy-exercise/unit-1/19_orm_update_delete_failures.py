@@ -38,6 +38,14 @@ with Session(engine) as session, session.begin():
     user = session.get(User, 1)
     print("修改前：", user)
 
+    """
+    事务结束前 flush 产生的 sql 语句：
+
+    UPDATE users
+    SET score = 85
+    WHERE users.id = 1
+    """
+
     user.score = 85
 
     print("修改后：", user)
@@ -51,6 +59,13 @@ with Session(engine) as session:
 with Session(engine) as session, session.begin():
     user = session.get(User, 2)
     print("准备删除：", user)
+
+    """
+    flush 产生的 sql 语句：
+
+    DELETE FROM users
+    WHERE users.id = 2
+    """
 
     session.delete(user)
     print("待删除对象：", list(session.deleted))
@@ -71,6 +86,13 @@ print("新 Session 查询已删除用户：", deleted_user)
 with Session(engine) as session:
     duplicate = User(name="小明", score=100)
     session.add(duplicate)
+
+    """
+    flush 产生的 sql 语句：
+
+    INSERT INTO users (name, score)
+    VALUES ('小明', 100)
+    """
 
     try:
         session.flush()

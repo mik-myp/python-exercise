@@ -1,3 +1,4 @@
+# 第二遍：真实换库执行；第一遍的“编译对照（不连库）”见 20a_compile_comparison.py。
 import os
 from datetime import datetime, timezone
 
@@ -79,6 +80,25 @@ print("占位符风格：", engine.dialect.paramstyle)
 print("String 翻译：", User.__table__.c.name.type.compile(engine.dialect))
 print("DateTime 翻译：", User.__table__.c.created_at.type.compile(engine.dialect))
 
+"""
+statement 在两个方言中的查询结构：
+
+SQLite:
+SELECT
+  users.id,
+  users.name,
+  users.created_at
+FROM users
+WHERE users.name = ?
+
+PostgreSQL:
+SELECT
+  users.id,
+  users.name,
+  users.created_at
+FROM users
+WHERE users.name = %(name_1)s
+"""
 statement = select(User).where(User.name == "小明")
 print("查询语句：", statement.compile(dialect=engine.dialect))
 
@@ -102,15 +122,17 @@ if engine.dialect.name == "sqlite":
     Base.metadata.create_all(engine)
 
     with engine.begin() as connection:
+        insert_statement = insert(User.__table__)
         connection.execute(
-            insert(User.__table__),
+            insert_statement,
             {"name": "小明"},
         )
 
     try:
         with engine.begin() as connection:
+            long_name_statement = insert(User.__table__)
             connection.execute(
-                insert(User.__table__),
+                long_name_statement,
                 {"name": "x" * 21},
             )
     except IntegrityError as error:
@@ -119,16 +141,18 @@ if engine.dialect.name == "sqlite":
         print("SQLite 接受超长 VARCHAR：是")
 
     with engine.connect() as connection:
+        created_at_statement = select(User.created_at).where(User.name == "小明")
         created_at = connection.execute(
-            select(User.created_at).where(User.name == "小明")
+            created_at_statement
         ).scalar_one()
         print("SQLite 时间值：", created_at)
         print("SQLite 时间带时区：", created_at.tzinfo is not None)
 
     try:
         with engine.begin() as connection:
+            invalid_note_statement = insert(Note.__table__)
             connection.execute(
-                insert(Note.__table__),
+                invalid_note_statement,
                 {"user_id": 999, "content": "无效引用"},
             )
     except IntegrityError as error:
@@ -146,15 +170,17 @@ if engine.dialect.name == "postgresql":
         Base.metadata.create_all(engine)
 
         with engine.begin() as connection:
+            postgres_insert_statement = insert(User.__table__)
             connection.execute(
-                insert(User.__table__),
+                postgres_insert_statement,
                 {"name": "小明"},
             )
 
         try:
             with engine.begin() as connection:
+                postgres_long_name_statement = insert(User.__table__)
                 connection.execute(
-                    insert(User.__table__),
+                    postgres_long_name_statement,
                     {"name": "x" * 21},
                 )
         except DataError as error:
@@ -163,8 +189,11 @@ if engine.dialect.name == "postgresql":
             print("PostgreSQL 接受超长 VARCHAR：否")
 
         with engine.connect() as connection:
-            created_at = connection.execute(
+            postgres_created_at_statement = (
                 select(User.created_at).where(User.name == "小明")
+            )
+            created_at = connection.execute(
+                postgres_created_at_statement
             ).scalar_one()
             print("PostgreSQL 时间值：", created_at)
             print("PostgreSQL 时间带时区：", created_at.tzinfo is not None)
@@ -176,8 +205,9 @@ if engine.dialect.name == "postgresql":
 
         try:
             with engine.begin() as connection:
+                postgres_invalid_note_statement = insert(Note.__table__)
                 connection.execute(
-                    insert(Note.__table__),
+                    postgres_invalid_note_statement,
                     {"user_id": 999, "content": "无效引用"},
                 )
         except IntegrityError as error:

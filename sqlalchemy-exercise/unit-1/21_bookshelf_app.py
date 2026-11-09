@@ -148,6 +148,12 @@ Base.metadata.create_all(engine)
 
 def create_user(username: str, password_hash: str) -> str:
     with Session(engine) as session, session.begin():
+        """
+        flush 产生的 sql 语句：
+
+        INSERT INTO users (id, username, password_hash, created_at)
+        VALUES (:id, :username, :password_hash, :created_at)
+        """
         user = User(username=username, password_hash=password_hash)
         session.add(user)
         session.flush()
@@ -162,19 +168,57 @@ def add_to_shelf(
     rating: int | None = None,
 ) -> str:
     with Session(engine) as session, session.begin():
+        """
+        session.get(User, user_id) 产生的 sql 语句：
+
+        SELECT
+          users.id,
+          users.username,
+          users.password_hash,
+          users.created_at
+        FROM users
+        WHERE users.id = :user_id
+        """
         user = session.get(User, user_id)
         if user is None:
             raise ValueError("用户不存在")
 
+        """
+        查询已有书目时产生的 sql 语句：
+
+        SELECT
+          books.id,
+          books.title,
+          books.author,
+          books.created_at
+        FROM books
+        WHERE books.title = :title AND books.author = :author
+        """
         book = session.scalars(
             select(Book).where(Book.title == title, Book.author == author)
         ).one_or_none()
 
         if book is None:
+            """
+            新建书目时 flush 产生的 sql 语句：
+
+            INSERT INTO books (id, title, author, created_at)
+            VALUES (:id, :title, :author, :created_at)
+            """
             book = Book(title=title, author=author)
             session.add(book)
             session.flush()
 
+        """
+        新建书架记录时 flush 产生的 sql 语句：
+
+        INSERT INTO bookshelf_entries (
+          id, user_id, book_id, status, rating, started_at, finished_at, created_at, updated_at
+        )
+        VALUES (
+          :id, :user_id, :book_id, :status, :rating, :started_at, :finished_at, :created_at, :updated_at
+        )
+        """
         entry = BookshelfEntry(user=user, book=book, status=status, rating=rating)
         session.add(entry)
         session.flush()
@@ -183,6 +227,14 @@ def add_to_shelf(
 
 def find_user_id(username: str) -> str | None:
     with Session(engine) as session:
+        """
+        statement 对应的 sql 语句：
+
+        SELECT
+          users.id
+        FROM users
+        WHERE users.username = :username
+        """
         return session.scalars(
             select(User.id).where(User.username == username)
         ).one_or_none()
@@ -190,6 +242,17 @@ def find_user_id(username: str) -> str | None:
 
 def find_entry_id(user_id: str, title: str, author: str) -> str | None:
     with Session(engine) as session:
+        """
+        statement 对应的 sql 语句：
+
+        SELECT
+          bookshelf_entries.id
+        FROM bookshelf_entries
+        JOIN books ON books.id = bookshelf_entries.book_id
+        WHERE bookshelf_entries.user_id = :user_id
+          AND books.title = :title
+          AND books.author = :author
+        """
         return session.scalars(
             select(BookshelfEntry.id)
             .join(BookshelfEntry.book)
@@ -211,6 +274,23 @@ def update_entry(
         raise ValueError(f"不允许修改：{sorted(unknown_fields)}")
 
     with Session(engine) as session, session.begin():
+        """
+        查询书架记录时产生的 sql 语句：
+
+        SELECT
+          bookshelf_entries.id,
+          bookshelf_entries.user_id,
+          bookshelf_entries.book_id,
+          bookshelf_entries.status,
+          bookshelf_entries.rating,
+          bookshelf_entries.started_at,
+          bookshelf_entries.finished_at,
+          bookshelf_entries.created_at,
+          bookshelf_entries.updated_at
+        FROM bookshelf_entries
+        WHERE bookshelf_entries.id = :entry_id
+          AND bookshelf_entries.user_id = :user_id
+        """
         entry = session.scalars(
             select(BookshelfEntry).where(
                 BookshelfEntry.id == entry_id,
@@ -224,6 +304,13 @@ def update_entry(
         for field_name, value in changes.items():
             setattr(entry, field_name, value)
 
+        """
+        部分更新时 flush 产生的 sql 语句（以修改 status 为例）：
+
+        UPDATE bookshelf_entries
+        SET status = :status, updated_at = :updated_at
+        WHERE bookshelf_entries.id = :entry_id
+        """
         session.flush()
         return {
             "entry_id": entry.id,
@@ -238,6 +325,23 @@ def update_entry(
 
 def remove_from_shelf(user_id: str, entry_id: str) -> None:
     with Session(engine) as session, session.begin():
+        """
+        查询书架记录时产生的 sql 语句：
+
+        SELECT
+          bookshelf_entries.id,
+          bookshelf_entries.user_id,
+          bookshelf_entries.book_id,
+          bookshelf_entries.status,
+          bookshelf_entries.rating,
+          bookshelf_entries.started_at,
+          bookshelf_entries.finished_at,
+          bookshelf_entries.created_at,
+          bookshelf_entries.updated_at
+        FROM bookshelf_entries
+        WHERE bookshelf_entries.id = :entry_id
+          AND bookshelf_entries.user_id = :user_id
+        """
         entry = session.scalars(
             select(BookshelfEntry).where(
                 BookshelfEntry.id == entry_id,
@@ -248,11 +352,34 @@ def remove_from_shelf(user_id: str, entry_id: str) -> None:
         if entry is None:
             raise ValueError("书架记录不存在")
 
+        """
+        删除书架记录时 flush 产生的 sql 语句：
+
+        DELETE FROM bookshelf_entries
+        WHERE bookshelf_entries.id = :entry_id
+        """
         session.delete(entry)
 
 
 def list_shelf(user_id: str) -> list[dict]:
     with Session(engine) as session:
+        """
+        statement 对应的 sql 语句：
+
+        SELECT
+          bookshelf_entries.id,
+          bookshelf_entries.user_id,
+          bookshelf_entries.book_id,
+          bookshelf_entries.status,
+          bookshelf_entries.rating,
+          bookshelf_entries.started_at,
+          bookshelf_entries.finished_at,
+          bookshelf_entries.created_at,
+          bookshelf_entries.updated_at
+        FROM bookshelf_entries
+        WHERE bookshelf_entries.user_id = :user_id
+        ORDER BY bookshelf_entries.created_at
+        """
         entries = session.scalars(
             select(BookshelfEntry)
             .where(BookshelfEntry.user_id == user_id)

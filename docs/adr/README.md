@@ -13,6 +13,7 @@
 | [0007](0007-sqlalchemy-split-mainline-core-orm.md) | SQLAlchemy 主线拆分：视频 M2-08 承担 Core 段，ORM 段以官方教程 + M2-09 为主线 | 已采纳（固定单元映射被 0008 修订） | 2026-11-03 |
 | [0008](0008-sqlalchemy-handout-rebuild-by-stage.md) | SQLAlchemy 全量大纲与分阶段讲义重建 | 已采纳 | 2026-11-03 |
 | [0009](0009-sql-practice-order-and-doc-boundaries.md) | SQL 练习顺序补正与知识文档边界 | 已采纳 | 2026-11-03 |
+| [0010](0010-sqlalchemy-stage1-problem-modules.md) | SQLAlchemy 阶段1改为问题驱动模块 | 已采纳 | 2026-11-09 |
 
 ## 什么时候写 ADR
 

@@ -1,10 +1,11 @@
 # ADR 0008：SQLAlchemy 全量大纲与分阶段讲义重建
 
-- 状态：已采纳
+- 状态：被 [ADR 0010](0010-sqlalchemy-stage1-problem-modules.md) 取代
 - 日期：2026-11-03
 - 决策者：学习者（通过访谈逐条确认）
 - 相关文档：[SQLAlchemy 学习大纲](../../sqlalchemy-exercise/学习过程.md)、[规范](../../规范.md)、[术语表](../../GLOSSARY.md)、[学习背景](../../学习背景.md)
 - 取代：[ADR 0006](0006-sqlalchemy-handout-unit-level-detail.md)
+- 后继：[ADR 0010](0010-sqlalchemy-stage1-problem-modules.md) 重构阶段1组织方式
 - 修订：[ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 的讲义生成方式与阶段3名称；[ADR 0007](0007-sqlalchemy-split-mainline-core-orm.md) 的固定单元编号映射
 
 ## 背景

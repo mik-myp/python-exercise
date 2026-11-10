@@ -1,6 +1,6 @@
 # sqlalchemy-exercise
 
-SQLAlchemy 2.x 的学习与练习目录，对应[学习路线](../学习路线.md)的 M2。
+SQLAlchemy 2.x 的学习与练习目录，对应[学习路线](../学习路线.md)的 S2。
 
 ## 内容
 

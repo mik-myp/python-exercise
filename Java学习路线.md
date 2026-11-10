@@ -2,7 +2,7 @@
 
 最近更新：2026-10-30
 
-> 本文当前为**待定占位**，不含路线正文。依据 [ADR 0002](docs/adr/0002-route-replan-agent-personal-hub-java-pending.md)，Java 定位在 Python 求职作品包（M7）完成前后重新决定，见 `TODO(JAVA-DECISION)`（[TODO 清单](TODO.md)）。
+> 本文当前为**待定占位**，不含路线正文。依据 [ADR 0002](docs/adr/0002-route-replan-agent-personal-hub-java-pending.md)，Java 定位在 S9（立项）完成后重新决定，见 `TODO(JAVA-DECISION)`（[TODO 清单](TODO.md)）。
 
 ## 已确定的事实
 
@@ -11,7 +11,7 @@
 
 ## 决策触发点
 
-Python M7 求职作品包完成前后，按当时市场、精力与兴趣三选一：
+Python 主线与 S9 立项完成后，按当时市场、精力与兴趣三选一：
 
 1. **对照层**：用 Spring Boot 轻量复刻业务，向面试官解释"Java 业务 + Python AI"架构（原 ADR 0001 的定位）。
 2. **第二就业技能**：加长加深 Java 路线（完整 Spring Boot 项目 + JVM/并发/中间件基础），作品包质量要能顶 Java 后端岗。

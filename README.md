@@ -11,11 +11,10 @@
 | [资料整理与练习检查规范](规范.md) | 资料整理、练习检查、资源与知识全景维护、文档维护的操作规则 |
 | [学习资源候选](学习资源候选.md) | 资源候选池与选择规则（版本基线、启动核对清单、选择标记） |
 | [术语表](GLOSSARY.md) | 纯术语口径：概念定义与易混说法 |
-| [Python学习知识全景](Python学习知识全景.md) | 概念卡片：M1 已建，其余里程碑启动前重建 |
-| [Java 学习路线](Java学习路线.md) | Java 定位待定的占位文档；M7 完成前后决定后再处理 |
+| [Python学习知识全景](Python学习知识全景.md) | 概念卡片：S1 已建，其余阶段启动前重建 |
+| [Java 学习路线](Java学习路线.md) | Java 定位待定的占位文档；S9 完成后再决定 |
 | [TODO 清单](TODO.md) | 跨阶段待办、条件触发事项与等待学习者提供的信息 |
 | [架构决策记录](docs/adr/README.md) | 影响多个阶段的已采纳决策 |
-| [实施计划与设计](docs/superpowers/README.md) | 已执行计划的历史记录，供追溯，不作为学习依据 |
 | [项目协作约定](AGENTS.md) | AI 协助规则 |
 
 文档架构原则：每类事实只在一个文档维护正文，其余文档只引用，见 [ADR 0005](docs/adr/0005-doc-architecture-single-source.md)。
@@ -24,7 +23,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[memory](fastapi-exercise/backend/memory/README.md) 由学习者实现，[memory-plus](fastapi-exercise/backend/memory-plus/README.md) 为 AI 参考，[memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 为 M2 阶段3 的 ORM 化练习位置（当前为脚手架，模型设计已准备） |
+| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[memory](fastapi-exercise/backend/memory/README.md) 由学习者实现，[memory-plus](fastapi-exercise/backend/memory-plus/README.md) 为 AI 参考，[memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 为 S2 阶段3 的 ORM 化练习位置（当前为脚手架，模型设计已准备） |
 | [pydantic-exercise](pydantic-exercise/README.md) | Pydantic 学习与练习 |
 | [sql-exercise](sql-exercise/cs50-sql/README.md) | CS50 SQL 全周次资料入口：笔记、课堂源码、官方作业与持续练习 |
 | [sqlalchemy-exercise](sqlalchemy-exercise/README.md) | SQLAlchemy 2.x 三阶段完整大纲、分阶段学习讲义与动手脚本 |
@@ -52,7 +51,7 @@ cd fastapi-exercise/backend/memory-plus
 uv sync
 uv run uvicorn app.main:app --reload
 
-# M2 阶段3 ORM 化练习位置（当前为脚手架）
+# S2 阶段3 ORM 化练习位置（当前为脚手架）
 cd fastapi-exercise/backend/memory-sqlalchemy
 uv sync
 

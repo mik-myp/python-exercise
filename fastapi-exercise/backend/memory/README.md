@@ -2,7 +2,7 @@
 
 这是学习者自行实现的 FastAPI 内存版个人书单后端，用于练习注册、登录、JWT 认证、书本 CRUD、用户归属和 PATCH 部分更新。数据只保存在当前 Python 进程内，服务重启后清空。
 
-[历史练习计划](../../docs/superpowers/plans/2026-10-14-memory-books-api.md)保留当时的功能要求；[项目协作约定](AGENTS.md)是当前协作与检查入口，[错题速查](MISTAKES.md)只提供历史案例导航。`../memory-plus/` 是 AI 参考实现，不用于替代本目录中的自主练习。
+[项目协作约定](AGENTS.md)是当前协作与检查入口，[错题速查](MISTAKES.md)只提供历史案例导航。`../memory-plus/` 是 AI 参考实现，不用于替代本目录中的自主练习。
 
 ## 启动
 

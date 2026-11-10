@@ -12,7 +12,7 @@
 
 ## 档位与作答
 
-档位定义见[学习路线](../../../../学习路线.md)§2，三层验收按该节执行。`schema.sql`、`migration.sql` 和编号 SQL 是需要学习者编写的结构或语句；`design.md` 与 `answers.md` 是新版空白解释记录。旧作答、说明和退役文件已移至 [`../../archive-2026-10/week-2/practice/`](../../archive-2026-10/week-2/practice/)，不作为本轮通过依据。
+档位定义见[学习路线](../../../../学习路线.md)§2，三层验收按该节执行。`schema.sql`、`migration.sql` 和编号 SQL 是需要学习者编写的结构或语句；`design.md` 与 `answers.md` 是新版空白解释记录
 
 | 套题 | 档位分布 | 主线 |
 |---|---|---|

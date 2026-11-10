@@ -1,6 +1,6 @@
 # 跨阶段 TODO 清单
 
-最近更新：2026-11-04（全量审计后确认待办边界）
+最近更新：2026-11-10（SQLAlchemy 阶段2基线整理完成）
 
 本文集中登记路线设计、知识全景和求职项目中**已明确后置、等待触发或等待学习者提供信息**的事项。`TODO(ID)` 是文档标记，不是学习完成状态；实际学习进度仍以[学习背景](学习背景.md)为准。
 
@@ -32,6 +32,7 @@
 | `TODO(JAVA-DECISION)` | 等待学习者 | M7 求职作品包完成前后 | 重新决定 Java 定位：对照层 / 第二就业技能 / 放弃；依据当时市场、精力与兴趣。决定后依结果重写 Java 路线与知识全景。 | [学习路线](学习路线.md)、[Java学习路线](Java学习路线.md)（决定后重写路线并重建知识全景） |
 | `TODO(MEMORY-IDENTITY)` | 已完成：2026-11-04 | 学习者确认采用用户 UUID 口径，并明确授权 AI 直接修改 | `users_dict` 已按用户 UUID 字符串建键；注册与登录通过辅助函数按用户名查找；JWT `sub` 保存用户 ID。已用一次性接口核对验证注册、重复用户名、登录、JWT 内容、当前用户及两个用户的书籍隔离。 | `fastapi-exercise/backend/memory/`、历史计划 |
 | `TODO(MEMORY-MISTAKES-TRIM)` | 条件触发 | 副线复盘 FastAPI，或错题记录影响查阅 | 按“仍有复习价值”整理 `memory/mistakes/` 与速查入口；保留必要错误现场和根因，删除已解决且不再有价值的重复过程，不机械压缩全部历史。 | `fastapi-exercise/backend/memory/` |
+| `TODO(SQLA-STAGE2-AUDIT)` | 已完成：2026-11-10 | 学习者确认：整理旧脚本、移除 Alembic、恢复使用 `sqlalchemy_stage2`，并重构为可从零重放的教学顺序 | 已统一阶段2基线：`schema_stages.py` 按基础单表、CHECK、UNIQUE、外键关系逐步引入模型；`00_reset_database.py` 后按 `01`～`14` 完整重放且全部通过。讲义已按读者画像复查概念顺序；Alembic 文件与依赖已移除，待真实 schema 演进需求后再补充。`sqlalchemy_stage2_relations` 仅保留为历史学习库。 | `sqlalchemy-exercise/unit-2/`、[学习背景](学习背景.md) |
 
 ---
 

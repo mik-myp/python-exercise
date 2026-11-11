@@ -9,10 +9,10 @@ SQLAlchemy 2.x 的学习与练习目录，对应[学习路线](../学习路线.m
 | [学习过程.md](学习过程.md) | 三阶段学习目录与流程导航 |
 | [阶段1/](阶段1/README.md) | 会用 SQLAlchemy：8 个问题模块与旧单元映射 |
 | [阶段2/](阶段2/README.md) | 正确使用 SQLAlchemy：8 个问题模块 |
-| [阶段3.md](阶段3.md) | 接入 FastAPI 的生产基础：请求、异常与集成测试 |
+| [阶段3.md](阶段3.md) | 接入 FastAPI 的生产基础：请求、事务与异常（8 个问题模块，练习在 memory-sqlalchemy） |
 | [unit-1/](unit-1/) | 阶段1第一轮参考脚本与练习文件 |
 | [unit-2/](unit-2/) | 阶段2 练习脚本与数据文件 |
-| [unit-3/](unit-3/) | 阶段3 练习脚本与数据文件 |
+| [阶段3.md](阶段3.md) | 接入 FastAPI 的生产基础：请求、事务与异常（8 个问题模块，练习在 [memory-sqlalchemy](../fastapi-exercise/backend/memory-sqlalchemy/README.md)） |
 
 ## 运行
 

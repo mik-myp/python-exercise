@@ -1,9 +1,8 @@
 from uuid import uuid4
 
-from sqlalchemy.exc import IntegrityError
-
-from db import SessionLocal, engine
 from constraint_models import ConstraintBase, SourceNote
+from db import SessionLocal, engine
+from sqlalchemy.exc import IntegrityError
 
 
 def insert(session, source_url: str) -> None:
@@ -18,20 +17,15 @@ def insert(session, source_url: str) -> None:
     print("插入成功：", note.id)
 
 
-def main() -> None:
-    try:
-        ConstraintBase.metadata.create_all(engine, tables=[SourceNote.__table__])
+try:
+    ConstraintBase.metadata.create_all(engine, tables=[SourceNote.__table__])
 
-        with SessionLocal() as session:
-            source_url = f"https://example.com/stage2-unique-{uuid4()}"
-            insert(session, source_url)
-            insert(session, source_url)
-    except IntegrityError as error:
-        session.rollback()
-        print("唯一约束拦截：", error.orig)
-    finally:
-        engine.dispose()
-
-
-if __name__ == "__main__":
-    main()
+    with SessionLocal() as session:
+        source_url = f"https://example.com/stage2-unique-{uuid4()}"
+        insert(session, source_url)
+        insert(session, source_url)
+except IntegrityError as error:
+    session.rollback()
+    print("唯一约束拦截：", error.orig)
+finally:
+    engine.dispose()

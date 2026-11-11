@@ -1,9 +1,8 @@
-from sqlalchemy import select
-
 from db import SessionLocal, engine
 from relationship_models import Book, ReadingNote, RelationshipBase
-from sqlalchemy.orm import Session
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 
 def create_book(session: Session, *, title: str) -> Book:

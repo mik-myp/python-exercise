@@ -1,9 +1,8 @@
-from sqlalchemy import inspect, text
-
 from constraint_models import ConstraintBase
 from db import engine
 from intro_models import IntroBase
 from relationship_models import RelationshipBase
+from sqlalchemy import inspect, text
 
 
 def reset_database(engine_instance) -> None:
@@ -23,15 +22,10 @@ def reset_database(engine_instance) -> None:
             connection.execute(text(f'DROP TABLE IF EXISTS "{table_name}" CASCADE'))
 
 
-def main() -> None:
-    try:
-        reset_database(engine)
-        inspector = inspect(engine)
-        print("当前表：", inspector.get_table_names())
-        print("数据库已重置，可以从 01 开始重放。")
-    finally:
-        engine.dispose()
-
-
-if __name__ == "__main__":
-    main()
+try:
+    reset_database(engine)
+    inspector = inspect(engine)
+    print("当前表：", inspector.get_table_names())
+    print("数据库已重置，可以从 01 开始重放。")
+finally:
+    engine.dispose()

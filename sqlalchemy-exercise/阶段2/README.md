@@ -1,6 +1,6 @@
 # 阶段2 · 正确使用 SQLAlchemy
 
-最近更新：2026-11-11（循序渐进：画像去未来知识、重放去全编号、主线再压缩）
+最近更新：2026-11-12（统一入口登记模块6与模块7脚本）
 
 ## 读者画像
 
@@ -14,8 +14,8 @@
 cd sqlalchemy-exercise/unit-2
 
 uv run python run_exercise.py list       # 查看可用脚本
-uv run python run_exercise.py 1-20       # 日常连续学习，保留已有数据
-uv run python run_exercise.py 1-20 --reset  # 从零完整重放
+uv run python run_exercise.py all        # 日常连续学习，保留已有数据
+uv run python run_exercise.py all --reset   # 从零完整重放
 uv run python run_exercise.py status     # 查看脚本依赖状态
 ```
 

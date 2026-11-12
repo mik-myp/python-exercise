@@ -100,6 +100,14 @@ EXERCISES = {
     18: {"kind": "read", "requires": {15}, "title": "加载策略选择"},
     19: {"kind": "read", "requires": {15}, "title": "EXPLAIN 基础观察"},
     20: {"kind": "write", "title": "外键索引执行计划"},
+    21: {"kind": "read", "requires": {15}, "title": "ORM、Core 与 SQL 选型"},
+    22: {"kind": "read", "requires": {15}, "title": "部分列与结果形状"},
+    23: {"kind": "read", "title": "同步数据库等待"},
+    24: {"kind": "read", "title": "事件循环中的同步等待"},
+    25: {"kind": "write", "requires": {6}, "title": "PostgreSQL 冲突跳过"},
+    26: {"kind": "write", "requires": {7}, "title": "书单业务事务综合"},
+    27: {"kind": "read", "requires": {15}, "title": "书单加载与结果形状综合"},
+    28: {"kind": "write", "requires": {7}, "title": "单书查询修改与独立验收"},
 }
 
 
@@ -107,6 +115,7 @@ def missing_prerequisites(number: int, database_engine: Engine) -> list[int]:
     inspector = inspect(database_engine)
     required_tables = {
         3: "base_reading_notes",
+        6: "source_reading_notes",
         7: "books",
         15: "books",
     }
@@ -155,6 +164,8 @@ def prepare_prerequisites(number: int, database_engine: Engine) -> None:
     for prerequisite in missing_prerequisites(number, database_engine):
         if prerequisite == 3:
             create_intro_table(database_engine)
+        elif prerequisite == 6:
+            create_source_table(database_engine)
         elif prerequisite == 7:
             create_relationship_tables(database_engine)
         elif prerequisite == 15:
@@ -218,6 +229,8 @@ def parse_exercises(value: str) -> list[int]:
             print(f"{number:02d} {exercise['title']}")
         return []
     if value == "status":
+        show_status(engine)
+        engine.dispose()
         return []
 
     numbers: list[int] = []
@@ -237,7 +250,7 @@ def main() -> None:
     parser.add_argument(
         "exercises",
         nargs="?",
-        default="1-18",
+        default="1-28",
         help="编号、逗号列表或范围，例如 15、15-18、1,3,4、all、list、status、0",
     )
     parser.add_argument(
@@ -253,13 +266,8 @@ def main() -> None:
         run_exercises([], reset=True)
         return
 
-    if numbers == ["status"]:
-        show_status(engine)
-        engine.dispose()
-        return
-
     if arguments.reset and numbers == list(EXERCISES):
-        print("完整重放：重置数据库后按 01 ～ 18 执行")
+        print(f"完整重放：重置数据库后按 01 ～ {max(EXERCISES):02d} 执行")
 
     run_exercises(numbers, reset=arguments.reset)
 

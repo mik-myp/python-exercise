@@ -8,14 +8,18 @@
 - 你已经接触过 Core、ORM、Session、SQLite 与 PostgreSQL（阶段1 成果），但仍处于逐步巩固期。
 - 每个新概念先解释，再进入脚本；不默认你已掌握任何未在本讲义讲过的内容。
 
-## 从零重放
+## 统一运行入口
 
 ```bash
 cd sqlalchemy-exercise/unit-2
-uv run python 00_reset_database.py
+
+uv run python run_exercise.py list       # 查看可用脚本
+uv run python run_exercise.py 1-20       # 日常连续学习，保留已有数据
+uv run python run_exercise.py 1-20 --reset  # 从零完整重放
+uv run python run_exercise.py status     # 查看脚本依赖状态
 ```
 
-需要从零重放基线时运行一次 `00`（会删除阶段2 练习表）；日常学习按当前模块讲义的"目标文件"与脚本指引进行，不一次性跑完所有编号脚本。
+`run_exercise.py` 负责登记脚本依赖、检查前置状态并在需要时准备数据。日常运行**不重置数据库**；只有明确要完整重放时才加 `--reset`，它会删除阶段2练习表，不用于真实数据。
 
 ## 学习主线
 

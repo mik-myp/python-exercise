@@ -1,6 +1,6 @@
 # ADR 0002：路线重规划——目标扩为含单 Agent 的 AI 应用，求职项目改为个人数据中枢 + 问答 Agent，Java 定位待定
 
-- 状态：部分决策被 [ADR 0003](0003-sqlalchemy-parallel-with-sql-rebuild.md) 与 [ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 修订（其余已采纳决策继续有效）
+- 状态：路线规划被 [ADR 0011](0011-route-replan-2.md) 取代，后续见 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md)；岗位目标与 Java 待定保留，其余历史决策不再作为现行路线依据
 - 日期：2026-10-30
 - 决策者：学习者（通过逐题提问逐条确认）
 - 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[术语表](../../GLOSSARY.md)

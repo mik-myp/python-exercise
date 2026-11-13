@@ -1,6 +1,6 @@
 # ADR 0004：SQLAlchemy 重定——三阶段取代“三卷”，视频/教程为主资料，讲义先大纲随带写细化
 
-- 状态：已采纳（Accepted）；讲义生成方式与阶段3名称由 [ADR 0008](0008-sqlalchemy-handout-rebuild-by-stage.md) 修订
+- 状态：部分有效；讲义生成方式与阶段3名称由 [ADR 0008](0008-sqlalchemy-handout-rebuild-by-stage.md) 修订，async 前置时点由 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md) 修订为阶段3模块02内的先用前学
 - 日期：2026-11-03
 - 决策者：学习者（通过访谈逐条确认）
 - 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)、[学习资源候选](../../学习资源候选.md)

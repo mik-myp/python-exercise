@@ -6,16 +6,17 @@
 |---|---|---|---|
 | [0001](0001-python-first-production-portfolio-before-java.md) | 先完成 Python 生产级求职作品，再启动 Java | 作品顺序被 0011 取代 | 2026-10-28 |
 | [0002](0002-route-replan-agent-personal-hub-java-pending.md) | 路线重规划：单 Agent 入主线、求职项目改为个人数据中枢 + 问答 Agent、Java 定位待定 | 路线规划被 0011 取代；Java 待定与岗位目标保留 | 2026-10-30 |
-| [0003](0003-sqlalchemy-parallel-with-sql-rebuild.md) | SQLAlchemy 与 SQL 重建并行，SQL 每日一个未完成单元 | SQL 顺序被 0009 修订，术语随 0004 调整 | 2026-11-02 |
-| [0004](0004-sqlalchemy-stages-and-video-first.md) | SQLAlchemy 改三阶段、视频/教程为主线、讲义先大纲随带写细化 | 讲义生成方式与阶段3名称被 0008 修订，其余有效 | 2026-11-03 |
-| [0005](0005-doc-architecture-single-source.md) | 文档架构重组：单一事实源与最小文档集 | 已采纳（M2 知识边界被 0009 修订） | 2026-11-03 |
+| [0003](0003-sqlalchemy-parallel-with-sql-rebuild.md) | SQLAlchemy 与 SQL 重建并行，SQL 每日一个未完成单元 | SQL 顺序被 0009 修订，术语随 0004 调整，③层与 S1 结清点被 0013 修订 | 2026-11-02 |
+| [0004](0004-sqlalchemy-stages-and-video-first.md) | SQLAlchemy 改三阶段、视频/教程为主线、讲义先大纲随带写细化 | 讲义生成方式与阶段3名称被 0008 修订，async 前置时点被 0013 修订 | 2026-11-03 |
+| [0005](0005-doc-architecture-single-source.md) | 文档架构重组：单一事实源与最小文档集 | 已采纳（M2 知识边界被 0009 修订，验收名称被 0013 修订） | 2026-11-03 |
 | [0006](0006-sqlalchemy-handout-unit-level-detail.md) | SQLAlchemy 讲义单元级详写、带写与讲义同回合落定 | 被 0008 取代 | 2026-11-03 |
 | [0007](0007-sqlalchemy-split-mainline-core-orm.md) | SQLAlchemy 主线拆分：视频 M2-08 承担 Core 段，ORM 段以官方教程 + M2-09 为主线 | 已采纳（固定单元映射被 0008 修订，后续演进见 0010） | 2026-11-03 |
-| [0008](0008-sqlalchemy-handout-rebuild-by-stage.md) | SQLAlchemy 全量大纲与分阶段讲义重建 | 单阶段集中长文组织被 0010 取代，其余有效 | 2026-11-03 |
+| [0008](0008-sqlalchemy-handout-rebuild-by-stage.md) | SQLAlchemy 全量大纲与分阶段讲义重建 | 单阶段集中长文组织被 0010 取代，三层验收被 0013 修订，其余按后继记录执行 | 2026-11-03 |
 | [0009](0009-sql-practice-order-and-doc-boundaries.md) | SQL 练习顺序补正与知识文档边界 | 决策3（归档保留）被 0012 取代，其余有效 | 2026-11-03 |
 | [0010](0010-sqlalchemy-stage1-problem-modules.md) | SQLAlchemy 阶段1改为问题驱动模块 | 已采纳 | 2026-11-09 |
-| [0011](0011-route-replan-2.md) | 学习路线整体重规划 2.0：S 系列取代 M 系列、求职项目不预设、学习期零测试、资源阶段前重选、AI 原生优先 | 已采纳（取代 0001 作品顺序与 0002 路线规划部分） | 2026-11-10 |
+| [0011](0011-route-replan-2.md) | 学习路线整体重规划 2.0：S 系列取代 M 系列、求职项目不预设、学习期零测试、资源阶段前重选、AI 原生优先 | 部分被 0013 修订；S 系列、D1/D4～D6 与原生优先方向保留 | 2026-11-10 |
 | [0012](0012-delete-not-archive.md) | 重构产物直接删除，不再归档 | 已采纳（取代 0009 决策3） | 2026-11-10 |
+| [0013](0013-route-prerequisites-and-two-layer-acceptance.md) | 路线 2.1：两层验收、知识前置、AI 工程衔接与求职准备 | 已采纳（修订 0011 的验收、D2/D7～D9 与执行顺序） | 2026-11-13 |
 
 ## 什么时候写 ADR
 

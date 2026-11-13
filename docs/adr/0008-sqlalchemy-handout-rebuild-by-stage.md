@@ -1,6 +1,6 @@
 # ADR 0008：SQLAlchemy 全量大纲与分阶段讲义重建
 
-- 状态：被 [ADR 0010](0010-sqlalchemy-stage1-problem-modules.md) 取代
+- 状态：单阶段集中长文与线性单元组织被 [ADR 0010](0010-sqlalchemy-stage1-problem-modules.md) 取代；三层验收表述被 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md) 修订，其余历史决策按后继记录执行
 - 日期：2026-11-03
 - 决策者：学习者（通过访谈逐条确认）
 - 相关文档：[SQLAlchemy 学习大纲](../../sqlalchemy-exercise/学习过程.md)、[规范](../../规范.md)、[术语表](../../GLOSSARY.md)、[学习背景](../../学习背景.md)

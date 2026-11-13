@@ -1,6 +1,6 @@
 # Python 与 AI 应用学习练习
 
-最近更新：2026-11-11
+最近更新：2026-11-13
 
 记录从 Python、FastAPI、Pydantic 和 SQL，到 API 优先的 AI 应用开发学习过程。当前已确认的进度见[学习背景](学习背景.md)，后续阶段见[学习路线](学习路线.md)。`TODO(ROOT-RENAME)`：后续把根目录 `python-exercise` 重命名为 `full-stack-ai` 前，先检查 Git、IDE、脚本和文档链接；见[TODO 清单](TODO.md)。
 
@@ -8,7 +8,7 @@
 
 | 文档 | 唯一职责 |
 |---|---|
-| [学习路线](学习路线.md) | 阶段、卷、实践目标、主资料和前进条件；L1～L4 阶梯与三层验收的唯一定义 |
+| [学习路线](学习路线.md) | 阶段、卷、实践目标、主资料和前进条件；L1～L4 阶梯与①②两层验收的唯一定义 |
 | [学习背景](学习背景.md) | 当前进度、当前焦点、未决问题与学习偏好 |
 | [资料整理与练习检查规范](规范.md) | 资料整理、练习检查、资源与知识全景维护、文档维护的操作规则 |
 | [学习资源候选](学习资源候选.md) | 阶段主资料的调研、选择与版本核对流程 |
@@ -39,6 +39,7 @@
 | Python 3.13、`uv` | Python 示例、Pydantic 与 FastAPI 项目 |
 | Node.js、pnpm、Vite+ | `fastapi-exercise/frontend` |
 | `sqlite3` | CS50 SQL 的 SQLite 周次、练习与自测 |
+| PostgreSQL | SQLAlchemy 阶段2起的学习、ORM 接入与后续项目载体 |
 
 常用入口：
 

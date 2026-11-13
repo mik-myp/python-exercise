@@ -1,8 +1,8 @@
 # Java AI 应用开发学习路线（待定）
 
-最近更新：2026-11-11
+最近更新：2026-11-13
 
-> 本文是待定占位。按[路线 2.0](学习路线.md)和 [ADR 0011](docs/adr/0011-route-replan-2.md)，S9 完成后再决定 Java 定位，见 `TODO(JAVA-DECISION)`（[TODO 清单](TODO.md)）。
+> 本文是待定占位。按[路线 2.1](学习路线.md)和 [ADR 0013](docs/adr/0013-route-prerequisites-and-two-layer-acceptance.md)，S9 完成后、进入 S10 时决定 Java 定位，见 `TODO(JAVA-DECISION)`（[TODO 清单](TODO.md)）。
 
 ## 已确定的事实
 
@@ -11,7 +11,7 @@
 
 ## 决策触发点
 
-Python 主线与 S9 立项完成后，按当时市场、精力与兴趣三选一：
+Python 主线与 S9 立项完成后、进入 S10 时，按当时市场、精力与兴趣三选一：
 
 1. **对照层**：用 Spring Boot 轻量复刻业务，向面试官解释"Java 业务 + Python AI"架构（原 ADR 0001 的定位）。
 2. **第二就业技能**：加长加深 Java 路线（完整 Spring Boot 项目 + JVM/并发/中间件基础），作品包质量要能顶 Java 后端岗。

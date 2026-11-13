@@ -1,6 +1,10 @@
 # 一页 · 我的阅读空间
 
+最近更新：2026-11-13
+
 基于 `../backend/memory` 的中文个人书架，使用 React、TypeScript、Ant Design、Tailwind、Axios 与 Vite+。
+
+当前只代表旧内存版书单演示。S3 模型重设计后允许暂时失效，不作为 S3 或 SQLAlchemy 阶段3的验收内容；S7 将基于稳定 AI API 单独完成最小流式对话与审批界面。
 
 协作约定见 [AGENTS.md](AGENTS.md)，Vite+ 工具链说明见 [VITE-PLUS.md](VITE-PLUS.md)，实施计划见 [docs/plans/2026-10-15-books-frontend.md](docs/plans/2026-10-15-books-frontend.md)。
 

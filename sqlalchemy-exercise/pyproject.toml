@@ -3,7 +3,7 @@ name = "sqlalchemy-exercise"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "dotenv>=0.9.9",
+    "python-dotenv>=1.2.4",
     "psycopg[binary]>=3.3",
     "sqlalchemy>=2.1.6",
 ]

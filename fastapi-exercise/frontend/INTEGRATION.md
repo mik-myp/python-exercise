@@ -13,7 +13,30 @@
 - **v1 · 内存版**：调用 v1，明确提示服务重启会清空该版本数据。
 - **v2 · 数据库版**：调用 v2，显示持久化版本的附加能力。
 
-不默认决定必须改造还是替换旧前端；后续前端对话按确认后的产品需求、现有文件状态和用户指示判断。前端设计和组件技术由该对话依据实际项目确定。
+前端尚未实现，后续根据确认后的产品需求从零实现。视觉设计在前端任务中确定。
+
+## 已确认的技术选型
+
+| 部分 | 选型 | 用途 |
+|---|---|---|
+| 构建与工具链 | [Vite+](https://viteplus.dev/) | 项目构建、开发、格式与 lint 等工具入口 |
+| 组件与图标 | [Ant Design](https://ant.design/) + Ant Design Icons | 表单、弹窗、反馈等组件与图标 |
+| 样式 | [Tailwind CSS](https://tailwindcss.com/) | 布局、间距和响应式样式 |
+| 界面与语言 | [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) | 构建界面、约束 v1/v2 请求与响应类型 |
+| 包管理 | [pnpm](https://pnpm.io/) | 管理依赖；配合 Vite+ 使用 |
+| 路由 | [React Router](https://reactrouter.com/) | 登录、书架、详情等页面导航 |
+| HTTP 请求 | [Axios](https://axios-http.com/) | 请求地址、Bearer token、错误及请求取消 |
+| 服务端数据 | [TanStack Query](https://tanstack.com/query/latest) | 管理书架和标签的加载、缓存与刷新 |
+| 客户端状态 | React Context + Hooks | 管理当前版本、数据来源和登录状态 |
+| 表单 | Ant Design Form | 注册、登录、书本和标签表单 |
+| 接口模拟 | [MSW](https://mswjs.io/) | 后端尚未完成时模拟 v1/v2 接口 |
+| Node.js | [Node.js 26 LTS](https://nodejs.org/en/about/previous-releases) | 开发运行环境 |
+
+创建项目前重新核对 Node.js、Vite+、React 及依赖版本的兼容性，再锁定具体版本；尚未安装项目依赖。首次使用 Vite+ 创建项目时保留本目录已有文档，不覆盖。
+
+Ant Design 负责交互组件，Tailwind CSS 负责页面布局与样式；两者的样式层级和 Tailwind 的基础重置在实现时按 [Ant Design 官方兼容说明](https://ant.design/docs/react/compatible-style/)与实际版本配置并核对。当前不单独引入 Zustand、Redux 或 React Hook Form。
+
+TanStack Query 的缓存键必须区分 `v1/v2`、`mock/real` 和相关用户身份；切换及退出时正确处理对应缓存，避免跨用户或跨版本展示。请求取消使用查询函数提供的 `AbortSignal` 并传给 Axios；完成切换后仍须防止过期响应覆盖当前界面。TanStack Query 的查询重试应结合错误类型配置：认证与输入错误不能盲目重试；登录、创建和删除等写操作不要配置无条件自动重试。参见[查询取消](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation)、[默认行为](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)与 [Axios 取消](https://axios-http.com/docs/cancellation)。
 
 ## 2. 两个独立维度：版本与数据来源
 

@@ -37,7 +37,7 @@
 | 工具 | 用途 |
 |---|---|
 | Python 3.13、`uv` | Python 示例、Pydantic 与 FastAPI 项目 |
-| Node.js、pnpm、Vite+ | `fastapi-exercise/frontend` |
+| 前端工具链 | 已确认选型，见[前端交接](fastapi-exercise/frontend/INTEGRATION.md) |
 | `sqlite3` | CS50 SQL 的 SQLite 周次、练习与自测 |
 | PostgreSQL | SQLAlchemy 阶段2起的学习、ORM 接入与后续项目载体 |
 
@@ -54,10 +54,7 @@ cd pydantic-exercise
 uv sync
 # 练习入口和运行方式见本目录 README.md
 
-# 前端
-cd fastapi-exercise/frontend
-vp install
-vp dev
+# 前端代码与项目配置尚未创建，暂不可启动；见 frontend/README.md
 ```
 
 各 SQL 周次的运行前提、数据重建和自测方式见对应周入口 `README.md` 中的 `practice/README.md` 或 `psets/README.md`。Week 6 的 MySQL、PostgreSQL 任务需要相应数据库环境，不能直接使用 SQLite 结果代替。

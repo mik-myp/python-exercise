@@ -1,73 +1,13 @@
-# 一页 · 我的阅读空间
+# Memory 书架前端
 
 最近更新：2026-11-16
 
-旧版中文个人书架前端，使用 React、TypeScript、Ant Design、Tailwind、Axios 与 Vite+。
+前端尚未实现，当前保留 v1/v2 的协作与交接文档。后续由 AI 在学习者自行开启的对话中按已确认的两版接口从零实现前端；已确认的技术选型见[前端交接](INTEGRATION.md)。
 
-当前代码仍对应已清空的旧内存版接口，后端暂不可用。新版前端由 AI 在学习者自行开启的对话中按[两版设计](../DESIGN.md)和[前端交接](INTEGRATION.md)实现；新契约的前端适配与联调尚未完成。
+## 文档入口
 
-协作约定见 [AGENTS.md](AGENTS.md)，Vite+ 工具链说明见 [VITE-PLUS.md](VITE-PLUS.md)，旧演示的实施记录见 [docs/plans/2026-10-15-books-frontend.md](docs/plans/2026-10-15-books-frontend.md)。
+- [前端协作约定](AGENTS.md)：前端任务的协作与验证方式。
+- [前端交接与版本切换](INTEGRATION.md)：v1/v2 契约、mock 与真实接口切换、会话隔离及交接文本。
+- [Memory 总体设计](../DESIGN.md)：两版后端的业务范围和接口文档入口。
 
-## 启动
-
-在前端目录运行：
-
-```bash
-cd fastapi-exercise/frontend
-vp install
-vp dev
-```
-
-访问终端显示的地址，通常为 `http://localhost:5173`。当前只能启动旧前端，旧后端已经清空，因此登录与书架功能暂时无法联调。
-
-## 旧版功能
-
-- 用户注册、登录、当前用户和退出登录；接口返回 401 时提示重新登录。
-- 阅读概览：全部、想读、在读、已读统计，以及在读书本入口。
-- 个人书架：添加、详情、编辑、切换状态和确认删除。
-- 按书名、作者搜索；按阅读状态筛选。
-- 加载、空书架、无搜索结果、网络故障和接口错误提示。
-- 适配桌面与手机。书封是根据书名生成的文字样式，不代表真实封面。
-
-## 旧版接口配置
-
-现有 `src/utils/request.ts` 导出 Axios 实例，默认 `baseURL` 为 `/api`，超时 10 秒。开发服务器将 `/api` 转发到 `http://127.0.0.1:8000` 并去除前缀；该目标的旧后端已清空。
-
-可将 `.env.example` 复制为 `.env.local`，设置 `VITE_API_BASE_URL`。修改环境变量后重启开发服务器。若改用其他后端端口，同步修改 `vite.config.ts` 的 `server.proxy` 目标。
-
-| 接口             | 请求方式             | 用途               |
-| ---------------- | -------------------- | ------------------ |
-| `/health`        | GET                  | 登录页连接状态     |
-| `/user/register` | POST JSON            | 注册               |
-| `/user/login`    | POST 表单编码        | 登录               |
-| `/user/me`       | GET Bearer token     | 当前用户           |
-| `/books/`        | GET / POST           | 图书列表 / 创建    |
-| `/books/{id}`    | GET / PATCH / DELETE | 详情 / 更新 / 删除 |
-
-书本状态为 `want`、`reading`、`finished`；页面显示为想读、在读、已读。搜索和筛选在前端进行，不向后端发送未支持的查询参数。删除成功为 204 空响应。
-
-## 目录
-
-```text
-src/
-  api/           # 用户与图书接口
-  components/    # 登录保护、书封、图书表单和详情
-  context/       # 共享状态类型与 hooks
-  providers/     # 登录状态、书单状态
-  pages/         # 登录注册、概览、我的书架
-  layout/        # 导航与整体布局
-  router/        # 页面路由
-  types/         # 接口数据类型
-  utils/         # Axios、错误解析、凭证与状态标签
-```
-
-## 检查与构建
-
-```bash
-vp check
-vp run build
-```
-
-当前未添加测试框架或自动化测试。
-
-生产部署时，将 `dist` 部署到静态服务器，并为 `/api` 配置到后端的反向代理；页面路由需回退到 `index.html`。也可在构建时指定允许跨域的后端地址。Vite 开发代理配置不会写进构建产物。
+实际学习进度见[学习背景](../../学习背景.md)。项目的运行方法应在实现时按实际工具链补充。

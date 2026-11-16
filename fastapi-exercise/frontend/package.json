@@ -1,0 +1,44 @@
+{
+  "name": "memory-bookshelf-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "tsc -b && vp build",
+    "preview": "vp preview",
+    "check": "vp check"
+  },
+  "dependencies": {
+    "@ant-design/cssinjs": "^2.0.0",
+    "@ant-design/icons": "^6.1.0",
+    "@tanstack/react-query": "^5.107.1",
+    "antd": "^6.7.0",
+    "axios": "^1.21.1",
+    "dayjs": "^1.11.19",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "msw": "^2.15.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~5.9.3",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@11.15.1",
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
+  }
+}

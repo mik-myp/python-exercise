@@ -1,43 +1,14 @@
-# Memory：个人书单后端练习
+# Memory：内存版书架后端练习
 
-这是学习者自行实现的 FastAPI 内存版个人书单后端，用于练习注册、登录、JWT 认证、书本 CRUD、用户归属和 PATCH 部分更新。数据只保存在当前 Python 进程内，服务重启后清空。
+最近更新：2026-11-16
 
-[项目协作约定](AGENTS.md)是当前协作与检查入口，[错题速查](MISTAKES.md)只提供历史案例导航。`../memory-plus/` 是 AI 参考实现，不用于替代本目录中的自主练习。
+本目录是学习者从零实现 FastAPI 内存版 v1 的位置。接口和模型以[内存版设计](DESIGN.md)及[共同接口契约](../API.md)为准；实际学习进度见[学习背景](../../../学习背景.md)。
 
-## 启动
+当前已清空旧业务代码，保留环境配置和学习文档；**应用入口和接口尚待学习者实现，暂时不能启动后端**。设计是目标，不代表接口已经运行或通过验收。
 
-在 `fastapi-exercise/backend/memory` 目录运行：
+## 目录入口
 
-```bash
-uv sync
-uv run uvicorn main:app --reload --host 127.0.0.1 --port 8000
-```
+- [项目协作约定](AGENTS.md)：学习者与 AI 的分工及检查方式。
+- `pyproject.toml`、`uv.lock`、`.python-version`：保留的 Python 环境配置。
 
-接口文档：<http://127.0.0.1:8000/docs>
-
-## 接口
-
-| 方法 | 路径 | 认证 | 用途 |
-|---|---|---|---|
-| `GET` | `/health` | 否 | 健康检查 |
-| `POST` | `/user/register` | 否 | 注册 |
-| `POST` | `/user/login` | 否 | 表单登录并取得 Bearer token |
-| `GET` | `/user/me` | 是 | 当前用户 |
-| `GET` | `/books/` | 是 | 当前用户书单 |
-| `POST` | `/books/` | 是 | 创建书本 |
-| `GET` | `/books/{book_id}` | 是 | 查询自己的书本 |
-| `PATCH` | `/books/{book_id}` | 是 | 部分更新 |
-| `DELETE` | `/books/{book_id}` | 是 | 删除书本，成功返回 204 |
-
-## 代码结构
-
-| 路径 | 内容 |
-|---|---|
-| `main.py` | 应用入口与路由挂载 |
-| `model/user.py` | 用户输入、存储、公开模型与令牌模型 |
-| `model/book.py` | 书本创建、更新、存储与公开模型 |
-| `router/user.py` | 注册、登录、JWT 与当前用户依赖 |
-| `router/book.py` | 书本 CRUD 与当前用户归属 |
-| `mistakes/` | 按主题保留的错误现场、修正与概念说明 |
-
-测试与手动观察的约定见[项目协作约定](AGENTS.md)。代码是否运行、接口行为如何，应以实际执行记录为准。
+学习中需要准备依赖时，在本目录运行 `uv sync`；应用入口由学习者后续创建。目标接口地址见[共同接口契约](../API.md)。

@@ -1,28 +1,16 @@
-# Memory SQLAlchemy：书单后端 ORM 化练习
+# Memory SQLAlchemy：数据库版书架后端练习
 
-最近更新：2026-11-11
+最近更新：2026-11-16
 
-这里是 S2 阶段3的 ORM 化练习位置。在 S3 完成 `memory` 重做后，以重做成果为起点，把内存存储换成 SQLAlchemy 持久化。当前只有脚手架和模型设计。
+本目录是 S2 阶段3由学习者从零实现数据库版 v2 的位置。S3 内存版 v1 完成后，以其学习成果为基础接入 SQLAlchemy，并按[数据库版设计](DESIGN.md)与[共同接口契约](../API.md)实现功能。当前实际进度见[学习背景](../../../学习背景.md)。
 
-字段、约束、关系和验收场景见[模型与练习设计](DESIGN.md)；本目录的协作约定见[AGENTS.md](AGENTS.md)。
+当前已清空旧业务代码和脚手架，保留环境配置与设计文档；**应用入口和接口尚待学习者实现，暂时不能启动后端**。设计是目标，不代表接口已经运行或通过验收。
 
-当前实现进度以根目录[学习背景](../../../学习背景.md)为准。
+## 目录入口
 
-本目录属于[学习路线](../../../学习路线.md) S2（SQLAlchemy 三阶段）。S2 阶段3 起把书单接口迁到 ORM；阶段1、阶段2 的动手练习以 `sqlalchemy-exercise/` 的独立脚本为主。
+- [项目协作约定](AGENTS.md)：学习者与 AI 的分工及检查方式。
+- [SQLAlchemy 阶段3大纲](../../../sqlalchemy-exercise/阶段3.md)：模块顺序与前置知识。
+- [内存版练习](../memory/README.md)：S3 的 v1 学习位置。
+- `pyproject.toml`、`uv.lock`、`.python-version`：保留的 Python 环境配置。
 
-## 与 S2 三阶段的关系
-
-S2 阶段1和阶段2在 [`sqlalchemy-exercise/`](../../../sqlalchemy-exercise/README.md) 使用独立脚本。阶段3在本目录实现 ORM 模型并接入 FastAPI 路由与 Session，模块顺序见[阶段3大纲](../../../sqlalchemy-exercise/阶段3.md)。
-
-## 启动
-
-```bash
-cd fastapi-exercise/backend/memory-sqlalchemy
-uv sync
-uv run uvicorn main:app --reload --host 127.0.0.1 --port 8000
-```
-
-## 参考
-
-- [学习路线 · S2](../../../学习路线.md)
-- 内存版练习：[memory](../memory/README.md)；AI 参考实现：[memory-plus](../memory-plus/README.md)
+学习中需要准备依赖时，在本目录运行 `uv sync`；应用入口由学习者后续创建。目标接口地址见[共同接口契约](../API.md)。

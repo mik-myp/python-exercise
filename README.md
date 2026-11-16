@@ -25,7 +25,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[memory](fastapi-exercise/backend/memory/README.md) 由学习者实现，[memory-plus](fastapi-exercise/backend/memory-plus/README.md) 为 AI 参考，[memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 为 S2 阶段3 的 ORM 化练习位置（当前为脚手架，模型设计已准备） |
+| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[两版设计](fastapi-exercise/DESIGN.md)已确认，学习者将在 [memory](fastapi-exercise/backend/memory/README.md) 和 [memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 从零实现两版后端 |
 | [pydantic-exercise](pydantic-exercise/README.md) | Pydantic 学习与练习 |
 | [sql-exercise](sql-exercise/cs50-sql/README.md) | CS50 SQL 全周次资料入口：笔记、课堂源码、官方作业与持续练习 |
 | [sqlalchemy-exercise](sqlalchemy-exercise/README.md) | SQLAlchemy 2.x 三阶段完整大纲、分阶段学习讲义与动手脚本 |
@@ -44,19 +44,10 @@
 常用入口：
 
 ```bash
-# 学习者实现的内存版后端
+# 内存版后端练习（业务代码待学习者从零实现）
 cd fastapi-exercise/backend/memory
 uv sync
-uv run uvicorn main:app --reload --host 127.0.0.1 --port 8000
-
-# AI 参考实现
-cd fastapi-exercise/backend/memory-plus
-uv sync
-uv run uvicorn app.main:app --reload
-
-# S2 阶段3 ORM 化练习位置（当前为脚手架）
-cd fastapi-exercise/backend/memory-sqlalchemy
-uv sync
+# 应用入口尚未创建，暂不可启动
 
 # Pydantic 练习
 cd pydantic-exercise
@@ -70,3 +61,5 @@ vp dev
 ```
 
 各 SQL 周次的运行前提、数据重建和自测方式见对应周入口 `README.md` 中的 `practice/README.md` 或 `psets/README.md`。Week 6 的 MySQL、PostgreSQL 任务需要相应数据库环境，不能直接使用 SQLite 结果代替。
+
+数据库版练习入口及环境配置见 [memory-sqlalchemy README](fastapi-exercise/backend/memory-sqlalchemy/README.md)。

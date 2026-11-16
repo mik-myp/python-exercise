@@ -1,6 +1,6 @@
 # 跨阶段 TODO 清单
 
-最近更新：2026-11-13（路线 2.1：补齐模型、JD、部署、评估与容器化触发点，见 [ADR 0013](docs/adr/0013-route-prerequisites-and-two-layer-acceptance.md)）
+最近更新：2026-11-16（移除已取消的 Memory 错题整理事项）
 
 本文集中登记路线设计、知识全景和项目中**已明确后置、等待触发或等待学习者提供信息**的事项。`TODO(ID)` 是文档标记，不是学习完成状态；实际学习进度仍以[学习背景](学习背景.md)为准。
 
@@ -13,7 +13,6 @@
 - 路线、知识全景或项目文档中如出现 `TODO(ID)`，必须能回到本文找到触发条件、当前状态和执行说明。
 - `TODO(ID)` 表示待处理；完成后将本文对应状态改为 `已完成：YYYY-MM-DD`，并在原文位置改为 `DONE(ID)` 或删除内联标记，同时按项目约定更新[学习背景](学习背景.md)。
 - `DONE(ID)` 只表示该后置事项已执行，不自动代表学习者已掌握相关内容。
-- `TODO(MEMORY-MISTAKES-TRIM)`（条件触发）：S3 memory 重做时，或错题记录影响查阅时，按“仍有复习价值”整理 `fastapi-exercise/backend/memory/mistakes/` 与速查入口。
 - 官方作答模板中的裸 `TODO` 是学习者待填写的题目占位符，不是本项目登记事项；不要改成 `TODO(ID)`，也不因本清单规则改写官方模板。
 
 内联标记不要只删不记；如果该行已经没有后续作用，可以整行删除，但要在本文状态列留下 `已完成` 记录。
@@ -68,3 +67,7 @@
 - `TODO(API-SNAPSHOT-M3)`～`TODO(API-SNAPSHOT-M6)`（版本快照 → 并入各 `TODO(RESOURCE-S*)`）
 - `TODO(WORKFLOW-STATE-DESIGN)`、`TODO(EVALUATION-SCHEMA)`（→ 并入 S7 / S6 启动前事项）
 - 旧 `RAG-*`、`KNOWLEDGE-*`、`RESOURCE-*` 条目（资源池正文已删，见 `学习资源候选.md`）
+
+## 六、其他已取消事项
+
+- `MEMORY-MISTAKES-TRIM`：2026-11-16 按学习者要求取消；Memory 旧错题资料已删除，后续检查结论留在对话中。

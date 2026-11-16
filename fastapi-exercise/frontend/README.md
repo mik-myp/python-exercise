@@ -1,23 +1,16 @@
 # 一页 · 我的阅读空间
 
-最近更新：2026-11-13
+最近更新：2026-11-16
 
-基于 `../backend/memory` 的中文个人书架，使用 React、TypeScript、Ant Design、Tailwind、Axios 与 Vite+。
+旧版中文个人书架前端，使用 React、TypeScript、Ant Design、Tailwind、Axios 与 Vite+。
 
-当前只代表旧内存版书单演示。S3 模型重设计后允许暂时失效，不作为 S3 或 SQLAlchemy 阶段3的验收内容；S7 将基于稳定 AI API 单独完成最小流式对话与审批界面。
+当前代码仍对应已清空的旧内存版接口，后端暂不可用。新版前端由 AI 在学习者自行开启的对话中按[两版设计](../DESIGN.md)和[前端交接](INTEGRATION.md)实现；新契约的前端适配与联调尚未完成。
 
-协作约定见 [AGENTS.md](AGENTS.md)，Vite+ 工具链说明见 [VITE-PLUS.md](VITE-PLUS.md)，实施计划见 [docs/plans/2026-10-15-books-frontend.md](docs/plans/2026-10-15-books-frontend.md)。
+协作约定见 [AGENTS.md](AGENTS.md)，Vite+ 工具链说明见 [VITE-PLUS.md](VITE-PLUS.md)，旧演示的实施记录见 [docs/plans/2026-10-15-books-frontend.md](docs/plans/2026-10-15-books-frontend.md)。
 
 ## 启动
 
-在后端目录运行：
-
-```bash
-cd fastapi-exercise/backend/memory
-uv run uvicorn main:app --reload --host 127.0.0.1 --port 8000
-```
-
-另开终端，在前端目录运行：
+在前端目录运行：
 
 ```bash
 cd fastapi-exercise/frontend
@@ -25,9 +18,9 @@ vp install
 vp dev
 ```
 
-访问终端显示的地址，通常为 `http://localhost:5173`。先注册账号，再登录使用。后端使用内存存储，重启后账号和书单会清空；重新注册即可。登录凭证默认有效 30 分钟，刷新页面时会通过 `/user/me` 确认登录状态。
+访问终端显示的地址，通常为 `http://localhost:5173`。当前只能启动旧前端，旧后端已经清空，因此登录与书架功能暂时无法联调。
 
-## 功能
+## 旧版功能
 
 - 用户注册、登录、当前用户和退出登录；接口返回 401 时提示重新登录。
 - 阅读概览：全部、想读、在读、已读统计，以及在读书本入口。
@@ -36,9 +29,9 @@ vp dev
 - 加载、空书架、无搜索结果、网络故障和接口错误提示。
 - 适配桌面与手机。书封是根据书名生成的文字样式，不代表真实封面。
 
-## 接口配置
+## 旧版接口配置
 
-`src/utils/request.ts` 导出 Axios 实例，默认 `baseURL` 为 `/api`，超时 10 秒。开发服务器将 `/api` 转发到 `http://127.0.0.1:8000` 并去除前缀，因此无需修改后端 CORS 配置。
+现有 `src/utils/request.ts` 导出 Axios 实例，默认 `baseURL` 为 `/api`，超时 10 秒。开发服务器将 `/api` 转发到 `http://127.0.0.1:8000` 并去除前缀；该目标的旧后端已清空。
 
 可将 `.env.example` 复制为 `.env.local`，设置 `VITE_API_BASE_URL`。修改环境变量后重启开发服务器。若改用其他后端端口，同步修改 `vite.config.ts` 的 `server.proxy` 目标。
 

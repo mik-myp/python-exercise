@@ -1,6 +1,6 @@
 # Python 与 AI 应用学习练习
 
-最近更新：2026-11-13
+最近更新：2026-11-16
 
 记录从 Python、FastAPI、Pydantic 和 SQL，到 API 优先的 AI 应用开发学习过程。当前已确认的进度见[学习背景](学习背景.md)，后续阶段见[学习路线](学习路线.md)。`TODO(ROOT-RENAME)`：后续把根目录 `python-exercise` 重命名为 `full-stack-ai` 前，先检查 Git、IDE、脚本和文档链接；见[TODO 清单](TODO.md)。
 
@@ -61,7 +61,7 @@ uv sync
 # Pydantic 练习
 cd pydantic-exercise
 uv sync
-uv run python exercise/01_basemodel.py
+# 练习入口和运行方式见本目录 README.md
 
 # 前端
 cd fastapi-exercise/frontend

@@ -1,8 +1,12 @@
 # Pydantic 学习与练习
 
-这里保存 Pydantic v2 的基础示例、三组带内置检查的练习和参考实现，重点覆盖模型校验、字段约束、嵌套模型、验证器、序列化、`TypeAdapter`、`validate_call` 与 Pydantic dataclass。
+最近更新：2026-11-16
 
-资料存在或参考答案可运行，不代表学习者已经完成练习或掌握对应内容；实际学习进度以根目录[学习背景](../学习背景.md)为准。
+这里保存 Pydantic v2 的书架场景复习笔记和作答，内容涵盖模型校验、字段约束、嵌套模型、序列化与部分更新。
+
+资料存在不代表学习者已经完成练习或掌握对应内容；实际学习进度以根目录[学习背景](../学习背景.md)为准。
+
+书架复习见下表 01～12 的笔记和作答。实际学习进度与阶段安排分别见根目录的[学习背景](../学习背景.md)和[学习路线](../学习路线.md)。
 
 ## 环境
 
@@ -15,30 +19,17 @@ uv sync
 
 | 路径 | 用途 |
 |---|---|
-| `base.py` | `BaseModel`、默认值、序列化和校验错误 |
-| `base-field.py` | 字段约束、验证器、计算字段和敏感类型 |
-| `base-nesting.py` | 嵌套模型、列表字段和结构化数据 |
-| `exercise/01_basemodel.py` | 基础模型、默认值、序列化与嵌套练习 |
-| `exercise/02_fields_validators.py` | 字段约束、自定义验证与额外字段限制 |
-| `exercise/03_typeadapter_and_more.py` | `TypeAdapter`、函数校验、dataclass 与 LLM JSON 示例 |
-| `solutions/` | 与三组练习对应的参考实现 |
+| [书架复习 01：必填、默认值与可空](笔记/01-必填默认值与可空.md) | 书架场景新题和相应讲解；作答在 `exercise/01_bookshelf_create.py` |
+| [书架复习 02：字段范围约束](笔记/02-字段范围约束.md) | 为书架评分添加范围限制；作答在 `exercise/02_bookshelf_rating.py` |
+| [书架复习 03：限定阅读状态](笔记/03-限定阅读状态.md) | 限定书架状态的允许值；作答在 `exercise/03_bookshelf_status.py` |
+| [书架复习 04：字符串清理与长度](笔记/04-字符串清理与长度.md) | 清理并限制个人标签名；作答在 `exercise/04_tag_create.py` |
+| [书架复习 05：用户输入与公开输出](笔记/05-用户输入与公开输出.md) | 区分用户创建输入和公开输出；作答在 `exercise/05_user_models.py` |
+| [书架复习 06：书目和标签的嵌套输出](笔记/06-书架嵌套输出.md) | 用嵌套模型表示公开书架记录；作答在 `exercise/06_bookshelf_public.py` |
+| [书架复习 07：区分未提交与空值](笔记/07-区分未提交与空值.md) | 观察评分更新中省略字段与显式清空的区别；作答在 `exercise/07_bookshelf_update.py` |
+| [书架复习 08：把评分更新合并到记录](笔记/08-合并评分更新.md) | 将已提交的评分合并到旧记录并校验；作答在 `exercise/08_apply_rating_update.py` |
+| [书架复习 09：拒绝额外输入](笔记/09-拒绝额外输入.md) | 在评分更新模型中拒绝未声明字段；作答在 `exercise/09_rating_extra.py` |
+| [书架复习 10：状态可以省略，但不接受空值](笔记/10-状态可省略但不接受空值.md) | 区分状态和评分的部分更新规则；作答在 `exercise/10_bookshelf_update_fields.py` |
+| [书架复习 11：更新并写回内存记录](笔记/11-更新并写回内存记录.md) | 将合法更新写回模拟存储并观察失败路径；作答在 `exercise/11_update_and_save.py` |
+| [书架复习 12：未提供标记与接口描述](笔记/12-未提供标记与接口描述.md) | 用 `MISSING` 对照状态校验与 JSON Schema；作答在 `exercise/12_missing_schema.py` |
 
-## 运行
-
-逐个运行练习。文件末尾会执行内置检查，并显示通过数量：
-
-```bash
-uv run python exercise/01_basemodel.py
-uv run python exercise/02_fields_validators.py
-uv run python exercise/03_typeadapter_and_more.py
-```
-
-参考答案用于卡住时对照：
-
-```bash
-uv run python solutions/01_basemodel.py
-uv run python solutions/02_fields_validators.py
-uv run python solutions/03_typeadapter_and_more.py
-```
-
-建议先在练习文件中独立尝试，再按具体失败点阅读对应答案。内置检查只验证这些文件中的目标行为，不等同于完整测试或掌握证明。
+各题的运行方法和观察要求见对应笔记。

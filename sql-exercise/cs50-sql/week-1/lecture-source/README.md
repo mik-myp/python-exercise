@@ -1,5 +1,7 @@
 # Week 1 · 课堂源码
 
+最近更新：2026-11-17
+
 [本周中文笔记](../notes/note.md)
 
 来源：[Week 1 官方页面](https://cs50.harvard.edu/sql/weeks/1/)中 Lecture → Source Code → [Zip](https://cdn.cs50.net/sql/2023/x/lectures/1/src1.zip)。下载日期：2026-10-21。
@@ -23,7 +25,7 @@
 
 ## 本地使用
 
-从项目根目录运行图书示例：
+新检出先按[恢复说明](#恢复与许可)获取数据库，再从项目根目录运行图书示例：
 
 ```sh
 cd sql-exercise/cs50-sql/week-1/lecture-source
@@ -55,6 +57,6 @@ sqlite3 -readonly sea_lions.db
 
 ## 恢复与许可
 
-两个数据库在本地可用，已通过本目录 `.gitignore` 排除出 Git。换电脑时，可下载上面的官方 Zip，将其中 `src1/` 的所需文件复制到本目录；复制前留意自己的本地修改。源码、CSV、PDF、说明与来源清单可纳入 Git。
+`longlist.db` 和 `sea_lions.db` 不随 Git 分发。首次使用时下载上面的官方 Zip，在临时目录解压，把 `src1/` 下缺失的这两个数据库复制到本目录。源码、CSV、PDF 随 Git 提供，不需要用压缩包覆盖；需要确认原件时按 `sources.json` 的官方哈希校验。
 
 官方课堂资料来自 CS50 / Harvard University，按[课程许可](https://cs50.harvard.edu/sql/license/)使用；课程资料及本中文说明采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。

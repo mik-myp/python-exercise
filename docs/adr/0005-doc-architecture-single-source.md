@@ -1,8 +1,9 @@
 # ADR 0005：文档架构重组——单一事实源与最小文档集
 
-- 状态：已采纳；M2 知识全景边界由 [ADR 0009](0009-sql-practice-order-and-doc-boundaries.md) 具体修订，“三层验收”名称与范围由 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md) 修订，单点维护原则不变
+- 状态：单点维护仍有效；验收由 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md) 修订，现行文档分工见 [ADR 0015](0015-learning-docs-and-source-boundaries.md)
 - 日期：2026-11-03
-- 相关文档：`README.md`、`AGENTS.md`、`学习路线.md`、`学习背景.md`、`规范.md`、`GLOSSARY.md`、`学习资源候选.md`、`TODO.md`
+- 最近更新：2026-11-17
+- 现行入口：[文档职责](../../README.md#文档入口)
 
 ## 背景
 

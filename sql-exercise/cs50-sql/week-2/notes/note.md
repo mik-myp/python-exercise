@@ -1,8 +1,10 @@
 # Week 2 · Designing（设计）复习讲义
 
+最近更新：2026-11-17
+
 这份讲义用于看完 Week 2 视频后的复盘。主线是：从业务事实推导表、列、类型、键和约束，而不是先背 `CREATE TABLE` 语法。
 
-Schema 描述数据库有哪些表、列和规则。设计从“每行代表什么”开始：一位乘客、一个车站、一次访问、一张交通卡、一次刷卡，都是不同的粒度。
+Schema 描述数据库有哪些表、列和规则。设计从“每行代表什么”开始：一位乘客、一个车站、一次访问、一张交通卡、一次刷卡，都是不同的粒度。本页使用 SQLite，带有同名表的建表代码是不同快照，请分别在空的练习库观察；[课堂源码说明](../lecture-source/README.md)给出运行顺序。
 
 <a href="images/initial-subway-table.jpg"><img src="images/initial-subway-table.jpg" alt="同一乘客姓名和车站名称随多次地铁进出记录重复保存" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -76,7 +78,7 @@ INTEGER 列 + 文本 'hello'   → 无法转换时保留文本
 TEXT 列    + 整数 25        → 通常保存文本 '25'
 ```
 
-不声明类型的列没有类型亲和性（无 affinity），存什么值就是什么 storage class，不主动转换。官方网页笔记问答把未声明类型写成"默认 NUMERIC affinity"，与 SQLite 官方文档和本地实验不一致——实测未声明类型的列插入 `25` 存整数、插入 `'25'` 存文本，不发生转换；本文按 SQLite 文档与实测修正。SQLite 没有单独的 `BOOLEAN` 类型；常见做法是用 `0` / `1`，必要时配合 `CHECK`。
+在 SQLite 普通表中，未声明类型的列按文档表述是 `BLOB` 亲和性：插入时不会尝试按数值或文本亲和性转换。官方网页笔记问答说默认是 `NUMERIC`，但插入 `25` 和 `'25'` 分别保留整数和文本；不表示所有值都会存成 BLOB。SQLite 没有独立的布尔存储类别；常用 `0` / `1`，必要时配合 `CHECK`。
 
 ### 3. 主键、外键与组合规则
 
@@ -118,7 +120,9 @@ CREATE TABLE "visits" (
 
 <a href="images/riders-stations-types.jpg"><img src="images/riders-stations-types.jpg" alt="官方 ER 图：乘客、访问和车站三张表带有字段类型和关系线" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
-**主键**标识本表一行；**外键**引用另一张表的主键。外键约束启用时，非空编号必须能在被引用表中找到；但外键不自动保证必填，也不会替查询自动连接。
+**主键**标识本表一行。业务属性本身稳定且唯一时可以作自然键；如果会变化或重名，可以用系统分配的代理键，另用约束保护业务上的唯一性。独立编号只防止两行共用同一编号，不防止业务事实重复。
+
+**外键**引用父表的主键或满足数据库要求的唯一键。外键检查启用时，非空值必须能找到对应记录；如果关系必填，子表还需要 `NOT NULL`。外键不会自动执行连接查询，也不代表应用层权限检查。
 
 复合主键限制整个组合唯一：
 
@@ -218,13 +222,15 @@ ALTER TABLE "swipes" RENAME COLUMN "ttpe" TO "type";
 ALTER TABLE "swipes" DROP COLUMN "type";
 ```
 
-`ttpe` 是课堂故意写错的列名。这些操作改变已有表结构；`DROP TABLE` 删除整张表及其数据，与 `DROP COLUMN` 不同。官方笔记列出了 `DROP COLUMN`，但本地 `src2.zip` 的课堂源码只到 `alter3.sql` 重命名列，没有对应的删列脚本；本文保留该语法作为笔记补充。
+这段在已有 `visits` 表的练习库运行；不要接在上面的最终 `swipes` 快照建表之后。`ttpe` 是演示重命名用的拼写错误。课堂源码到 `alter3.sql` 重命名列为止，最后的 `DROP COLUMN` 来自官方笔记。
 
 修改已有结构时还要考虑旧数据：
 
-- 新增 `NOT NULL` 列通常需要兼容旧记录的非空默认值；
+- 新增 `NOT NULL` 列通常需要非空默认值；但启用外键时，SQLite 的新增 `REFERENCES` 列只能使用 `NULL` 默认值。先加可空引用列的练习见[校园选课 Q6](../practice/02-campus/README.md)，两类限制不能拼成一条语句；
 - 删除列可能被主键、唯一约束或其他定义依赖阻止；
 - 复杂迁移要按 SQLite 版本查阅官方文档，不能把本周语法当成永久功能上限。
+
+需要保留数据时先从可恢复的副本试改：改前记下表结构和关键行，改后查它们是否仍在、值与引用是否符合新规则。命令能执行只说明 SQL 被接受；并不证明保留了想保留的数据。
 
 课堂 `schema0`～`schema7` 是完整结构快照，不是能在同一数据库中连续执行并保留旧数据的迁移；运行细节见[课堂源码说明](../lecture-source/README.md)。这些脚本开头删除演示表，且未显式启用外键；真实库中删除被引用父表前，要先确认外键、子表数据和删除顺序，不能照抄课堂数据重建脚本。
 

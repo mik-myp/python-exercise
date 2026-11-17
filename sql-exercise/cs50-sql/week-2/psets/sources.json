@@ -2,7 +2,6 @@
   "prepared_on": "2026-10-22",
   "overview": {
     "url": "https://cs50.harvard.edu/sql/psets/2/",
-    "cache_file": "/tmp/cs50-sql-week2-preparation/index.html",
     "html": {
       "bytes": 15946,
       "sha256": "4ae6d13001d4942b9fa7ef181bb8a3ddc24589d1318d02ac7e23cd9ac190751c"
@@ -10,14 +9,12 @@
   },
   "license": {
     "url": "https://cs50.harvard.edu/sql/license/",
-    "cache_file": "/tmp/cs50-sql-week2-preparation/license.html",
     "html": {
       "bytes": 16125,
       "sha256": "94090aee92035f90493dbaa4a2e468366da991ba7e6b9d3ea7363de556b9b6b9"
     }
   },
   "license_identifier": "CC-BY-NC-SA-4.0",
-  "cache_directory": "/tmp/cs50-sql-week2-preparation",
   "distribution_policy": "Only follow distribution links actually present on official pages; do not infer CDN paths.",
   "overview_requirement": "Complete ATL, Happy to Connect, and Union Square Donuts; no choice between them.",
   "official_environment_adaptation": "Online environment/update/check/submit steps replaced by local sqlite3 practice; no new dependencies.",
@@ -28,13 +25,11 @@
       "title": "ATL",
       "source": {
         "url": "https://cs50.harvard.edu/sql/psets/2/atl/",
-        "cache_file": "/tmp/cs50-sql-week2-preparation/atl.html",
         "html": {
           "bytes": 23910,
           "sha256": "cfde4df7ab4552a02916d90a42f3327b72dae7e8047af693470af39aca0a6f89"
         }
       },
-      "extracted_text_cache": "/tmp/cs50-sql-week2-preparation/atl.txt",
       "extracted_text": {
         "bytes": 5281,
         "sha256": "f195e3111c95e98d8121ef8592cdf5e9e7ec5fd0fa3ea4aa0589c700e2d898e8"
@@ -296,13 +291,11 @@
       "title": "Happy to Connect",
       "source": {
         "url": "https://cs50.harvard.edu/sql/psets/2/connect/",
-        "cache_file": "/tmp/cs50-sql-week2-preparation/connect.html",
         "html": {
           "bytes": 22530,
           "sha256": "e126bdc307a5fa9fdec223cbd2ec475a4f00d1ac2fe5b33ac1fa15ee793b86a0"
         }
       },
-      "extracted_text_cache": "/tmp/cs50-sql-week2-preparation/connect.txt",
       "extracted_text": {
         "bytes": 5138,
         "sha256": "ff4f49260b3964647d1b45559b8339f820d94049e93c92650435232fad3d296f"
@@ -611,13 +604,11 @@
       "title": "Union Square Donuts",
       "source": {
         "url": "https://cs50.harvard.edu/sql/psets/2/donuts/",
-        "cache_file": "/tmp/cs50-sql-week2-preparation/donuts.html",
         "html": {
           "bytes": 21294,
           "sha256": "545f9249d558be277578ca4cbed8f5238c9d50027795e61128a89d5cf8d40d9d"
         }
       },
-      "extracted_text_cache": "/tmp/cs50-sql-week2-preparation/donuts.txt",
       "extracted_text": {
         "bytes": 4147,
         "sha256": "384b6c44b65398f10b4e821fe2d4293e2b234e691114e694a70705d8366f0250"
@@ -897,7 +888,6 @@
   "sqlite_documentation": [
     {
       "url": "https://www.sqlite.org/foreignkeys.html",
-      "cache_file": "/tmp/cs50-sql-week2-preparation/sqlite-foreignkeys.html",
       "html": {
         "bytes": 47276,
         "sha256": "f9cc6cefbdf18e07893b036365a2f3ca2a9a81fa41ed0849c7e4df214ccca8c0"
@@ -905,7 +895,6 @@
     },
     {
       "url": "https://www.sqlite.org/cli.html",
-      "cache_file": "/tmp/cs50-sql-week2-preparation/sqlite-cli.html",
       "html": {
         "bytes": 101232,
         "sha256": "5ebe67760a979b6406c52bb36093d5e757639fbb7c3bcca100f556691d1e0658"
@@ -917,63 +906,24 @@
     "sqlite_cli_version": "3.51.0 2025-06-12 13:14:41 f0ca7bba1c5e232e5d279fad6338121ab55af0c8c68c84cdfb18ba5114dcaapl (64-bit)",
     "cases": 34,
     "passed": 34,
-    "report_path": "/tmp/cs50-sql-week2-preparation/verification-results.json",
     "report": {
       "bytes": 7533,
       "sha256": "13478336e2f79f368ff2e6911ff4b5630d490afda4c6c7a1d6d9dddcb4751511"
     },
-    "reference_script_path": "/tmp/cs50-sql-week2-preparation/verify.py",
     "scope": "Validates feasibility of stated official/local scenarios, not learner completion or uniqueness of design."
   },
-  "prepared_files": [
-    {
-      "path": ".gitignore",
-      "bytes": 170,
-      "sha256": "bc15359d9ebee0a8b6824923b39ada7a0d680426bb17fe4d1d4815c1adbf65e0",
-      "role": "local ignore rules"
-    },
-    {
-      "path": "README.md",
-      "bytes": 5835,
-      "sha256": "94f4d97f9f6664267e6e5e6065a0f547d6b08e350ec83f3a0e8def1ec1c1baaf",
-      "role": "local Chinese instructions"
-    },
-    {
-      "path": "atl/README.md",
-      "bytes": 9490,
-      "sha256": "c6fba6838ee696b1386e157ff72354569079fff9f43df434c330a38a5b4d3ddb",
-      "role": "local Chinese instructions"
-    },
+  "learner_answer_templates": [
     {
       "path": "atl/schema.sql",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "role": "blank learner answer"
-    },
-    {
-      "path": "connect/README.md",
-      "bytes": 10413,
-      "sha256": "5c0fb849bb73672a79aecd3e60af776b90922ca65fb568d120d52aa648e6022d",
-      "role": "local Chinese instructions"
+      "origin": "repository-created; initially empty and editable; not a distribution artifact"
     },
     {
       "path": "connect/schema.sql",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "role": "blank learner answer"
-    },
-    {
-      "path": "donuts/README.md",
-      "bytes": 10050,
-      "sha256": "e7dd58fa127cb6ef723a411c5e7ff248d6d334867d3cd2b182d6eb90e4acc5e5",
-      "role": "local Chinese instructions"
+      "origin": "repository-created; initially empty and editable; not a distribution artifact"
     },
     {
       "path": "donuts/schema.sql",
-      "bytes": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "role": "blank learner answer"
+      "origin": "repository-created; initially empty and editable; not a distribution artifact"
     }
-  ],
-  "pending_clarifications": []
+  ]
 }

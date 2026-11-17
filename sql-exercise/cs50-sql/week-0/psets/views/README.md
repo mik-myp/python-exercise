@@ -1,5 +1,7 @@
 # 36 Views：富岳三十六景
 
+最近更新：2026-11-17
+
 [官方题目](https://cs50.harvard.edu/sql/psets/0/views/) · [Week 0 练习入口](../README.md)
 
 ## 问题背景（Problem to Solve）
@@ -23,7 +25,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| [views.db](views.db) | 官方版画数据库，查询时使用 |
+| `views.db`（[缺失时恢复](../README.md#下载来源与数据库管理)） | 官方版画数据库，查询时使用 |
 | `1.sql`～`10.sql` | 对应第 1～10 题的作答文件 |
 | [schema.sql](schema.sql) | 从随题数据库导出的表结构，供查看，无需执行建表 |
 

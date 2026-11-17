@@ -1,5 +1,7 @@
 # Normals：海洋温度的气候常年值
 
+最近更新：2026-11-17
+
 [官方题目](https://cs50.harvard.edu/sql/psets/0/normals/) · [Week 0 练习入口](../README.md)
 
 ## 问题背景（Problem to Solve）
@@ -16,7 +18,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| [normals.db](normals.db) | 官方海洋温度气候常年值数据库，约 68 MiB |
+| `normals.db`（[缺失时恢复](../README.md#下载来源与数据库管理)） | 官方海洋温度气候常年值数据库，约 68 MiB |
 | `1.sql`～`10.sql` | 在各题对应文件中编写查询；本目录保留学习者已有作答 |
 | [schema.sql](schema.sql) | 从数据库读取的完整表结构，供查阅，无需执行建表 |
 

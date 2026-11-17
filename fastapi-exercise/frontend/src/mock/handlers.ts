@@ -20,9 +20,9 @@ const fail = (status: number, detail: string) =>
     { detail },
     { status, headers: status === 401 ? { "WWW-Authenticate": "Bearer" } : undefined },
   );
-const invalid = (field: string, msg: string) =>
+const invalid = (field: string, msg: string, location: "body" | "query" = "body") =>
   HttpResponse.json(
-    { detail: [{ loc: ["body", field], msg, type: "value_error" }] },
+    { detail: [{ loc: [location, field], msg, type: "value_error" }] },
     { status: 422 },
   );
 const validText = (v: unknown, max: number): v is string =>
@@ -112,12 +112,13 @@ export const handlers = [
     const tags = store.tags[user.id];
     if (path === "/entries" && method === "GET") {
       if (version === "v1") {
-        if ([...url.searchParams].length) return invalid("query", "不支持查询参数");
+        const unsupported = [...url.searchParams.keys()][0];
+        if (unsupported !== undefined) return invalid(unsupported, "不支持查询参数", "query");
         return HttpResponse.json([...entries].sort((a, b) => a.entry_id.localeCompare(b.entry_id)));
       }
       const allowed = ["offset", "limit", "q", "status", "tag_id", "sort"];
-      if ([...url.searchParams.keys()].some((k) => !allowed.includes(k)))
-        return invalid("query", "不支持的查询参数");
+      const unsupported = [...url.searchParams.keys()].find((key) => !allowed.includes(key));
+      if (unsupported !== undefined) return invalid(unsupported, "不支持的查询参数", "query");
       const offsetRaw = url.searchParams.get("offset"),
         limitRaw = url.searchParams.get("limit");
       const offset = Number(offsetRaw ?? 0),
@@ -128,17 +129,23 @@ export const handlers = [
         sort = url.searchParams.get("sort") ?? "created_at_desc";
       if (
         (offsetRaw !== null && !/^[0-9]+$/.test(offsetRaw)) ||
-        (limitRaw !== null && !/^[0-9]+$/.test(limitRaw)) ||
         !Number.isInteger(offset) ||
-        offset < 0 ||
+        offset < 0
+      )
+        return invalid("offset", "查询参数不正确", "query");
+      if (
+        (limitRaw !== null && !/^[0-9]+$/.test(limitRaw)) ||
         !Number.isInteger(limit) ||
         limit < 1 ||
-        limit > 100 ||
-        (q !== null && (!q.trim() || [...q.trim()].length > 100)) ||
-        (status !== null && !validStatus(status)) ||
-        !["created_at_desc", "created_at_asc"].includes(sort)
+        limit > 100
       )
-        return invalid("query", "查询参数不正确");
+        return invalid("limit", "查询参数不正确", "query");
+      if (q !== null && (!q.trim() || [...q.trim()].length > 100))
+        return invalid("q", "查询参数不正确", "query");
+      if (status !== null && !validStatus(status))
+        return invalid("status", "查询参数不正确", "query");
+      if (!["created_at_desc", "created_at_asc"].includes(sort))
+        return invalid("sort", "查询参数不正确", "query");
       if (tagId !== null && !tags.some((t) => t.tag_id === tagId)) return fail(404, "标签不存在");
       let result = (entries as EntryV2[]).map((e) => tagsFor(store, user, e));
       if (q)
@@ -219,7 +226,8 @@ export const handlers = [
     }
     if (version === "v2" && path === "/tags") {
       if (method === "GET") {
-        if ([...url.searchParams].length) return invalid("query", "不支持查询参数");
+        const unsupported = [...url.searchParams.keys()][0];
+        if (unsupported !== undefined) return invalid(unsupported, "不支持查询参数", "query");
         return HttpResponse.json(sortedTags(tags));
       }
       if (method === "POST") {

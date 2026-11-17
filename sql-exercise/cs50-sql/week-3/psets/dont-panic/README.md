@@ -1,5 +1,7 @@
 # Don’t Panic!
 
+最近更新：2026-11-17
+
 ## 问题背景
 
 你是受雇进行渗透测试的人员，任务是找出一家小企业网站 SQLite 数据库的弱点并报告。虚构情境中，工程师暂时离开，数据库连接仍然打开；你估计有五分钟，但本地学习不设限时。
@@ -8,10 +10,10 @@
 
 ## 练习文件
 
-来自 [官方完整题目](https://cs50.harvard.edu/sql/psets/3/dont-panic/) 链接的 [distribution](https://cdn.cs50.net/sql/2024/x/psets/3/dont-panic.zip)。包内文件原样保存：
+来自 [官方完整题目](https://cs50.harvard.edu/sql/psets/3/dont-panic/) 链接的 [distribution](https://cdn.cs50.net/sql/2024/x/psets/3/dont-panic.zip)。本地文件如下：
 
 - `dont-panic.db`：官方初始数据库，保留为重建副本的来源。
-- `hack.sql`：官方空白作答文件，没有预填答案。
+- `hack.sql`：可编辑的本地空白作答模板，含中文提示，未预填答案。官方归档中的同名文件为零字节。
 - `reset.sql`：官方提供的重建脚本，含建表、数据、触发器和 VACUUM；它是 starter，不是你的挑战解答，不要求提前掌握维护命令。
 - `sources.json`、`SHA256SUMS`：来源、归档与逐文件哈希。
 
@@ -88,11 +90,11 @@ PRAGMA foreign_keys = ON;
 初始库为 `users` 50 行、`user_logs` 51 行、`items` 10 行、`orders` 100 行；这些是**输入基线，不是完成后的判题指标**。
 
 ```sh
-shasum -a 256 -c SHA256SUMS
+shasum -a 256 -c DATA-SHA256SUMS
 sqlite3 -readonly dont-panic.db 'PRAGMA integrity_check;'
 ```
 
-`SHA256SUMS` 是**下载时的基线**，包含当时为空的 `hack.sql`。请在首次下载后校验；正常作答后 `hack.sql` 的哈希改变属预期，不是判题失败，也不要为匹配清单删除答案。要仅检查原始数据是否完好，可运行 `shasum -a 256 -c DATA-SHA256SUMS`，该清单不包含作答文件。
+`DATA-SHA256SUMS` 只检查保留的原始输入。`SHA256SUMS` 是官方归档成员的基线，只用于校验另行解压的原件。当前 `hack.sql` 从加入中文提示起就不匹配官方空文件哈希；不要为匹配基线而清空模板或学习者作答。
 
 作答后重新用干净副本运行整份 `hack.sql`，查询并核对上述三个目标以及日志全部相关列。执行不报错不能替代正确性检查；允许分题请求反馈。不安装或使用 check50、submit50，不在仓库预存解答。
 

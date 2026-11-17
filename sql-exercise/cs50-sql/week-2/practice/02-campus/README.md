@@ -1,4 +1,7 @@
 # 校园选课
+
+最近更新：2026-11-17
+
 表：`students`。一行是一名学生。
 
 | 字段 | 含义 |
@@ -78,7 +81,7 @@
 | `name` | 必须填写，允许同名 |
 | `office` | 可以 NULL；填了就不能与别人重复 |
 
-在 `6.sql` 先创建 `instructors` 表，再用本周的 `ALTER TABLE` 添加列操作给 `courses` 加可空的 `instructor_id`，让它引用教师编号——先想清楚外键应该加在哪一侧。SQLite 允许在 `ADD COLUMN` 的列定义中直接写 `REFERENCES`，新列需要允许 NULL 或带非空默认值；这是本周 `ADD COLUMN` 与外键定义的组合，不必重建 `courses`。
+在 `6.sql` 先创建 `instructors` 表，再用本周的 `ALTER TABLE` 添加列操作给 `courses` 加可空的 `instructor_id`，让它引用教师编号——先想清楚外键应该加在哪一侧。SQLite 启用外键且表中已有数据时，用 [`ADD COLUMN`](https://www.sqlite.org/lang_altertable.html#alter_table_add_column) 添加含 `REFERENCES` 的列，默认值必须是 `NULL`；可以省略 `DEFAULT`。这一操作不必重建 `courses`。
 
 完成后运行 `probes/31-duplicate-office.sql`、`probes/32-missing-instructor.sql`、`probes/33-assign-instructor.sql` 核对，并查询确认原有 5 门课程的 `instructor_id` 都是 NULL。
 

@@ -2,8 +2,9 @@
 
 - 状态：单阶段集中长文与线性单元组织被 [ADR 0010](0010-sqlalchemy-stage1-problem-modules.md) 取代；三层验收表述被 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md) 修订，其余历史决策按后继记录执行
 - 日期：2026-11-03
+- 最近更新：2026-11-17
 - 决策者：学习者（通过访谈逐条确认）
-- 相关文档：[SQLAlchemy 学习大纲](../../sqlalchemy-exercise/学习过程.md)、[规范](../../规范.md)、[术语表](../../GLOSSARY.md)、[学习背景](../../学习背景.md)
+- 相关文档：[SQLAlchemy 现行入口](../../sqlalchemy-exercise/README.md)、[规范](../../规范.md)、[术语表](../../GLOSSARY.md)、[学习背景](../../学习背景.md)
 - 取代：[ADR 0006](0006-sqlalchemy-handout-unit-level-detail.md)
 - 后继：[ADR 0010](0010-sqlalchemy-stage1-problem-modules.md) 重构阶段1组织方式
 - 修订：[ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 的讲义生成方式与阶段3名称；[ADR 0007](0007-sqlalchemy-split-mainline-core-orm.md) 的固定单元编号映射

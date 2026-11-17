@@ -1,6 +1,6 @@
 # 阶段2 · 正确使用 SQLAlchemy
 
-最近更新：2026-11-12（统一入口登记模块6与模块7脚本）
+最近更新：2026-11-17
 
 ## 读者画像
 
@@ -10,16 +10,19 @@
 
 ## 统一运行入口
 
+从仓库根目录进入 `sqlalchemy-exercise/unit-2/`，参考 [`.env.example`](../unit-2/.env.example) 创建本地 `.env`。先准备本机 PostgreSQL 专用练习库 `sqlalchemy_stage2` 和练习账号，再把连接凭据填入 `DATABASE_URL`；如果终端已设置同名环境变量，终端的值优先。
+
 ```bash
 cd sqlalchemy-exercise/unit-2
 
 uv run python run_exercise.py list       # 查看可用脚本
-uv run python run_exercise.py all        # 日常连续学习，保留已有数据
+uv run python run_exercise.py all        # 日常连续学习，不先重置
 uv run python run_exercise.py all --reset   # 从零完整重放
+uv run python run_exercise.py 0          # 只重置阶段2练习表
 uv run python run_exercise.py status     # 查看脚本依赖状态
 ```
 
-`run_exercise.py` 负责登记脚本依赖、检查前置状态并在需要时准备数据。日常运行**不重置数据库**；只有明确要完整重放时才加 `--reset`，它会删除阶段2练习表，不用于真实数据。
+`run_exercise.py` 负责登记脚本依赖、检查前置状态并在需要时准备数据。默认不先清库；运行所选脚本仍可能建表或写入数据。`0` 只重置，`--reset` 在运行脚本前重置。重置只允许本机 PostgreSQL 的 `sqlalchemy_stage2`，从 `public` 删除阶段 2 练习表以及 `CASCADE` 波及的依赖对象（例如引用练习表的视图）。不要把其他项目数据放进这个专用库，也不要给阶段 2 使用自定义 `search_path`。
 
 ## 学习主线
 

@@ -1,62 +1,28 @@
 # Python 与 AI 应用学习练习
 
-最近更新：2026-11-16
+最近更新：2026-11-17
 
-记录从 Python、FastAPI、Pydantic 和 SQL，到 API 优先的 AI 应用开发学习过程。当前已确认的进度见[学习背景](学习背景.md)，后续阶段见[学习路线](学习路线.md)。`TODO(ROOT-RENAME)`：后续把根目录 `python-exercise` 重命名为 `full-stack-ai` 前，先检查 Git、IDE、脚本和文档链接；见[TODO 清单](TODO.md)。
+这是 Python、后端、数据库与 AI 应用的个人学习仓库。**继续学习先打开[学习背景](学习背景.md)**，查看当前焦点、待检查项和对应文件；想了解整个阶段安排，从[学习路线](学习路线.md)开始。
 
 ## 文档入口
 
-| 文档 | 唯一职责 |
+| 文档 | 职责 |
 |---|---|
-| [学习路线](学习路线.md) | 阶段、卷、实践目标、主资料和前进条件；L1～L4 阶梯与①②两层验收的唯一定义 |
-| [学习背景](学习背景.md) | 当前进度、当前焦点、未决问题与学习偏好 |
-| [资料整理与练习检查规范](规范.md) | 资料整理、练习检查、资源与知识全景维护、文档维护的操作规则 |
-| [学习资源候选](学习资源候选.md) | 阶段主资料的调研、选择与版本核对流程 |
-| [术语表](GLOSSARY.md) | 纯术语口径：概念定义与易混说法 |
-| [Python学习知识全景](Python学习知识全景.md) | 概念卡片：S1 已建，其余阶段启动前重建 |
-| [Java 学习路线](Java学习路线.md) | Java 定位待定的占位文档；S9 完成后再决定 |
-| [TODO 清单](TODO.md) | 跨阶段待办、条件触发事项与等待学习者提供的信息 |
-| [架构决策记录](docs/adr/README.md) | 影响多个阶段的已采纳决策 |
-| [项目协作约定](AGENTS.md) | AI 协助规则 |
+| [学习背景](学习背景.md) | 学习接续：当前进度、未决问题和个人偏好 |
+| [学习路线](学习路线.md) | 阶段目标、主资料、前进条件及 L1～L4、①②验收定义 |
+| [项目协作约定](AGENTS.md)和[通用规范](规范.md) | AI 开工入口，以及资料、练习检查和文档维护规则 |
+| [知识全景](Python学习知识全景.md)与[术语表](GLOSSARY.md) | 查找概念之间的关系、对应笔记及项目统一用词 |
+| [待办](TODO.md)与[架构决策](docs/adr/README.md) | 待办触发条件与已采纳的跨阶段取舍 |
 
-文档架构原则：每类事实只在一个文档维护正文，其余文档只引用，见 [ADR 0005](docs/adr/0005-doc-architecture-single-source.md)。
+[ADR 0015](docs/adr/0015-learning-docs-and-source-boundaries.md)记录现行文档分工的原因及与历史决策的关系。
 
-## 项目
+## 学习与运行入口
 
-| 目录 | 内容 |
+| 子项目 | 入口 |
 |---|---|
-| [fastapi-exercise](fastapi-exercise/) | 前后端个人书单项目；[两版设计](fastapi-exercise/DESIGN.md)已确认，学习者将在 [memory](fastapi-exercise/backend/memory/README.md) 和 [memory-sqlalchemy](fastapi-exercise/backend/memory-sqlalchemy/README.md) 从零实现两版后端 |
-| [pydantic-exercise](pydantic-exercise/README.md) | Pydantic 学习与练习 |
-| [sql-exercise](sql-exercise/cs50-sql/README.md) | CS50 SQL 全周次资料入口：笔记、课堂源码、官方作业与持续练习 |
-| [sqlalchemy-exercise](sqlalchemy-exercise/README.md) | SQLAlchemy 2.x 三阶段完整大纲、分阶段学习讲义与动手脚本 |
+| [CS50 SQL](sql-exercise/cs50-sql/README.md) | 周次、官方课堂源码、复习笔记、官方练习和 AI 额外练习；各周说明列出需要下载或恢复的数据 |
+| [SQLAlchemy](sqlalchemy-exercise/README.md) | 三阶段导读、问题模块讲义与脚本；各阶段说明使用 SQLite 或本机 PostgreSQL 的条件 |
+| [Pydantic](pydantic-exercise/README.md) | 书架复习题、笔记与 `uv` 运行入口 |
+| [FastAPI](fastapi-exercise/README.md) | Memory 内存版、数据库版、接口契约和[可独立运行的 Mock 前端](fastapi-exercise/frontend/README.md) |
 
-## 环境与快速启动
-
-当前项目主要使用：
-
-| 工具 | 用途 |
-|---|---|
-| Python 3.13、`uv` | Python 示例、Pydantic 与 FastAPI 项目 |
-| 前端工具链 | 已确认选型，见[前端交接](fastapi-exercise/frontend/INTEGRATION.md) |
-| `sqlite3` | CS50 SQL 的 SQLite 周次、练习与自测 |
-| PostgreSQL | SQLAlchemy 阶段2起的学习、ORM 接入与后续项目载体 |
-
-常用入口：
-
-```bash
-# 内存版后端练习（业务代码待学习者从零实现）
-cd fastapi-exercise/backend/memory
-uv sync
-# 应用入口尚未创建，暂不可启动
-
-# Pydantic 练习
-cd pydantic-exercise
-uv sync
-# 练习入口和运行方式见本目录 README.md
-
-# 前端代码与项目配置尚未创建，暂不可启动；见 frontend/README.md
-```
-
-各 SQL 周次的运行前提、数据重建和自测方式见对应周入口 `README.md` 中的 `practice/README.md` 或 `psets/README.md`。Week 6 的 MySQL、PostgreSQL 任务需要相应数据库环境，不能直接使用 SQLite 结果代替。
-
-数据库版练习入口及环境配置见 [memory-sqlalchemy README](fastapi-exercise/backend/memory-sqlalchemy/README.md)。
+整理文档后可在仓库根目录运行 `uv run --script scripts/check_docs.py`。工具范围见[文档维护](规范.md#文档链接与陈旧清理)。

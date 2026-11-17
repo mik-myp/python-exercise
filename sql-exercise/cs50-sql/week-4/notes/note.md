@@ -1,6 +1,10 @@
 # Week 4 · Viewing（视图与查询复用）复习讲义
 
+最近更新：2026-11-17
+
 这份讲义用于看完 Week 4 视频后的复盘。主线是：给常用查询建立可复用入口，区分普通视图、临时视图和 CTE，并理解视图的统计单位、安全边界与写入转换。
+
+各节使用 SQLite 课堂库的工作副本：图书视图用 `longlist.db`，隐藏乘客身份用 `rideshare.db`，软删除用 `mfa.db`。按[课堂源码说明](../lecture-source/README.md)选择和复制数据库。
 
 ## 课堂主线
 
@@ -38,15 +42,15 @@ ORDER BY "title";
 
 ### 2. 汇总视图与统计单位
 
-先按书汇总评分：
+先按书汇总评分。本例只包含有评分记录的书；如果要保留无评分的书，应从 `books` 出发用 `LEFT JOIN`（参见 [Week 1 分组](../../week-1/notes/note.md#7-group-by-与-having)）。只在需要展示的最外层舍入，避免先把每本书的均值舍入再参与年均计算：
 
 ```sql
 CREATE VIEW "average_book_ratings" AS
 SELECT "b"."id", "b"."title", "b"."year",
-       ROUND(AVG("r"."rating"), 2) AS "rating"
+       AVG("r"."rating") AS "rating"
 FROM "ratings" AS "r"
 JOIN "books" AS "b" ON "r"."book_id" = "b"."id"
-GROUP BY "b"."id";
+GROUP BY "b"."id", "b"."title", "b"."year";
 ```
 
 一行是一本书的平均分。再按年汇总时，应明确统计单位：
@@ -88,10 +92,10 @@ CTE 只在一条 `WITH ... SELECT` 语句内存在：
 ```sql
 WITH "book_averages" AS (
     SELECT "b"."id", "b"."year",
-           ROUND(AVG("r"."rating"), 2) AS "rating"
+           AVG("r"."rating") AS "rating"
     FROM "ratings" AS "r"
     JOIN "books" AS "b" ON "r"."book_id" = "b"."id"
-    GROUP BY "b"."id"
+    GROUP BY "b"."id", "b"."year"
 )
 SELECT "year", ROUND(AVG("rating"), 2) AS "rating"
 FROM "book_averages"
@@ -207,7 +211,7 @@ BEGIN
 END;
 ```
 
-已存在时只恢复标记，不覆盖旧标题和日期；新入藏号才插入。`NOT IN` 依赖入藏号非空，不能忽略它对 `NULL` 的一般行为。
+已存在时只恢复标记，不覆盖旧标题和日期；新入藏号才插入。`NOT IN` 的候选来自非空的 `accession_number` 列；写入时也必须提供非空入藏号。如果传入的是 `NULL`，下面两类条件不能保证命中任意一个触发器，不应把无报错当成已新增数据。
 
 课堂源码中的同名视图、重复脚本和官方笔误不应在同一个数据库中连续执行；运行方式见[课堂源码说明](../lecture-source/README.md)。
 

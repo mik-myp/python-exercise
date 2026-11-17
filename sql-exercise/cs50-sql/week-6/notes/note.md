@@ -1,6 +1,10 @@
 # Week 6 · Scaling（扩展、方言与访问控制）复习讲义
 
+最近更新：2026-11-17
+
 这份讲义用于看完 Week 6 视频后的复盘。主线是：从 SQLite 的 SQL 思维迁移到 MySQL、PostgreSQL 等服务器数据库，并区分类型语义、客户端命令、扩展方式、权限控制和参数绑定。
+
+以下语句按小节标出的方言运行。用独立学习服务器和库，数据库、初始化文件与各客户端的操作方式见[课堂源码说明](../lecture-source/README.md)。
 
 ## 课堂主线
 
@@ -38,7 +42,7 @@ CREATE TABLE `表名` (
 ```
 
 
-课堂继续使用 MBTA 的交通卡、刷卡、车站模型：
+先在空的 MySQL 练习库建立 MBTA 的交通卡、刷卡和车站表：
 
 <a href="images/mbta-card-swipe-station.jpg"><img src="images/mbta-card-swipe-station.jpg" alt="交通卡、刷卡事件和车站的关系，每次刷卡关联一张卡和一个车站" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -134,7 +138,7 @@ CALL 过程名(参数);
 ```
 
 
-存储过程把一组 SQL 操作命名，之后用 `CALL` 调用：
+存储过程把一组 SQL 操作命名，之后用 `CALL` 调用。本节换到 MySQL 的 MFA 练习库；先按源码说明载入藏品 `collections`、准备 `deleted` 列和 `transactions` 表：
 
 ```sql
 DELIMITER //
@@ -153,9 +157,11 @@ CALL current_collections();
 
 `DELIMITER` 是 mysql 客户端命令，用来让客户端知道过程体内的分号不是整段定义的结束，不是发送给服务器的 SQL。
 
-带参数的过程可以把“卖哪件藏品”作为输入：
+带参数的过程可以把“卖哪件藏品”作为输入。以下定义可单独在同一 MFA 练习库中用 `mysql` 客户端输入：
 
 ```sql
+DELIMITER //
+
 CREATE PROCEDURE `sell`(IN `sold_id` INT)
 BEGIN
     UPDATE `collections`
@@ -167,11 +173,13 @@ BEGIN
     FROM `collections`
     WHERE `id` = sold_id;
 END //
+
+DELIMITER ;
 ```
 
-课堂源码随后改进 `sell`：只有当传入的 `sold_id` 仍出现在未软删除藏品中时，才执行更新和写流水。最小结构如下：
+课堂源码随后改进 `sell`：只有传入的编号仍属于未软删除藏品时，才执行更新和写流水。以下是用来替换过程体内容的 `IF` 片段，不能当作独立 SQL 运行；观察两版时使用不同的练习副本，或先由你确认删除旧版同名过程：
 
-```sql
+```text
 IF `sold_id` IN (
     SELECT `id` FROM `collections` WHERE `deleted` = 0
 ) THEN
@@ -184,7 +192,7 @@ IF `sold_id` IN (
 END IF;
 ```
 
-过程把语句组织起来，不自动保证业务正确、事务安全或权限最小化。重复创建同名过程、重复加列或重复写流水，仍需显式处理；条件可以防止已售藏品再次写入 `sold` 流水，但整个业务是否应放入事务仍要另行设计。
+过程把语句组织起来，`BEGIN … END` 在这里表示过程体，不会自动把多条写入合成事务。条件可阻止串行重复调用再次写入已售藏品的流水；并发调用时仍需独立验证事务和锁，不能用这个 `IF` 推出只执行一次。
 
 ### 4. PostgreSQL 类型
 
@@ -254,7 +262,7 @@ REVOKE 权限 ON 数据库.对象 FROM '用户名';
 ```
 
 
-创建用户并授权：
+沿用课堂 MySQL `rideshare` 示例，先在隔离服务中按源码说明建好 `analysis` 视图，再由负责学习库的管理员创建演示账户并只授予视图的读取权限。示例密码只在临时服务使用：
 
 ```sql
 CREATE USER 'carter' IDENTIFIED BY 'password';

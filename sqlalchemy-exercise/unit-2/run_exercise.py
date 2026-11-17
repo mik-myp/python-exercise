@@ -1,6 +1,7 @@
 import argparse
 import runpy
 from collections.abc import Sequence
+from ipaddress import ip_address
 from pathlib import Path
 
 from db import engine
@@ -18,9 +19,26 @@ PRACTICE_TABLES = (
 
 
 def reset_database(database_engine: Engine) -> None:
+    refusal = "拒绝重置：仅允许本机 PostgreSQL 专用练习库 sqlalchemy_stage2。"
+    url = database_engine.url
+    if (
+        url.get_backend_name() != "postgresql"
+        or url.database != "sqlalchemy_stage2"
+        or url.host not in {"localhost", "127.0.0.1", "::1"}
+    ):
+        raise SystemExit(refusal)
     with database_engine.begin() as connection:
+        database_name, server_address = connection.exec_driver_sql(
+            "SELECT current_database(), host(inet_server_addr())"
+        ).one()
+        if (
+            database_name != "sqlalchemy_stage2"
+            or server_address is None
+            or not ip_address(server_address).is_loopback
+        ):
+            raise SystemExit(refusal)
         for table_name in PRACTICE_TABLES:
-            connection.exec_driver_sql(f'DROP TABLE IF EXISTS "{table_name}" CASCADE')
+            connection.exec_driver_sql(f'DROP TABLE IF EXISTS public."{table_name}" CASCADE')
 
 
 def create_relationship_tables(database_engine: Engine) -> None:
@@ -152,9 +170,7 @@ def show_status(database_engine: Engine) -> None:
             f"依赖 {sorted(requirements) if requirements else '无'}"
         )
         if number >= 15 and not loading_data_ready:
-            print(
-                "   模块4加载数据未就绪，请运行：uv run python run_exercise.py 15 --reset"
-            )
+            print("   模块4加载数据未就绪，可运行：uv run python run_exercise.py 15")
 
 
 def prepare_prerequisites(number: int, database_engine: Engine) -> None:
@@ -239,7 +255,8 @@ def parse_exercises(value: str) -> list[int]:
         numbers.extend(range(int(start), int(end) + 1) if separator else [int(start)])
 
     unknown = set(numbers) - EXERCISES.keys()
-    unknown -= {0}
+    if numbers == [0]:
+        return numbers
     if unknown:
         raise ValueError(f"未知脚本编号：{sorted(unknown)}")
     return numbers
@@ -259,6 +276,8 @@ def main() -> None:
         help="先删除阶段2练习表；日常运行默认保留已有数据",
     )
     arguments = parser.parse_args()
+    if arguments.reset and arguments.exercises in {"list", "status"}:
+        parser.error("list 和 status 不接受 --reset")
     numbers = parse_exercises(arguments.exercises)
 
     if numbers == [0]:

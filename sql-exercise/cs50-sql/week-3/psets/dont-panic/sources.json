@@ -23,5 +23,9 @@
       "sha256": "eddda2fdb3dab1e5389b9c237c6e67705badf0e3ab4c00ddf8a0caf1ea8167a7",
       "role": "官方数据或 starter；未修改"
     }
-  ]
+  ],
+  "local_answer": {
+    "path": "hack.sql",
+    "origin": "Based on an empty upstream answer; local guidance and learner content are editable. The digest in files describes the upstream distribution only."
+  }
 }

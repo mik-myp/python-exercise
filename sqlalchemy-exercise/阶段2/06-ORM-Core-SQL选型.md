@@ -1,6 +1,6 @@
 # 模块06 · ORM Core SQL 选型
 
-最近更新：2026-11-12（补充四类入口场景示例）。
+最近更新：2026-11-17
 
 > **本模块问题**
 >
@@ -328,12 +328,12 @@ def count_notes_by_book() -> list[dict[str, object]]:
 ### 已有 SQL 但仍需对象工作区
 
 ```python
-from db import SessionLocal
 from relationship_models import Book
 from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 
 
-def load_book_by_sql(book_id: int) -> Book | None:
+def load_book_by_sql(session: Session, book_id: int) -> Book | None:
     statement = select(Book).from_statement(
         text(
             """
@@ -344,11 +344,10 @@ def load_book_by_sql(book_id: int) -> Book | None:
         )
     )
 
-    with SessionLocal() as session:
-        return session.scalar(statement, {"book_id": book_id})
+    return session.scalar(statement, {"book_id": book_id})
 ```
 
-直接执行 `text()` 只会得到行数据，因为 SQL 字符串本身不知道结果应映射到哪个 ORM 类。`select(Book).from_statement(...)` 告诉 SQLAlchemy：这条 textual SELECT 的结果按 `Book` 映射，并通过 Session 构造成实体。
+直接执行 `text()` 会得到行数据，因为 SQL 字符串本身不指定 ORM 类。此处把调用方已有的 Session 传入；返回对象仍在该 Session 内，可以修改或访问关系，调用方决定提交与关闭。`select(Book).from_statement(...)` 告诉 SQLAlchemy：这条 textual SELECT 的结果按 `Book` 映射，并通过 Session 构造成实体。
 
 使用条件：
 

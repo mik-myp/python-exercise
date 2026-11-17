@@ -21,6 +21,5 @@
     "editor.defaultFormatter": "oxc.oxc-vscode",
     "editor.formatOnSave": true,
     "editor.formatOnSaveMode": "file"
-  },
-  "python.analysis.extraPaths": ["./sqlalchemy-exercise/unit-2/03_"]
+  }
 }

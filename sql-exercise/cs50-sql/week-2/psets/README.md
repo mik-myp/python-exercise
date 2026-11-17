@@ -1,5 +1,7 @@
 # CS50 SQL · Week 2 练习
 
+最近更新：2026-11-17
+
 [官方 Problem Set 2](https://cs50.harvard.edu/sql/psets/2/) · [Week 2 视频](https://cs50.harvard.edu/sql/weeks/2/) · [Week 2 官方笔记](https://cs50.harvard.edu/sql/notes/2/)
 
 ## 本周练习
@@ -96,11 +98,11 @@ PRAGMA integrity_check;
 
 ## 来源与校验
 
-原题全文及许可核对日期：2026-10-22。原文缓存、页面 SHA-256、空白作答文件的初始校验值、官方章节覆盖和开放项扫描记录见 [sources.json](sources.json)。页面没有实际 distribution 链接，因此清单将下载资源记为无，而不是推测 CDN 地址。
+原题全文及许可核对日期：2026-10-22。原文网址与页面 SHA-256、本地作答模板的来源、官方章节覆盖及开放项核对记录见 [sources.json](sources.json)。页面没有实际 distribution 链接，因此清单将下载资源记为无，而不是推测 CDN 地址。
 
 三份 `schema.sql` 初始均为 0 字节，不是下载所得的官方模板；开始作答后其校验值会正常变化。本地数据库、压缩包和临时输出由 [.gitignore](.gitignore) 忽略。无需恢复旧周那样的数据库下载，丢失测试库时从自己的 schema 重建。
 
-本目录只准备资料，不表示学习者已完成作业或掌握知识。完整学习约定见根目录[规范](../../../../规范.md)，确认进度见[学习背景](../../../../学习背景.md)。
+本目录只准备资料，不表示学习者已完成作业或掌握知识。完整学习约定见[CS50 SQL 规范](../../规范.md)，确认进度见[学习背景](../../../../学习背景.md)。
 
 ## 来源与致谢（Acknowledgements）
 

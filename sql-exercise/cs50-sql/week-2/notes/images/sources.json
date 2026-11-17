@@ -1,0 +1,45 @@
+{
+  "checked_at": "2026-11-17",
+  "page": "https://cs50.harvard.edu/sql/notes/2/",
+  "credit": "CS50 / Harvard University",
+  "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "images": [
+    {
+      "path": "initial-subway-table.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/2/images/table1.jpg",
+      "bytes": 135715,
+      "sha256": "ca26f9ffb886d4911a641373007db6733ad3b4a88153b71ce94740c5a1807631",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "riders-stations-types.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/2/images/erdtypes.jpg",
+      "bytes": 62852,
+      "sha256": "4835b510b43442eca957616e68526022b16341aa183692fdfe477434b783c396",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "riders-visits-stations.svg",
+      "url": "https://cs50.harvard.edu/sql/notes/2/",
+      "bytes": 3745,
+      "sha256": "5aeebc37e187a23677ccabbff89884fea56d3db5a92fd5c60558a4237d39a1c7",
+      "change": "AI 教学重绘",
+      "classroom_source": "schema0.sql–schema2.sql"
+    },
+    {
+      "path": "cards-swipes-relations.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/2/images/updatederd.jpg",
+      "bytes": 59260,
+      "sha256": "a51383cb6a247a49362452e601de44e24ac26272318cc7d6ee555648052dddc6",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "cards-swipes-stations.svg",
+      "url": "https://cs50.harvard.edu/sql/notes/2/",
+      "bytes": 3916,
+      "sha256": "27a2507bec62b0de6a77dc946805c2f0802ebac2b08ab3464e4155dcf3ad161c",
+      "change": "AI 教学重绘",
+      "classroom_source": "schema7.sql"
+    }
+  ]
+}

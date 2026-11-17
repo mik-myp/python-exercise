@@ -2,8 +2,9 @@
 
 - 状态：部分有效；讲义生成方式与阶段3名称由 [ADR 0008](0008-sqlalchemy-handout-rebuild-by-stage.md) 修订，async 前置时点由 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md) 修订为阶段3模块02内的先用前学
 - 日期：2026-11-03
+- 最近更新：2026-11-17
 - 决策者：学习者（通过访谈逐条确认）
-- 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)、[学习资源候选](../../学习资源候选.md)
+- 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[SQLAlchemy 现行入口](../../sqlalchemy-exercise/README.md)、[现行选资料流程](../../规范.md#阶段主资料选择)
 - 修订：[ADR 0002](0002-route-replan-agent-personal-hub-java-pending.md) 决策 6「SQLAlchemy 阶段」与决策 8 中 SQLAlchemy 资料结论；[ADR 0003](0003-sqlalchemy-parallel-with-sql-rebuild.md) 中的“卷”术语与主资料提法
 
 ## 背景

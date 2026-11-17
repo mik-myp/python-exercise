@@ -2,8 +2,9 @@
 
 - 状态：已采纳；资料分工继续有效；阶段1顺序主线和固定单元映射由 [ADR 0010](0010-sqlalchemy-stage1-problem-modules.md) 修订
 - 日期：2026-11-03
+- 最近更新：2026-11-17
 - 决策者：学习者（委托 AI 定夺）
-- 相关文档：[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)、旧 `guide.md`（已由三份阶段讲义取代）、[学习资源候选](../../学习资源候选.md)、[学习路线](../../学习路线.md)
+- 相关文档：[SQLAlchemy 现行入口](../../sqlalchemy-exercise/README.md)、旧 `guide.md`（已由三份阶段讲义取代）、[现行选资料流程](../../规范.md#阶段主资料选择)、[学习路线](../../学习路线.md)
 - 修订：[ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 决策 2 中"单一视频为顺序主线"的部分
 
 ## 背景

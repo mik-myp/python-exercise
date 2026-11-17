@@ -1,5 +1,7 @@
 # Week 0 · 课堂源码
 
+最近更新：2026-11-17
+
 [本周中文笔记](../notes/note.md)
 
 来源：[Week 0 官方页面](https://cs50.harvard.edu/sql/weeks/0/)中 Lecture → Source Code → [Zip](https://cdn.cs50.net/sql/2023/x/lectures/0/src0.zip)。下载日期：2026-10-21。
@@ -19,7 +21,7 @@
 
 ## 本地使用
 
-从项目根目录运行：
+新检出先按[恢复说明](#恢复与许可)获取 `longlist.db`，再从项目根目录运行：
 
 ```sh
 cd sql-exercise/cs50-sql/week-0/lecture-source
@@ -44,6 +46,6 @@ sqlite3 -readonly longlist.db
 
 ## 恢复与许可
 
-数据库在本地可用，已通过本目录 `.gitignore` 排除出 Git。换电脑时，可下载上面的官方 Zip，将其中 `src0/` 的所需文件复制到本目录；复制前留意自己的本地修改。源码、CSV、说明与来源清单可纳入 Git。
+`longlist.db` 不随 Git 分发。首次使用时下载上面的官方 Zip，在临时目录解压，把 `src0/longlist.db` 复制到本目录；只恢复缺失的数据库，保留已有数据和中文源码。需要确认原件时按 `sources.json` 的官方哈希校验。
 
 官方课堂资料来自 CS50 / Harvard University，按[课程许可](https://cs50.harvard.edu/sql/license/)使用；课程资料及本中文说明采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。

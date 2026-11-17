@@ -1,0 +1,97 @@
+{
+  "checked_at": "2026-11-17",
+  "page": "https://cs50.harvard.edu/sql/notes/1/",
+  "credit": "CS50 / Harvard University",
+  "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "images": [
+    {
+      "path": "single-table-redundancy.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p8.jpg",
+      "bytes": 516028,
+      "sha256": "a30c29e9374a9dda21ab350f4a52b339ef4a586bd5bdc3a79028466631e53067",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "one-to-one.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p10.jpg",
+      "bytes": 335598,
+      "sha256": "44fc136fa349dcffbe8c84741086ff0a622b5991e911a230037ed219ad34ad65",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "one-to-many.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p11.jpg",
+      "bytes": 385617,
+      "sha256": "ea45f48c32b83097b08547ee1d0b4130a62625410747d3082de03394e3cb6a4c",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "many-to-many.png",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p12.jpg",
+      "bytes": 647358,
+      "sha256": "7094e3729ec95db7ac8d6245096721725cb6f60726da7d6665455c7a4e8985f9",
+      "change": "本地 PNG 版；官方资源为 JPEG",
+      "original_sha256": "a7c84fd2137edf8c3a3f801053e1596a5066a9e2f8b0ba2578d352ffe20bd96f"
+    },
+    {
+      "path": "crow-foot-symbols.png",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p17.jpg",
+      "bytes": 342202,
+      "sha256": "94270a65d2934177f9398271b95640c6de17a4bb6fd9f03ed3bca0453b120a0a",
+      "change": "本地 PNG 版；官方资源为 JPEG",
+      "original_sha256": "cf5e5b667c7259fe2c3e5bccdb6bf11ee15d1ab06c3d80bea256a4c0ef03eeb1"
+    },
+    {
+      "path": "foreign-key-rating.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p31.jpg",
+      "bytes": 806374,
+      "sha256": "0a6231acc5f5465a0abb89d91f79d0e9cd1160dd7a84cccad6d192dbecde989a",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "authored-junction.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p40.jpg",
+      "bytes": 642744,
+      "sha256": "85c35d0548a9e7bb604a7ef26119b43b3adf086828ba9ff6972528f2e25d3fe6",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "sea-lions-tables.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p69.jpg",
+      "bytes": 665293,
+      "sha256": "74cc49989add239538b53ce0800055607f0172575086800ea543dab2be285361",
+      "change": "与官方图像字节一致"
+    },
+    {
+      "path": "sets-intersection.png",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p100.jpg",
+      "bytes": 859886,
+      "sha256": "86e386c5681206ddada9e15e09fe6fe7f5c599e85c85c89c1f62aecc8911e348",
+      "change": "本地 PNG 版；官方资源为 JPEG",
+      "original_sha256": "9415556a48ea783fe7c8bf8fbaaa9a9e6653aa84c9eddb172d5b8ec637e6e95a"
+    },
+    {
+      "path": "sets-union.png",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p102.jpg",
+      "bytes": 1148074,
+      "sha256": "de57d1edf1c4ca97b6a218fa1a12e3db3b1e9029ebc457d277dc9da84b90904c",
+      "change": "本地 PNG 版；官方资源为 JPEG",
+      "original_sha256": "476623b7a144fc84a1bef690981f190a212e3571cdabbb30999b0432e23a5c4f"
+    },
+    {
+      "path": "sets-difference.png",
+      "url": "https://cs50.harvard.edu/sql/notes/1/images/p104.jpg",
+      "bytes": 941312,
+      "sha256": "698a33d7e048e13bf8e9b0ac794fd69136b738d5761017a186115f136b35d5aa",
+      "change": "本地 PNG 版；官方资源为 JPEG",
+      "original_sha256": "8a72106df50e29807c26160fa769ba914351d9238180d2f9e04f14bf96d1db34"
+    },
+    {
+      "path": "longlist-er.png",
+      "url": "https://cs50.harvard.edu/sql/notes/1/#entity-relationship-diagrams",
+      "bytes": 29031,
+      "sha256": "03802e984b96d6fc8978da85e4bfab0f7580e756f6bb176474e13cd783ae0f21",
+      "change": "官方 Mermaid 图的本地图片"
+    }
+  ]
+}

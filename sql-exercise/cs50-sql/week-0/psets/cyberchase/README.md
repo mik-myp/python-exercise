@@ -1,5 +1,7 @@
 # Cyberchase：动画剧集查询
 
+最近更新：2026-11-17
+
 [官方题目](https://cs50.harvard.edu/sql/psets/0/cyberchase/) · [Week 0 练习入口](../README.md)
 
 ## 问题背景（Problem to Solve）
@@ -14,7 +16,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| [cyberchase.db](cyberchase.db) | 官方剧集数据库 |
+| `cyberchase.db`（[缺失时恢复](../README.md#下载来源与数据库管理)） | 官方剧集数据库 |
 | `1.sql`～`13.sql` | 在各题对应文件中编写查询；本目录保留学习者已有作答 |
 | [schema.sql](schema.sql) | 从数据库读取的表结构，供查阅，无需执行建表 |
 

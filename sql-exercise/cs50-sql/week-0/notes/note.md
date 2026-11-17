@@ -1,8 +1,10 @@
 # Week 0 · Querying（查询）复习讲义
 
+最近更新：2026-11-17
+
 这份讲义用于看完 Week 0 视频后的复盘。主线是：把“我要什么数据”翻译成 `SELECT`、`WHERE`、`ORDER BY`、`LIMIT`、逐行表达式、聚合和去重。
 
-> 本讲义由 AI 撰写、学习者复查；复查时请亲手运行文中的每个最小示例。讲义是复习资料，练习按 L1～L4 档位与①②两层验收进行（见[本周入口](../README.md)），讲义本身不按验收检验。
+本页查询使用 SQLite 的课堂 `longlist.db`；新检出先按[课堂源码说明](../lecture-source/README.md)获取该库，以只读方式打开即可。
 
 Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个属性。数据来源由课程整理，主要结合 Booker Prize 入围名单与 Goodreads 评分等信息；查询时仍以数据库实际字段和值为准。`title`、`author`、`translator`、`publisher`、`format`、`published`、`year`、`pages`、`rating`、`votes` 等字段共同描述这本书；`translator` 可能缺失。`published` 以 `YYYY-MM-DD` 文本保存，统一格式时可按范围比较。
 
@@ -77,7 +79,7 @@ FROM 表
 列 [NOT] BETWEEN 起点 AND 终点
 ```
 
-`WHERE` 保留满足条件的输入行。多个条件混合时优先写括号：
+`WHERE` 只保留条件为真的输入行。`AND` 比 `OR` 先结合；混用时写上括号，让读者看出你是要放宽年份，还是要放宽整组条件：
 
 ```sql
 SELECT "title", "format"
@@ -94,7 +96,7 @@ FROM "longlist"
 WHERE "translator" IS NULL;
 ```
 
-`translator = NULL` 不会找出缺失值；判断缺失必须用 `IS NULL` 或 `IS NOT NULL`。
+普通比较遇到 `NULL` 通常得到“未知”；`WHERE` 会排除条件为假或未知的行。因此 `translator = NULL` 不会找出缺失值，`translator != '某人'` 也不会包含缺失的译者。要判断缺失，用 `IS NULL` 或 `IS NOT NULL`。结果少了时，可以先单独查询缺失值，再去检查其他筛选条件。
 
 `LIKE` 用模式描述文本。`%` 匹配零个或多个字符，`_` 匹配恰好一个字符：
 
@@ -104,7 +106,7 @@ SELECT "title" FROM "longlist" WHERE "title" LIKE 'The %';
 SELECT "title" FROM "longlist" WHERE "title" LIKE 'P_re';
 ```
 
-`The%` 也会匹配 `Their`；要限定单词 `The` 后接空格，应写 `The %`。一个模式里可以使用多个通配符，例如 `The%love%` 表示以 `The` 开头且后面出现 `love`。SQLite 默认对 `LIKE` 中的 ASCII 字母不区分大小写，但 `=` 比较区分；迁移 DBMS 时要重新核对大小写规则。
+`The%` 也会匹配 `Their`；要限定单词 `The` 后接空格，应写 `The %`。一个模式里可以使用多个通配符，例如 `The%love%` 表示以 `The` 开头且后面出现 `love`。SQLite 默认对 `LIKE` 中的 ASCII 字母不区分大小写；`=` 由列或表达式使用的排序规则决定，本例使用默认的 `BINARY`。迁移 DBMS 时要重新核对。
 
 范围有两种常见写法：
 
@@ -167,7 +169,7 @@ SELECT "title",
 FROM "longlist";
 ```
 
-`ROUND(rating, 1)` 的输入是一行中的一个评分；`ROUND(AVG(rating), 2)` 的输入是一批书聚合后的平均分。两者不是同一种操作。
+`ROUND(rating, 1)` 的输入是一行中的一个评分；`ROUND(AVG(rating), 2)` 的输入是一批书聚合后的平均分。两者不是同一种操作。`AS` 只给本次输出命名，不改表字段；不要依赖数据库特有的 `WHERE` 别名支持，按原列表达式写条件更清楚。
 
 ### 6. 聚合与去重
 
@@ -280,7 +282,7 @@ F. 输出唯一组合 → SELECT DISTINCT
 
 - 读题：一个结果要数量，一个结果要名单；两个结果的一行不同。
 - 推理：数量是不同非空出版社的个数；名单是唯一出版社值。
-- 结论：数量用 `COUNT(DISTINCT publisher)`；名单用 `SELECT DISTINCT publisher`。
+- 结论：数量用 `COUNT(DISTINCT publisher)`；名单先排除 `publisher IS NULL`，再用 `SELECT DISTINCT publisher`。否则名单可能多一行空值，两份结果的统计口径不一致。
 
 ## 来源
 

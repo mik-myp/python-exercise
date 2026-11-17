@@ -1,6 +1,6 @@
 # 模块07 · PostgreSQL 与同步异步
 
-最近更新：2026-11-12（同步异步选型与 PostgreSQL 冲突处理）。
+最近更新：2026-11-17
 
 > **本模块问题**
 >
@@ -24,7 +24,7 @@
 
 把数据库从 SQLite 换成 PostgreSQL，不会自动让 Python 代码变成异步；把同步 SQLAlchemy 换成异步 SQLAlchemy，也不会自动改变 PostgreSQL 的约束、索引或事务语义。
 
-当前脚本都是同步代码。例如 `db.py` 使用 `create_engine()` 和普通 `sessionmaker`，执行查询时也不需要 `await`。
+数据库调用当前都用同步接口；`db.py` 用 `create_engine()` 和普通 `sessionmaker`。`24_event_loop_blocking.py` 的异步部分只用来观察调度，不把同步驱动改成 async ORM。
 
 ## 同步等待：数据库未返回，当前流程不能越过 execute
 
@@ -97,7 +97,7 @@ SELECT pg_sleep(...)
 - 任务 A 等待 2 秒。
 - 任务 B 等待 0.2 秒后打印结束时间。
 
-第一组中，任务 A 直接执行同步 `SELECT pg_sleep(2)`：
+第一组中，在事件循环线程执行同步 `SELECT pg_sleep(2)`。本脚本在等待之后才创建 B，时间线显示同步调用后面的 Python 代码不能继续；第二组先创建两项，再观察可以让出控制权的等待。可运行入口是 `run_exercise.py 23-25`，以下为 `24_event_loop_blocking.py` 中的续接片段：
 
 ```python
 async def run_sync_case() -> None:
@@ -211,7 +211,7 @@ async SQLAlchemy 不是给现有代码零散添加 `await`，而是需要配套�
 
 SQL 形态是：
 
-```sql
+```text
 INSERT INTO source_reading_notes (...)
 VALUES (...)
 ON CONFLICT (source_url) DO NOTHING;
@@ -247,7 +247,7 @@ statement = (
 连续执行两次相同 URL 的语句，实测结果为：
 
 ```text
-第一次返回的 id： (3,)
+第一次返回的 id： (3,)  # 示例；序列生成的具体编号可变
 第二次返回的结果： None
 该 URL 最终行数： 1
 COMMIT

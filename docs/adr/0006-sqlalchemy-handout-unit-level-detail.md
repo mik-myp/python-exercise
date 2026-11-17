@@ -2,8 +2,9 @@
 
 - 状态：被 [ADR 0008](0008-sqlalchemy-handout-rebuild-by-stage.md) 取代；以下仅保留历史决策，不作为当前规则
 - 日期：2026-11-03
+- 最近更新：2026-11-17
 - 决策者：学习者
-- 相关文档：[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)、旧 `guide.md`（已删除）、[学习背景](../../学习背景.md)
+- 相关文档：[SQLAlchemy 现行入口](../../sqlalchemy-exercise/README.md)、旧 `guide.md`（已删除）、[学习背景](../../学习背景.md)
 - 修订：[ADR 0004](0004-sqlalchemy-stages-and-video-first.md) 的决策 3「讲义先大纲、随带写逐节细化、不一次写全」及其后果中的对应代价
 
 ## 背景

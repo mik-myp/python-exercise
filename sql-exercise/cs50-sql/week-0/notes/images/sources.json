@@ -1,0 +1,15 @@
+{
+  "checked_at": "2026-11-17",
+  "page": "https://cs50.harvard.edu/sql/notes/0/",
+  "credit": "CS50 / Harvard University",
+  "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "images": [
+    {
+      "path": "book-table.jpg",
+      "url": "https://cs50.harvard.edu/sql/notes/0/images/bookstable.jpg",
+      "bytes": 78965,
+      "sha256": "98fb92bbc4a23d63785147871555df574bfe88c29dc9380c890e764054cc3317",
+      "change": "与官方图像字节一致"
+    }
+  ]
+}

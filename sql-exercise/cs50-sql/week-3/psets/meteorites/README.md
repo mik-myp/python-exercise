@@ -1,15 +1,17 @@
 # Meteorite Cleaning
 
+最近更新：2026-11-17
+
 ## 问题背景
 
 你是 NASA 的数据工程师，拿到一份地球历史陨石记录 CSV。需要将数据导入 SQLite，并清洗为其他工程师可分析的表；这里“清洗陨石”指清洗数据。
 
 ## 练习文件
 
-文件来自 [官方题目](https://cs50.harvard.edu/sql/psets/3/meteorites/) 实际链接的 [meteorites.zip](https://cdn.cs50.net/sql/2024/x/psets/3/meteorites.zip)，原样保留：
+文件来自 [官方题目](https://cs50.harvard.edu/sql/psets/3/meteorites/) 实际链接的 [meteorites.zip](https://cdn.cs50.net/sql/2024/x/psets/3/meteorites.zip)。本地文件如下：
 
 - `meteorites.csv`：45,716 条数据及一行表头，9 列；不要修改源文件来代替清洗脚本。
-- `import.sql`：官方空白作答；在其中写 SQL 和需要的 SQLite 点命令。
+- `import.sql`：可编辑的本地空白作答模板，含中文提示，未预填答案。官方归档中的同名文件为零字节。
 - `sources.json`、`SHA256SUMS`：实际下载地址、日期、归档及逐文件哈希。
 
 官方未提供初始 `.db`，由你在本地创建 `meteorites.db`。输入 CSV 列按原顺序为 `name,id,nametype,class,mass,discovery,year,lat,long`。
@@ -85,12 +87,12 @@ sqlite3 -header -column meteorites.db
 ## 自测
 
 ```sh
-shasum -a 256 -c SHA256SUMS
+shasum -a 256 -c DATA-SHA256SUMS
 sqlite3 -readonly meteorites.db '.schema meteorites'
 sqlite3 -readonly meteorites.db 'PRAGMA integrity_check;'
 ```
 
-`SHA256SUMS` 记录**下载时的基线**，包含当时为空的 `import.sql`。学习者正常作答后它的哈希改变属预期，不代表答案错误，也不要为匹配基线清空作答。仅校验不应改变的 CSV 时，运行 `shasum -a 256 -c DATA-SHA256SUMS`；该清单不包含作答。
+`DATA-SHA256SUMS` 只检查保留的原始输入。`SHA256SUMS` 是官方归档成员的基线，只用于校验另行解压的原件。当前 `import.sql` 从加入中文提示起就不匹配官方空文件哈希；不要为匹配基线而清空模板或学习者作答。
 
 逐项核对列顺序、空字符串、数值精度、过滤和新编号；重新建库再运行整份脚本确认可重复执行。`integrity_check` 只检查数据库结构完整性，不会判断题意。未写答案时空脚本执行成功，也不代表题目完成。
 

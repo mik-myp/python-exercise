@@ -2,8 +2,9 @@
 
 - 状态：已采纳
 - 日期：2026-11-09
+- 最近更新：2026-11-17
 - 决策者：学习者（确认允许完全重构设计）
-- 相关文档：[SQLAlchemy 学习大纲](../../sqlalchemy-exercise/学习过程.md)、[阶段1导读](../../sqlalchemy-exercise/阶段1/README.md)、[规范](../../规范.md)、[学习背景](../../学习背景.md)
+- 相关文档：[SQLAlchemy 现行入口](../../sqlalchemy-exercise/README.md)、[阶段1导读](../../sqlalchemy-exercise/阶段1/README.md)、[规范](../../规范.md)、[学习背景](../../学习背景.md)
 - 取代：[ADR 0008](0008-sqlalchemy-handout-rebuild-by-stage.md) 的单阶段集中长文与线性单元组织
 - 修订：[ADR 0007](0007-sqlalchemy-split-mainline-core-orm.md) 的阶段1固定 Core→ORM 顺序映射；资料分工继续有效
 

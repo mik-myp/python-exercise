@@ -1,6 +1,8 @@
 # Week 1 图片来源
 
-图片来自 CS50 / Harvard University 的 [Week 1 官方课程笔记](https://cs50.harvard.edu/sql/notes/1/)。图像内容未修改，仅调整本地文件名；笔记中的中文替代文字和图解说明为本地编写，不代表官方译文。
+最近更新：2026-11-17
+
+图片来自 CS50 / Harvard University 的 [Week 1 官方课程笔记](https://cs50.harvard.edu/sql/notes/1/)。JPEG 文件与对应官方资源字节一致；五张 PNG 是官方 JPEG 的本地版本，完整 ER 图来自官方笔记 Mermaid。中文替代文字和图解为本地整理。
 
 正文图片默认使用 640 × 360 显示区域；关系类型图和集合图以表格并排呈现，使用规范允许的 320 × 180 缩略尺寸，仍保持 16:9、`object-fit: contain` 且可点开原图。
 
@@ -22,3 +24,5 @@
 保留原则：关系类型图用于理解业务数量；乌鸦脚与完整 ER 图用于读图；外键和关联表图用于理解编号如何承载关系；海狮表用于解释连接对象；集合图用于直观区分交集、并集和差集。官方课程中的逐步关系线、图书与评分的 ISBN 中间图、未展开的对称差图与上表重复或不适合本地复习节奏，因此不保留。
 
 依照[课程许可](https://cs50.harvard.edu/sql/license/)采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+
+[素材清单](sources.json)记录各本地文件的校验值和改编类型；来源页和课程许可见上文。

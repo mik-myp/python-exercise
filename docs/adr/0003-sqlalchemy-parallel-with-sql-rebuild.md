@@ -2,8 +2,9 @@
 
 - 状态：部分被 [ADR 0013](0013-route-prerequisites-and-two-layer-acceptance.md) 修订（③层与三层验收不再执行，S1 在 S4 前结清）；其余历史并行安排见现行路线
 - 日期：2026-11-02
+- 最近更新：2026-11-17
 - 决策者：学习者
-- 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[SQLAlchemy 学习过程](../../sqlalchemy-exercise/学习过程.md)
+- 相关文档：[学习路线](../../学习路线.md)、[学习背景](../../学习背景.md)、[SQLAlchemy 现行入口](../../sqlalchemy-exercise/README.md)
 - 修订：[ADR 0002](0002-route-replan-agent-personal-hub-java-pending.md) 的决策 7「并行纪律」
 
 ## 背景

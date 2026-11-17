@@ -13,21 +13,15 @@
 - Core 批量与表达式优势
 - `text()` 与驱动 SQL 的使用边界
 
-## 读者已知与不默认已知
+## 阅读前置与本篇边界
 
-进入本模块前，你已经理解：
+本篇用到前面模块中的这些概念；生疏时先回看[结果形状](../阶段1/04-读路径与结果形状.md)：
 
-- ORM 实体查询返回 `Book` / `ReadingNote`
-- Core 和 `text()` 查询返回行数据
-- `execute()` 返回 `Result`，消费方式决定最终形状
+- 用 Session 执行实体查询，再用 `scalars()` 取得 `Book` / `ReadingNote`
+- 用 `execute()` 执行后，选择行、映射或首列的读取方式
 - Session 能跟踪 ORM 实体并参与事务
 
-本模块不默认你理解：
-
-- Core 批量 DML 的完整优势
-- CTE / 窗口函数 / 复杂报表
-- SQL 注入细节
-- ORM、Core 与 SQL 在企业架构中的固定比例
+本篇从例子说明选型，不要求先掌握窗口函数、复杂报表或完整的批量优化。以下片段依赖阶段 2 的 `db.py`、`relationship_models.py` 和已有表；完整运行入口是对应 `unit-2` 脚本。
 
 ## 切片0 · 同一查询的三层入口
 
@@ -35,13 +29,13 @@
 
 同一个“查询所有书”的业务需求，可以用三种入口表达：
 
-| 入口 | 写法 | 最终对象 | Session 是否跟踪 |
+| 入口 | 构造语句 | 执行与读取 | 最终元素 |
 |---|---|---|---|
-| ORM 实体 | `select(Book)` | `Book` | 是 |
-| Core | `select(books_table)` | `RowMapping` | 否 |
-| 原生 SQL | `text("SELECT ...")` | `RowMapping` | 否 |
+| ORM 实体 | `select(Book)` | `session.scalars(...).all()` | 被 Session 管理的 `Book` |
+| Core | `select(books_table)` | `connection.execute(...).mappings().all()` | `RowMapping` |
+| 原生 SQL | `text("SELECT ...")` | `connection.execute(...).mappings().all()` | `RowMapping` |
 
-三者发出的 SQL 都查询 `books` 表，业务结果一致；差异在于 Python 侧拿到什么对象，以及后续能否参与 ORM 工作区。
+三者都查询 `books` 表，选列也相同时可以取得相同数据。**语句、执行入口、读取方法共同决定 Python 结果**；`select(Book)` 自身不会执行，也不能单凭它断言返回完整实体。
 
 ### ORM 实体
 
@@ -60,7 +54,7 @@ rows = connection.execute(
 ).mappings().all()
 ```
 
-返回 `RowMapping`。它不会被 Session 跟踪，适合语句导向的查询、批量操作和报表。
+这里的 `.mappings()` 让每行按列名读取，元素为 `RowMapping`；它没有 ORM 对象状态。去掉 `.mappings()` 则读取普通 `Row`。
 
 ### 原生 SQL
 
@@ -86,14 +80,14 @@ session.execute(
 
 虽然写的是 ORM 模型属性，但结果不是 `Book` 实体，而是 `RowMapping`。
 
-| 写法 | 结果 |
+| 执行与读取 | 最终元素 |
 |---|---|
-| `select(Book)` | `Book` 实体，Session 跟踪 |
-| `select(Book.id, Book.title)` | `RowMapping`，不构成完整实体 |
-| `select(books.c.id, books.c.title)` | `RowMapping` |
-| `text("SELECT id, title ...")` | `RowMapping` |
+| `session.scalars(select(Book)).all()` | `Book` 实体，Session 跟踪 |
+| `session.execute(select(Book.id, Book.title)).mappings().all()` | `RowMapping`，不构成完整实体 |
+| `connection.execute(select(books_table.c.id, books_table.c.title)).mappings().all()` | `RowMapping` |
+| `connection.execute(text("SELECT id, title FROM books")).mappings().all()` | `RowMapping` |
 
-`.mappings().all()` 适合多列结果；`.scalars().all()` 只取一列，不适合同时读取 `id` 和 `title`。
+这里 `.scalars().all()` 只取第一列，因而不能同时取得 `id` 和 `title`。如果改成 `session.execute(select(Book)).mappings()`，映射中的值仍可以是 `Book` 实体；“映射结果”与“是否包含实体”也是不同问题。
 
 ## 选型规则
 
@@ -107,7 +101,7 @@ session.execute(
 |---|---|
 | 查询后修改对象、保存变更、维护关系 | ORM 实体 |
 | API 只要部分字段，不修改对象 | ORM 列 / Core / text |
-| 批量插入、更新、删除 | Core 常见 |
+| 按字典批量写入，或一条语句修改一组记录 | Core；ORM 也有批量 DML |
 | 复杂报表、聚合、CTE | Core / text |
 | 数据库特有语法或已有优化 SQL | text |
 
@@ -163,12 +157,7 @@ def rename_book(book_id: int, new_title: str) -> None:
         session.commit()
 ```
 
-适合原因：
-
-- 返回 `Book` 实体。
-- 对象被 Session 跟踪。
-- 修改属性后，commit 前自动 flush UPDATE。
-- 不需要手写 `UPDATE books SET title = ...`。
+关键是 `book` 仍在 Session 中：修改属性会被跟踪，`commit()` 前的 flush 将变化转成 `UPDATE`。
 
 ## 场景示例：ORM 列
 
@@ -192,14 +181,7 @@ def list_book_options() -> list[dict[str, object]]:
         ]
 ```
 
-适合原因：
-
-- 不构造完整 `Book` 实体。
-- SQL 明确只查询 `id` / `title`。
-- 结果只是只读 API 数据。
-- 不需要修改对象或导航关系。
-
-典型用途：下拉框、搜索预览、导出字段、列表页部分列。
+下拉框只要两个字段，就明确选择两列，再转成普通字典。这样既不加载完整实体，也不依赖 Session 关闭后访问对象属性。
 
 ## 场景示例：Core 批量插入
 
@@ -212,6 +194,9 @@ from sqlalchemy import insert
 
 
 def bulk_insert_notes(book_id: int, contents: list[str]) -> None:
+    if not contents:
+        return
+
     notes_table = RelationshipBase.metadata.tables["reading_notes"]
 
     rows = [
@@ -223,14 +208,9 @@ def bulk_insert_notes(book_id: int, contents: list[str]) -> None:
         connection.execute(insert(notes_table), rows)
 ```
 
-适合原因：
+每个字典是一条待插入记录，`engine.begin()` 把这一批放在同一事务里。开头先处理空列表，明确表达“没有内容就不插入”。调用方仍需保证 `book_id` 有效、内容符合约束。
 
-- 数据来自字典列表，不需要先创建 ORM 对象。
-- 语句导向，适合批量写入。
-    - `engine.begin()` 提供事务边界，成功自动提交。
-    - 适合导入、迁移、批量初始化。
-
-注意：这个例子只说明 Core 写入方式；不代表所有场景都比 ORM 快，真实性能要看数据量、驱动和批量执行方式。
+这里只说明不创建 ORM 实例的写法；ORM 也支持批量 DML，性能还取决于数据量、驱动和执行方式。
 
 ## 场景示例：Core 批量更新
 
@@ -253,12 +233,7 @@ def clear_ratings(book_id: int) -> None:
         )
 ```
 
-适合原因：
-
-- 修改范围明确：某本书的全部笔记。
-- 不需要逐个加载 ORM 对象。
-- 条件和值直接体现在一条 UPDATE 语句中。
-- 参数自动绑定，避免 SQL 注入。
+一条 `UPDATE` 修改该书的全部笔记，无须先逐个加载对象。条件和值仍由 Core 绑定参数；若同一业务流程里还持有已加载的 ORM 实例，要另行处理它们与数据库值的同步。
 
 ## 场景示例：`text()` 数据库诊断
 
@@ -286,11 +261,7 @@ def explain_book_query(book_id: int) -> list[str]:
         ).scalars().all()
 ```
 
-适合原因：
-
-- `EXPLAIN` 是 PostgreSQL 命令，不是通用 SQLAlchemy 表达式。
-- SQL 文本固定，参数用 `:book_id` 绑定。
-- 适合诊断、数据库能力和临时工具脚本。
+这里使用的是 PostgreSQL 的 `EXPLAIN` 输出格式，每行是一段计划文本。命令固定，书 ID 单独绑定；同名命令在其他数据库中的格式和选项需要另查。
 
 ## 场景示例：`text()` 报表查询
 
@@ -313,15 +284,11 @@ def count_notes_by_book() -> list[dict[str, object]]:
     )
 
     with engine.connect() as connection:
-        return connection.execute(statement).mappings().all()
+        rows = connection.execute(statement).mappings().all()
+        return [dict(row) for row in rows]
 ```
 
-适合原因：
-
-- SQL 结构清晰，可直接审查。
-- 聚合结果没有对应 ORM 实体。
-- 结果是行数据，不需要 Session 状态。
-- 适合报表和统计查询。
+每行代表“一本书及其笔记数”，不是一条笔记，也没有对应的 ORM 实体。`COUNT(n.id)` 让无笔记的书得到 0；用 `COUNT(*)` 会把外连接保留的那一行也计入。最后显式转成 `dict`，与函数的返回标注一致。
 
 ## 场景示例：`text()` 返回 ORM 实体
 
@@ -356,24 +323,17 @@ def load_book_by_sql(session: Session, book_id: int) -> Book | None:
 - SELECT 的列能满足 `Book` 映射需要。
 - 后续确实需要对象状态。
 
-## 场景速查
-
-| 场景 | 推荐 |
-|---|---|
-| 查询后修改对象、维护关系状态 | ORM 实体 |
-| API 只返回部分字段 | ORM 列 / Core / text |
-| 批量插入 | Core 常见 |
-| 批量更新/删除 | Core 常见 |
-| PostgreSQL 诊断命令 | text |
-| 已有固定报表 SQL | text |
-| 已有 SQL 但结果要 ORM 管理 | `select(Book).from_statement(text(...))` |
-
 ## 常见误用
 
 | 误用 | 修正 |
 |---|---|
-| 为两个字段加载完整 ORM 实体 | 考 ORM 列 / Core / text |
+| 为两个字段加载完整 ORM 实体 | 考虑只选列；是否需要实体状态才是选型依据 |
 | 以为 Core 不能写表 | Core 支持 DML，只是不管理对象状态 |
 | 以为 ORM 不能查询 | ORM 查询很常用，还可只选属性 |
 | `text()` 使用 f-string 拼接用户输入 | 固定 SQL + `:param` 绑定参数 |
 | 认为 ORM 永远最高级 | 按对象生命周期和语句需求选择 |
+
+## 参考资料
+
+- [SQLAlchemy：选择 ORM 实体、列与 textual SQL](https://docs.sqlalchemy.org/en/21/orm/queryguide/select.html)
+- [SQLAlchemy：ORM 批量 DML](https://docs.sqlalchemy.org/en/21/orm/queryguide/dml.html)

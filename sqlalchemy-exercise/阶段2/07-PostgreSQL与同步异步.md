@@ -88,7 +88,7 @@ SELECT pg_sleep(...)
 
 本模块暂不引入 `create_async_engine()`、`AsyncSession` 或 async ORM 改写。先建立“等待发生在哪里、谁会受影响”的判断依据，再决定是否值得承担异步写法的配套成本。
 
-## 事件循环对照：同步等待占住循环，异步等待主动让出
+## 事件循环对照：先看脚本顺序，再判断等待的影响
 
 仅把函数写成 `async def`，并不会让其中的普通同步调用自动变成异步。事件循环采用协作式调度：任务需要在合适的等待点让出执行权，事件循环才能运行其他任务。
 
@@ -107,7 +107,7 @@ async def run_sync_case() -> None:
     await other
 ```
 
-实际输出为：
+脚本的预期时间线如下，具体耗时会浮动：
 
 ```text
 A：同步数据库等待开始，0.00 秒
@@ -116,7 +116,9 @@ B：其他任务开始，2.00 秒
 B：其他任务结束，2.20 秒
 ```
 
-同步数据库调用结束以前，任务 B 无法开始。`pg_sleep()` 虽然在数据库侧等待，但当前 Python 线程仍在同步等待数据库响应。
+这里 B 在同步调用结束后才被创建，因而不能单凭这组输出证明“一个已就绪的 B 被阻塞”。它直接说明的是：同步调用结束前，程序还没有执行创建 B 的下一行。
+
+结合 Python 的协作式调度规则，还可以判断：同步调用若占住事件循环线程，即使其他任务已就绪，也得等线程把控制权交回循环后才能运行。这个结论来自运行机制；本脚本没有单独控制任务创建顺序来隔离验证它。
 
 第二组中，任务 A 改成：
 
@@ -137,7 +139,7 @@ await wait_task
 await other
 ```
 
-实际输出为：
+这一组的预期时间线为：
 
 ```text
 A：异步等待开始
@@ -148,7 +150,7 @@ A：异步等待结束
 
 `await asyncio.sleep(2)` 暂停的是任务 A，同时允许事件循环运行任务 B。因此任务 B 不必等任务 A 满 2 秒。
 
-这个对照**没有证明 SQL 查询本身加速**：两组中的 2 秒等待都没有缩短。改变的是等待期间，事件循环能否调度其他任务。
+两组同时改变了等待方式和任务创建顺序，适合分别理解“下一行何时执行”和“让出后可以调度其他任务”。它没有量化数据库并发收益；第二组用的是 `asyncio.sleep()`，也没有执行异步 SQL 查询。
 
 ## `create_task()` 与 `await` 的职责
 
@@ -244,7 +246,7 @@ statement = (
 | `.returning(table.c.id)` | 要求返回实际插入行的 ID | 否 |
 | `connection.execute(statement)` | 把语句发送给数据库 | 是 |
 
-连续执行两次相同 URL 的语句，实测结果为：
+在 `source_url` 有唯一约束、第一次尚不存在该 URL 的前提下，连续执行两次的预期结果为：
 
 ```text
 第一次返回的 id： (3,)  # 示例；序列生成的具体编号可变
@@ -273,6 +275,6 @@ COMMIT
 
 - [PostgreSQL：延时执行函数 `pg_sleep`](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-DELAY)
 - [Python：`asyncio` 协程与任务](https://docs.python.org/3/library/asyncio-task.html)
-- [SQLAlchemy：Asynchronous I/O (asyncio)](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)
-- [SQLAlchemy：PostgreSQL `INSERT ... ON CONFLICT`](https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#insert-on-conflict-upsert)
+- [SQLAlchemy：Asynchronous I/O (asyncio)](https://docs.sqlalchemy.org/en/21/orm/extensions/asyncio.html)
+- [SQLAlchemy：PostgreSQL `INSERT ... ON CONFLICT`](https://docs.sqlalchemy.org/en/21/dialects/postgresql.html#insert-on-conflict-upsert)
 - [PostgreSQL：`INSERT` 与 `ON CONFLICT`](https://www.postgresql.org/docs/current/sql-insert.html)

@@ -2,7 +2,7 @@
 
 最近更新：2026-11-17
 
-这份讲义用于看完 Week 3 视频后的复盘。主线是：根据新增、修改、移除、隐藏和自动记录五类需求，选择 `INSERT`、`UPDATE`、`DELETE`、软删除或触发器，并在写入前确认目标行和约束。
+承接 [Week 2 的表与约束](../../week-2/notes/note.md)。本周从新增一行开始，再看修改、删除及自动记录；每一步都要确认目标行和约束。回查用哪种写入可到[方法选择速查](#方法选择速查)。
 
 本页用 SQLite 专用练习库。各节所需的数据、快照和导入文件见[课堂源码说明](../lecture-source/README.md)；下文标注的失败语句用于观察约束，不能合成一个无错运行的脚本。
 
@@ -122,7 +122,7 @@ DELETE FROM "collections"
 WHERE "title" = 'Spring outing';
 ```
 
-每个新 SQLite 连接都要显式启用外键：
+每个新 SQLite 连接都要在事务开始前确认启用外键检查：
 
 ```sql
 PRAGMA foreign_keys = ON;
@@ -208,42 +208,23 @@ WHERE "collection_id" = (
 
 #### 用 `UPDATE` 清洗投票数据
 
-课堂源码还演示了一个官方网页笔记未单独展开的数据清洗流程：把 `votes.csv` 导入 `votes` 表后，先观察按标题聚合的结果，再逐步统一标题写法。
+课堂的 `votes.csv` 中，同一作品可能带空格或拼写差异。`trim()` 去掉文本两端空格，`upper()` 转大写；它们只处理格式，不能判断两个标题是不是同一作品。
+
+下面片段依赖已导入的 `votes` 表，先观察再修改：
 
 ```sql
--- 清洗前先观察：哪些写法会被当成不同标题？
-SELECT "title", COUNT("title")
-FROM "votes"
-GROUP BY "title";
+SELECT "title", COUNT(*) FROM "votes" GROUP BY "title";
 
--- 全表统一去掉两端空格、再统一大写
 UPDATE "votes" SET "title" = trim("title");
 UPDATE "votes" SET "title" = upper("title");
-
--- 先修正已确认的完整拼写
-UPDATE "votes" SET "title" = 'FARMERS WORKING AT DAWN'
-WHERE "title" = 'FARMERS WORKING';
 
 UPDATE "votes" SET "title" = 'FARMERS WORKING AT DAWN'
 WHERE "title" = 'FAMERS WORKING AT DAWN';
 
--- 对已检查过的前缀范围做统一
-UPDATE "votes" SET "title" = 'FARMERS WORKING AT DAWN'
-WHERE "title" LIKE 'Fa%';
-
-UPDATE "votes" SET "title" = 'IMAGINATIVE LANDSCAPE'
-WHERE "title" LIKE 'Imag%';
-
-UPDATE "votes" SET "title" = 'PROFUSION OF FLOWERS'
-WHERE "title" LIKE 'Profusion %';
-
--- 清洗后重新聚合，确认还有没有未统一的写法
-SELECT "title", COUNT("title")
-FROM "votes"
-GROUP BY "title";
+SELECT "title", COUNT(*) FROM "votes" GROUP BY "title";
 ```
 
-前两条 `UPDATE` 没写 `WHERE`，因为它们有意处理全部投票行；若业务口径要求小写，也可把 `upper` 换成 `lower`，但同一批清洗应使用统一口径。之后的修正必须先用 `SELECT` 检查匹配范围。课堂脚本的 `LIKE 'Profusion %'` 不能匹配单独的 `Profusion`，所以源码演示并不等于已经清洗完所有数据；真实清洗应以清洗后的聚合结果为准。
+前两条有意处理全表，所以不写 `WHERE`；拼写修正则只匹配已确认的错词。完整的逐步清洗见 [update1.sql](../lecture-source/update/update1.sql)。其中 `LIKE 'Profusion %'` 不匹配单独的 `Profusion`；不能因为脚本跑完，就认为所有标题都已统一。最后的聚合用于核对实际留下了哪些写法。
 
 ### 6. 触发器
 
@@ -251,7 +232,7 @@ GROUP BY "title";
 
 ```text
 CREATE TRIGGER 触发器名
-[BEFORE | AFTER | INSTEAD OF] 事件
+[BEFORE | AFTER] [INSERT | UPDATE | DELETE]
 ON 表名
 [FOR EACH ROW]
 [WHEN 条件]
@@ -261,7 +242,7 @@ END;
 ```
 
 
-触发器在 `INSERT`、`UPDATE`、`DELETE` 等事件发生时自动执行一组 SQL：
+触发器在表上发生 `INSERT`、`UPDATE`、`DELETE` 时自动执行 SQL；`BEFORE` 表示行操作之前，`AFTER` 表示之后。下面续接已建立的 `collections` 表：
 
 ```sql
 CREATE TABLE "transactions" (
@@ -288,7 +269,7 @@ END;
 
 `OLD` 是变化前的行，`NEW` 是变化后的行。`DELETE` 只有 `OLD`，`INSERT` 只有 `NEW`，`UPDATE` 两者都有。SQLite 按受影响行触发，改三行可能产生三条流水。
 
-`UPDATE OF 列名` 看该列是否出现在 `SET` 中，不代表值真的改变；要记录前后值不同的事件，还要比较 `OLD` 和 `NEW`，可空值用能分辨 `NULL` 的比较。触发器体可以写多条语句，它记录的是数据库事件，不证明馆外真的发生买卖。
+`UPDATE OF 列名` 看该列是否出现在 `SET` 中，不代表值真的改变。触发器记录的是数据库事件，不证明馆外真的发生买卖；它与触发它的语句同属一个事务，后续回滚也会撤回流水。视图使用的 `INSTEAD OF` 触发器在 [Week 4](../../week-4/notes/note.md#6-软删除视图与-instead-of)再讲。
 
 ### 7. 软删除
 
@@ -317,7 +298,7 @@ ORDER BY "id";
 - `DEFAULT 0` 不等于 `NOT NULL`，显式写入 `NULL` 仍可能合法；
 - 官方笔记用 `WHERE "deleted" != 1`。两种写法都会排除 `NULL`；若允许其他整数，`!= 1` 会保留诸如 `2` 的行，而 `= 0` 只保留明确标为未删除的行。标记应表达约定的两种状态。
 
-若隐私或合规要求真正删除数据，软删除不能替代物理删除；视频最后提到的 GDPR 和“被遗忘权”正属于这种需要按业务与合规判断的场景。写入演示必须使用临时库或数据库副本；源码状态和运行方式见[课堂源码说明](../lecture-source/README.md)。视频结尾预告的视图属于 Week 4，Week 4～6 在路线 2.1 中默认选学不排期，不作为进入 ORM 前置；只有 Week 5 的事务与竞态选段会在 S7 前成为必补前置。
+若隐私或合规要求真正删除数据，软删除不能替代物理删除；视频最后提到的 GDPR 和“被遗忘权”正属于这种需要按业务与合规判断的场景。写入演示必须使用临时库或数据库副本；源码状态和运行方式见[课堂源码说明](../lecture-source/README.md)。视图接续见 [Week 4](../../week-4/notes/note.md)，是否安排学习以[学习路线](../../../../学习路线.md)为准。
 
 ### 8. 写入语句书写顺序
 
@@ -368,7 +349,7 @@ G. 删除会影响被引用父行 → 先判断 ON DELETE 动作
 | `NO ACTION` vs关闭外键 | `NO ACTION` 仍执行外键检查 |
 | `CASCADE` vs删除所有相关数据 | 只沿声明的外键动作传播 |
 | `OLD` vs `NEW` | 前者是变化前；后者是变化后 |
-| 触发器 vs约束修复 | 触发器不能把违规写入变成成功 |
+| 触发器流水 vs独立日志 | 流水随原事务回滚；有流水写入语句不等于已永久保存 |
 
 ### 4. 两个完整决策样例
 

@@ -14,7 +14,7 @@
 | [知识全景](Python学习知识全景.md)与[术语表](GLOSSARY.md) | 查找概念之间的关系、对应笔记及项目统一用词 |
 | [待办](TODO.md)与[架构决策](docs/adr/README.md) | 待办触发条件与已采纳的跨阶段取舍 |
 
-[ADR 0015](docs/adr/0015-learning-docs-and-source-boundaries.md)记录现行文档分工的原因及与历史决策的关系。
+[ADR 0015](docs/adr/0015-learning-docs-and-source-boundaries.md)记录现行文档分工；[ADR 0016](docs/adr/0016-progressive-and-reviewable-notes.md)记录笔记兼顾递进理解与复习回查的取舍。
 
 ## 学习与运行入口
 

@@ -30,7 +30,7 @@
 | 声明为何没改变已有表 | 表结构和模型映射 → `create_all()` 边界 → 数据库约束 | [结构映射](sqlalchemy-exercise/阶段1/02-结构映射.md#元数据如何描述一张表)、[阶段 2 约束](sqlalchemy-exercise/阶段2/02-结构约束与迁移.md#为什么模型不自动修改已有表) |
 | 对象何时写入、为什么失败后还要回滚 | 连接事务 → Session 状态与 flush → 提交或回滚 → 新 Session 核对 | [写路径](sqlalchemy-exercise/阶段1/03-写路径与事务.md)、[失败恢复](sqlalchemy-exercise/阶段1/07-失败与恢复.md#约束失败后必须显式回滚)、[调用方事务](sqlalchemy-exercise/阶段2/03-事务边界与失败恢复.md#切片2提交位置放在调用方) |
 | 选实体、部分列还是统计结果 | 先定一行和列形状 → 执行入口 → `scalar`、`scalars` 或 `Result` | [读路径](sqlalchemy-exercise/阶段1/04-读路径与结果形状.md#按结果形状选择读取方式)、[ORM、Core 和 SQL 选型](sqlalchemy-exercise/阶段2/06-ORM-Core-SQL选型.md) |
-| 关系何时查询、关闭 Session 后为何不能读 | 外键与 JOIN → `relationship()` → 加载或过期 → N+1 与批量加载 | [关系表达](sqlalchemy-exercise/阶段1/05-关系表达.md)、[对象生命周期](sqlalchemy-exercise/阶段1/06-加载与对象生命周期.md#加载状态对照什么时候还需要查库)、[加载策略](sqlalchemy-exercise/阶段2/04-加载策略与查询成本.md#从-sql-反推策略) |
+| 关系何时查询、关闭 Session 后为何不能读 | 外键与 JOIN → `relationship()` → 加载或过期 → N+1 与批量加载 | [关系表达](sqlalchemy-exercise/阶段1/05-关系表达.md)、[对象生命周期](sqlalchemy-exercise/阶段1/06-加载与对象生命周期.md#加载状态对照什么时候还需要查库)、[加载策略](sqlalchemy-exercise/阶段2/04-加载策略与查询成本.md#用-sql-核对指定的策略) |
 | 查询多还是单条查询慢 | 先从日志观察 SQL 数量，再看数据库执行计划和索引取舍 | [索引与执行观察](sqlalchemy-exercise/阶段2/05-索引与执行观察.md#切片0--用-explain-看数据库准备怎样查询) |
 | 换数据库还是换执行模型 | 类型与驱动差异 → PostgreSQL 方言行为 → 线程、同步等待和事件循环 | [双库对照](sqlalchemy-exercise/阶段1/08-双库与综合应用.md)、[PostgreSQL 与同步异步](sqlalchemy-exercise/阶段2/07-PostgreSQL与同步异步.md#先分清两个独立问题) |
 | 怎样接进一个请求 | Python `yield` 和执行模型 → 依赖清理和 Session → 事务、响应与异常 | [阶段 3 大纲](sqlalchemy-exercise/阶段3.md#模块目录)，具体讲解随学习补齐 |
@@ -40,10 +40,14 @@
 | 想查什么 | 正文 |
 |---|---|
 | Python 函数、容器、异常、模块或对象 | [Python 官方教程](https://docs.python.org/zh-cn/3/tutorial/)；`yield` 回补可从[迭代器和生成器](https://docs.python.org/zh-cn/3/tutorial/classes.html#iterators)开始 |
-| 必填、可省略、可空和字段约束 | [必填与默认值](pydantic-exercise/笔记/01-必填默认值与可空.md)、[范围](pydantic-exercise/笔记/02-字段范围约束.md)、[限定值](pydantic-exercise/笔记/03-限定阅读状态.md)、[字符串](pydantic-exercise/笔记/04-字符串清理与长度.md) |
+| 必填、可省略、可空和字段约束 | [必填与默认值](pydantic-exercise/笔记/01-必填默认值与可空.md#先分清必填与可空)、[范围](pydantic-exercise/笔记/02-字段范围约束.md)、[限定值](pydantic-exercise/笔记/03-限定阅读状态.md)、[字符串](pydantic-exercise/笔记/04-字符串清理与长度.md) |
+| 模型、Python 字典与 JSON 文本怎样转换 | [校验与序列化的结果形状](pydantic-exercise/笔记/01-必填默认值与可空.md#模型字典与-json-文本怎样区分) |
 | 请求输入怎样变成公开输出 | [输入与公开模型](pydantic-exercise/笔记/05-用户输入与公开输出.md)、[嵌套输出](pydantic-exercise/笔记/06-书架嵌套输出.md)、[额外字段](pydantic-exercise/笔记/09-拒绝额外输入.md) |
 | 部分更新为什么要区分省略与清空 | [提取已提交字段](pydantic-exercise/笔记/07-区分未提交与空值.md) → [合并和校验](pydantic-exercise/笔记/08-合并评分更新.md) → [写回](pydantic-exercise/笔记/11-更新并写回内存记录.md)；Schema 对照见[第 10 题](pydantic-exercise/笔记/10-状态可省略但不接受空值.md)和[第 12 题](pydantic-exercise/笔记/12-未提供标记与接口描述.md) |
 | 如何使用接口依赖、请求模型和错误响应 | [FastAPI 请求体](https://fastapi.tiangolo.com/tutorial/body/)、[依赖](https://fastapi.tiangolo.com/tutorial/dependencies/)、[异步与同步](https://fastapi.tiangolo.com/async/)、[Memory 接口契约](fastapi-exercise/backend/API.md) |
 | 密码验证、登录失败和令牌的区别 | [密码哈希](fastapi-exercise/backend/memory/笔记/01-密码哈希与验证.md) → [假哈希](fastapi-exercise/backend/memory/笔记/02-假哈希与登录失败.md) → [签名与密钥](fastapi-exercise/backend/memory/笔记/03-JWT签名与密钥.md) |
+| JWT 怎样判断到期，字段何时必填 | [JWT 过期时间与必填字段](fastapi-exercise/backend/memory/笔记/04-JWT过期时间与必填字段.md) |
+| 怎样从 JWT 找到当前用户 | [JWT 主体与当前用户](fastapi-exercise/backend/memory/笔记/05-JWT主体与当前用户.md) |
+| 应用重启后怎样继续使用原签名密钥 | [从环境变量读取签名密钥](fastapi-exercise/backend/memory/笔记/06-从环境变量读取签名密钥.md) |
 
 后续 AI、RAG、Agent、部署等现有安排见[阶段总览](学习路线.md#二阶段总览)，待有对应资料时再补概念入口。

@@ -2,7 +2,7 @@
 
 最近更新：2026-11-17
 
-这份讲义用于看完 Week 6 视频后的复盘。主线是：从 SQLite 的 SQL 思维迁移到 MySQL、PostgreSQL 等服务器数据库，并区分类型语义、客户端命令、扩展方式、权限控制和参数绑定。
+需要先会 [Week 2 的类型和约束](../../week-2/notes/note.md)及 [Week 3 的写入](../../week-3/notes/note.md)。本周先迁移建表和客户端操作，再看存储过程、扩展、授权与参数绑定；回查区别见[方法选择速查](#方法选择速查)。
 
 以下语句按小节标出的方言运行。用独立学习服务器和库，数据库、初始化文件与各客户端的操作方式见[课堂源码说明](../lecture-source/README.md)。
 
@@ -81,10 +81,12 @@ CREATE TABLE `swipes` (
 | `ENUM(...)` | 一个预定义选项 | 修改集合是 schema 变化 |
 | `SET(...)` | 多个预定义选项 | 复杂多值关系常用关联表更稳 |
 | `FLOAT` / `DOUBLE` | 近似浮点 | 不适合金额 |
-| `DECIMAL(p, s)` | 精确十进制 | 金额、余额常用 |
+| `DECIMAL(p, s)` | 共 `p` 位数字，小数部分 `s` 位 | 金额、余额常用；先核对所需范围 |
 | `DATETIME` / `TIMESTAMP` | 日期时间 | 范围、时区和迁移语义必须核对 |
 
 <a href="images/mysql-integer-ranges.jpg"><img src="images/mysql-integer-ranges.jpg" alt="MySQL TINYINT、SMALLINT、MEDIUMINT、INT、BIGINT 的存储大小和有符号范围对照" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
+
+例如 `DECIMAL(5, 2)` 为小数点前留 3 位、后留 2 位，可表示 `-999.99` 到 `999.99`，不是任意大小金额；超过小数位数的输入还涉及舍入。选择类型要同时考虑范围和精度。
 
 MySQL 修改列定义的基本形态：
 
@@ -229,11 +231,13 @@ CREATE TABLE "swipes" (
     "station_id" INT,
     "type" "swipe_type" NOT NULL,
     "datetime" TIMESTAMP NOT NULL DEFAULT now(),
-    "amount" NUMERIC(5, 2) NOT NULL CHECK ("amount" != 0)
+    "amount" NUMERIC(5, 2) NOT NULL CHECK ("amount" != 0),
+    FOREIGN KEY ("card_id") REFERENCES "cards" ("id"),
+    FOREIGN KEY ("station_id") REFERENCES "stations" ("id")
 );
 ```
 
-`SERIAL` 和 MySQL `AUTO_INCREMENT` 都不保证连续编号；它们主要为标识生成值。PostgreSQL 没有与 MySQL 完全相同的 `UNSIGNED` 类型，范围应按当前版本文档核对。
+`SERIAL` 为列配置序列生成的默认值；`PRIMARY KEY` 另外保证唯一性。它与 MySQL `AUTO_INCREMENT` 都不保证连续编号，事务回滚也可能留下空号。外键仍需单独声明，类型迁移不能漏掉关系约束。PostgreSQL 没有与 MySQL 完全相同的 `UNSIGNED` 类型，范围应按当前版本文档核对。
 
 <a href="images/postgresql-integer-ranges.jpg"><img src="images/postgresql-integer-ranges.jpg" alt="PostgreSQL small integer、integer、bigint 的存储大小和范围对照" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -293,12 +297,13 @@ DEALLOCATE PREPARE 语句名;
 拼接用户输入可能改变 SQL 结构：
 
 ```sql
-SELECT "id", "name", "balance"
-FROM "accounts"
-WHERE "id" = 1
+-- MySQL：应用把恶意输入拼接进去后，形成了这条完整 SQL。
+SELECT `id`, `name`, `balance`
+FROM `accounts`
+WHERE `id` = 1
 UNION
-SELECT "id", "name", "balance"
-FROM "accounts";
+SELECT `id`, `name`, `balance`
+FROM `accounts`;
 ```
 
 如果应用把用户输入直接拼进 `WHERE id = ...`，攻击者可以用 `UNION`、引号或布尔表达式改变语句结构。

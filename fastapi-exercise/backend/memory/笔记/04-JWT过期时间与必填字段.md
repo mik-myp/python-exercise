@@ -49,7 +49,7 @@ print(verified_claims)
 
 ### 对照练习：三张令牌（L2）
 
-在 [jwt_expiration.py](../practice/jwt_expiration.py) 中，用同一把临时密钥和同一个示例 `sub` 签发三张令牌，只改变 `exp`。用过去的时刻即可观察过期，无须等待。第三张令牌签发一次，分别用默认配置和要求 `exp` 的配置验证。
+在 [04_jwt_expiration.py](../practice/04_jwt_expiration.py) 中，用同一把临时密钥和同一个示例 `sub` 签发三张令牌，只改变 `exp`。用过去的时刻即可观察过期，无须等待。第三张令牌签发一次，分别用默认配置和要求 `exp` 的配置验证。
 
 | `exp` 的设置 | `jwt.decode()` 的预期结果 |
 |---|---|
@@ -62,7 +62,7 @@ print(verified_claims)
 在 Memory v1 目录运行：
 
 ```bash
-uv run --frozen --no-sync python practice/jwt_expiration.py
+uv run --frozen --no-sync python practice/04_jwt_expiration.py
 ```
 
 ## 资料

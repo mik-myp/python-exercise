@@ -1,6 +1,6 @@
 # Memory 内存版 03：JWT 签名与密钥
 
-最近更新：2026-11-17
+最近更新：2026-11-18
 
 登录已经验证过密码，后续请求怎样表明自己是谁？本篇从一张令牌的正常签发与验证开始，再看修改内容、泄露密钥和更换密钥分别改变了什么。
 
@@ -73,15 +73,23 @@ PyJWT 先检查头中声明的算法是否被允许，再验证签名。**算法
 
 如果把内容 A 改成 B，却保留签名 A，重新计算的签名就不匹配。这一步检查的是内容与签名的对应关系，服务端不需要保存一份原始 `claims` 来逐字段对照。
 
-下面的片段续接正常路径。`tampered_token` 的内容改成了 `{"sub":"user-2"}`，但沿用原头和原签名：
+下面的片段续接正常路径，沿用 `token`、`signing_key` 和 `jwt`。用 `split(".")` 拆开原令牌，用 `urlsafe_b64encode()` 编码新的 JSON 内容，再用 `rstrip(b"=")` 去掉末尾的填充。拼接时保留原头和原签名。
+
+JWT 的 Base64URL 段省略末尾的填充 `=`。从修改后的令牌读回内容时，用 `(-len(received_payload)) % 4` 算出需要补几个 `=`，使长度为 4 的倍数，再用 `urlsafe_b64decode()` 还原 JSON 字节。
 
 ```python
 import base64
 
-header, payload, signature = token.split(".")
+header, _, signature = token.split(".")
 new_payload = base64.urlsafe_b64encode(b'{"sub":"user-2"}')
 new_payload = new_payload.rstrip(b"=").decode("ascii")
 tampered_token = f"{header}.{new_payload}.{signature}"
+
+received_payload = tampered_token.split(".")[1]
+padding_length = (-len(received_payload)) % 4
+padded_payload = received_payload + "=" * padding_length
+payload_bytes = base64.urlsafe_b64decode(padded_payload)
+print("读出的 JSON：", payload_bytes.decode("utf-8"))
 
 try:
     jwt.decode(tampered_token, signing_key, algorithms=["HS256"])
@@ -89,9 +97,14 @@ except jwt.InvalidSignatureError:
     print("修改后的令牌：签名验证失败")
 ```
 
-这里手动编码只是为了构造被修改的令牌；真实接口交给 PyJWT 处理。`split()` 拆开三段，`urlsafe_b64encode()` 编码 JSON 字节，`rstrip(b"=")` 去掉填充，再转为字符串。
+预期依次看到两行。
 
-验证失败会**抛出异常，不是返回 `False`**。`try/except` 捕获指定异常后，才会打印上面的观察结果。
+```text
+读出的 JSON： {"sub":"user-2"}
+修改后的令牌：签名验证失败
+```
+
+第一行直接还原收到的内容段，用不到签名密钥。签名与内容不匹配时，`jwt.decode()` 抛出 `InvalidSignatureError`，进入 `except` 分支打印第二行。服务端只有在验证成功后才信任令牌内容。
 
 ## 密钥泄露与更换改变了什么
 
@@ -108,14 +121,20 @@ except jwt.InvalidSignatureError:
 
 密钥泄露后，应更换该版密钥，并停止接受旧密钥；正常用户持有的旧令牌也需要重新登录。失败发生在**签名验证**，令牌内容仍能被读取。只要服务端还接受泄露的旧密钥，攻击者就仍可能伪造签名有效的令牌。
 
-## 练习与回查
+## 动手：预测签名验证能否通过
 
-[jwt_signature.py](../practice/jwt_signature.py) 保留了三个观察：正常签发验证（L1）、只改内容（L2）、持有原密钥重新签发及换密钥验证（L2）。复习时先用上表预测结果，再定位脚本中哪一步改变了内容、签名或密钥，无须重抄整套实验。
+在 [03_jwt_signature.py](../practice/03_jwt_signature.py) 中用临时密钥和示例 `sub` 做三组对照：
+
+1. **正常签发与验证（L1）。** 用同一把密钥签发和验证，观察 `jwt.decode()` 返回的内容字典。
+2. **只修改内容（L2）。** 参照本篇的续接片段，只替换内容段，保留原头和原签名。验证应抛出 `jwt.InvalidSignatureError`。
+3. **重新签发与更换密钥（L2）。** 用原密钥为改变后的示例内容正常签发一张令牌。用原密钥验证应拿到新的 `sub`；改用另一把密钥验证同一张令牌，应抛出 `jwt.InvalidSignatureError`。
+
+回查时先预测每一步的结果，再解释改变的是内容、签名还是密钥，以及签名验证失败是否等于内容无法读取。不必为复习重新抄写脚本。
 
 在 Memory 目录运行：
 
 ```bash
-uv run --frozen --no-sync python practice/jwt_signature.py
+uv run --frozen --no-sync python practice/03_jwt_signature.py
 ```
 
 脚本使用临时密钥和示例用户 ID，可以在本地打印示例令牌观察格式。本篇没有 `exp`，也没有用户存储，因此输出内容字典不代表完整认证成功。具体掌握状态见[学习背景](../../../../学习背景.md)。
@@ -123,6 +142,6 @@ uv run --frozen --no-sync python practice/jwt_signature.py
 ## 资料
 
 - [PyJWT 2.15.1：HS256 的签发与验证](https://pyjwt.readthedocs.io/en/2.15.1/usage.html#encoding-decoding-tokens-with-hs256)与 [API 参数](https://pyjwt.readthedocs.io/en/2.15.1/api.html)
-- [JWS 标准 RFC 7515：签名输入与紧凑格式](https://www.rfc-editor.org/rfc/rfc7515.html#section-3.1)
+- [JWS 标准 RFC 7515：签名输入与紧凑格式](https://www.rfc-editor.org/rfc/rfc7515.html#section-3.1)与[无填充 Base64URL 的编解码](https://www.rfc-editor.org/rfc/rfc7515.html#appendix-C)
 - [JWA 标准 RFC 7518：HS256 的计算与验证](https://www.rfc-editor.org/rfc/rfc7518.html#section-3.2)
 - [FastAPI：JWT](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/#about-jwt)

@@ -33,12 +33,12 @@ print(users.get("user-2"))
 
 ## 动手：同一张令牌，用户消失后还能用吗？（L2）
 
-练习见 [jwt_subject.py](../practice/jwt_subject.py)。沿用上一练习的临时密钥、`HS256` 和 30 分钟有效期，把 `"user-1"` 写进 `sub`，只签发一张令牌。准备上面的 `users` 字典，验证时要求 `sub` 和 `exp` 都存在。每次先调用 `jwt.decode()`，再从返回值取 `sub` 查 `users`。
+练习见 [05_jwt_subject.py](../practice/05_jwt_subject.py)。沿用上一练习的临时密钥、`HS256` 和 30 分钟有效期，把 `"user-1"` 写进 `sub`，只签发一张令牌。准备上面的 `users` 字典，验证时要求 `sub` 和 `exp` 都存在。每次先调用 `jwt.decode()`，再从返回值取 `sub` 查 `users`。
 
 1. **账号还在。** 验证令牌成功，查到并打印 `user-1` 的记录。
 2. **账号消失。** 调用 `users.clear()` 清空字典，模拟 v1 重启后内存里的用户都消失。保留同一张令牌和同一把密钥，重新验证并查找。解码仍成功，查找得到 `None`，打印“拒绝认证：用户不存在”。
 
-在 Memory v1 目录运行 `uv run --frozen --no-sync python practice/jwt_subject.py`。这次只观察令牌验证和用户查找，无须启动 FastAPI。复习时对照两次结果：改变的是用户存储；同一张令牌仍通过相同验证，但已找不到当前用户。
+在 Memory v1 目录运行 `uv run --frozen --no-sync python practice/05_jwt_subject.py`。这次只观察令牌验证和用户查找，无须启动 FastAPI。复习时对照两次结果：改变的是用户存储；同一张令牌仍通过相同验证，但已找不到当前用户。
 
 ## 资料
 

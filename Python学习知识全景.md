@@ -49,5 +49,15 @@
 | JWT 怎样判断到期，字段何时必填 | [JWT 过期时间与必填字段](fastapi-exercise/backend/memory/笔记/04-JWT过期时间与必填字段.md) |
 | 怎样从 JWT 找到当前用户 | [JWT 主体与当前用户](fastapi-exercise/backend/memory/笔记/05-JWT主体与当前用户.md) |
 | 应用重启后怎样继续使用原签名密钥 | [从环境变量读取签名密钥](fastapi-exercise/backend/memory/笔记/06-从环境变量读取签名密钥.md) |
+| 客户端怎样把令牌交给接口 | [Bearer 请求头](fastapi-exercise/backend/memory/笔记/07-Bearer请求头.md)，先区分凭证提取、JWT 验证与用户查找，再接 FastAPI 依赖 |
+| 依赖怎样把结果交给路由 | [依赖返回值与路由参数](fastapi-exercise/backend/memory/笔记/08-依赖返回值与路由参数.md)，区分提供函数、返回值、参数类型与实际调用 |
+| 依赖怎样拿到本次请求的头 | [依赖读取请求头](fastapi-exercise/backend/memory/笔记/09-依赖读取请求头.md)，连接 `Header` 的输入提取与 `Depends` 的返回值传递 |
+| 认证失败时怎样停止路由并返回 401 | [依赖拒绝请求与 HTTPException](fastapi-exercise/backend/memory/笔记/10-依赖拒绝请求与HTTPException.md)，区分正常返回与抛出异常、响应正文与认证响应头 |
+| 怎样从整个认证头取出令牌 | [手写 Bearer 凭证提取](fastapi-exercise/backend/memory/笔记/11-手写Bearer凭证提取.md)，先判断认证方式和非空凭证，再连接 JWT 验证 |
+| FastAPI 的 Bearer 工具会交出什么 | [HTTPBearer 与凭证对象](fastapi-exercise/backend/memory/笔记/12-HTTPBearer与凭证对象.md)，区分依赖对象、结果对象及其凭证字符串 |
+| 多个依赖怎样串起处理步骤 | [依赖也可以有依赖](fastapi-exercise/backend/memory/笔记/13-依赖也可以有依赖.md)，在依赖参数中声明子依赖，逐步传值并在异常时停止后续调用 |
+| JWT 验证失败怎样变成 HTTP 401 | [JWT 验证失败转为 401](fastapi-exercise/backend/memory/笔记/14-JWT验证失败转为401.md)，用 `InvalidTokenError` 捕获令牌失败，再抛出带认证响应头的 HTTP 异常 |
+| 路由怎样直接使用当前用户 | [当前用户依赖](fastapi-exercise/backend/memory/笔记/15-当前用户依赖.md)，验证后的 `sub` 交给用户查找，用户存在时才把记录交给路由 |
+| 没有查询参数的接口怎样拒绝额外输入 | [正式应用入口与查询参数](fastapi-exercise/backend/memory/笔记/16-正式应用入口与查询参数.md)，用 `Query()` 指定模型输入来源，用空模型与 `extra="forbid"` 拒绝未知查询参数 |
 
 后续 AI、RAG、Agent、部署等现有安排见[阶段总览](学习路线.md#二阶段总览)，待有对应资料时再补概念入口。

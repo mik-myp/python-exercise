@@ -1,12 +1,14 @@
 # 阶段3 · 接入 FastAPI 的生产基础
 
-最近更新：2026-11-17
+最近更新：2026-11-19
 
-本文保存阶段3的模块目录与旧单元映射，是阶段3模块划分的唯一参考。模块正文在阶段3启动（S2 阶段2 完成、S3 memory 重做完成）后按[SQLAlchemy 规范](规范.md)的带写流程逐模块沉淀，在此之前不预写。启动时按阶段1/阶段2 的方式拆为 `阶段3/` 目录与模块文件。
+本页维护阶段 3 的模块目录与旧单元映射。各模块正文按[SQLAlchemy 规范](../规范.md)的带写流程随学习补齐。实际进度见[学习背景](../../学习背景.md)。
 
 ## 落地位置
 
-讲义在 `sqlalchemy-exercise/`；**练习代码在 [fastapi-exercise/backend/memory-sqlalchemy/](../fastapi-exercise/backend/memory-sqlalchemy/README.md)**，以 S3 内存版 v1 的学习成果为基础接入 ORM 并实现数据库版 v2，设计见该目录 DESIGN.md。`unit-3/` 不再使用。
+讲义在本目录；**练习代码在 [fastapi-exercise/backend/memory-sqlalchemy/](../../fastapi-exercise/backend/memory-sqlalchemy/README.md)**，以 S3 内存版 v1 的学习成果为基础接入 ORM 并实现数据库版 v2，设计见该目录 DESIGN.md。`unit-3/` 不再使用。
+
+先按 [v2 本机数据库连接说明](../../fastapi-exercise/backend/memory-sqlalchemy/README.md#本机数据库连接)准备配置。连接验证承接阶段 2 的[最小查询](../阶段2/01-项目基座与配置.md#切片0验证数据库连接)，本次确认 v2 是否连到自己的专用数据库，不先建表或接入路由。
 
 ## 口径边界
 

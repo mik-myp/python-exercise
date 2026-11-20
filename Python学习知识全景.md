@@ -1,6 +1,6 @@
 # Python 全栈与 AI 应用知识全景
 
-最近更新：2026-11-17
+最近更新：2026-11-19
 
 用这页按问题找讲义。表中的顺序表示怎样串起概念；阶段安排和验收见[学习路线](学习路线.md)，从当前学习接续见[学习背景](学习背景.md)。
 
@@ -33,7 +33,7 @@
 | 关系何时查询、关闭 Session 后为何不能读 | 外键与 JOIN → `relationship()` → 加载或过期 → N+1 与批量加载 | [关系表达](sqlalchemy-exercise/阶段1/05-关系表达.md)、[对象生命周期](sqlalchemy-exercise/阶段1/06-加载与对象生命周期.md#加载状态对照什么时候还需要查库)、[加载策略](sqlalchemy-exercise/阶段2/04-加载策略与查询成本.md#用-sql-核对指定的策略) |
 | 查询多还是单条查询慢 | 先从日志观察 SQL 数量，再看数据库执行计划和索引取舍 | [索引与执行观察](sqlalchemy-exercise/阶段2/05-索引与执行观察.md#切片0--用-explain-看数据库准备怎样查询) |
 | 换数据库还是换执行模型 | 类型与驱动差异 → PostgreSQL 方言行为 → 线程、同步等待和事件循环 | [双库对照](sqlalchemy-exercise/阶段1/08-双库与综合应用.md)、[PostgreSQL 与同步异步](sqlalchemy-exercise/阶段2/07-PostgreSQL与同步异步.md#先分清两个独立问题) |
-| 怎样接进一个请求 | Python `yield` 和执行模型 → 依赖清理和 Session → 事务、响应与异常 | [阶段 3 大纲](sqlalchemy-exercise/阶段3.md#模块目录)，具体讲解随学习补齐 |
+| 怎样接进一个请求 | Python `yield` 和执行模型 → 依赖清理和 Session → 事务、响应与异常 | [阶段 3 导读](sqlalchemy-exercise/阶段3/README.md#模块目录)，具体讲解随学习补齐 |
 
 ## Python、Pydantic 与 FastAPI
 

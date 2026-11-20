@@ -1,8 +1,8 @@
 # Memory 内存版 12：HTTPBearer 与凭证对象
 
-最近更新：2026-11-19
+最近更新：2026-11-20
 
-承接[手写 Bearer 凭证提取](11-手写Bearer凭证提取.md)。现在已经看清提取机制：读取 `Authorization`，拆分认证方式与凭证，判断是否能继续；正常时交出结果，失败时抛出 401。本篇用 FastAPI 的 `HTTPBearer` 对照这段手写逻辑，重点理解它交出的结果是什么。
+承接[手写 Bearer 凭证提取](11-手写Bearer凭证提取.md)：读取 `Authorization`，拆分认证方式与凭证，判断是否能继续；正常时交出结果，失败时抛出 401。本篇把手写依赖换成 FastAPI 的 `HTTPBearer`，对照参数怎样接、成功时拿到什么，以及哪些验证仍需应用完成。
 
 必要前置是 `Depends` 的调用与传值、对象属性访问，以及依赖抛出异常后路由不执行。本篇沿用项目锁定的 Python 3.13 和 FastAPI 0.143.0；JWT 验证与用户查找仍由后续认证依赖负责。
 
@@ -90,7 +90,7 @@ def read_auth_scheme(
 uv run --frozen --no-sync python -m uvicorn http_bearer_demo:app --app-dir practice --host 127.0.0.1 --port 8001
 ```
 
-先观察三种 Bearer 写法，再观察拒绝路径。
+六次请求保持路由不变，只改变认证头。先对照提取成功时的大小写与分隔空格，再观察缺失或错误格式：
 
 ```sh
 curl -i -H 'Authorization: Bearer Demo-Token' http://127.0.0.1:8001/demo/auth-scheme
@@ -101,9 +101,20 @@ curl -i -H 'Authorization: Basic Demo-Token' http://127.0.0.1:8001/demo/auth-sch
 curl -i -H 'Authorization: Bearer' http://127.0.0.1:8001/demo/auth-scheme
 ```
 
-前三次返回 200 并打印路由说明。`scheme` 依次为 `"Bearer"`、`"bEaReR"`、`"bEaReR"`。第二、三次只改变分隔空格的数量，`matches_demo_token` 仍为 `true`，表示传给路由的凭证恰好是 `"Demo-Token"`。
+按本项目 FastAPI 0.143.0 的默认配置，预期结果逐项对应如下：
 
-后三次返回 401，正文为 `{"detail":"Not authenticated"}`，带有 `WWW-Authenticate: Bearer`，路由不执行。
+| 本次认证头 | 状态 | 路由中的值与执行情况 |
+|---|---|---|
+| `Bearer Demo-Token` | 200 | `scheme="Bearer"`，匹配示例凭证 |
+| `bEaReR Demo-Token` | 200 | `scheme="bEaReR"`，匹配示例凭证 |
+| `bEaReR   Demo-Token` | 200 | `scheme="bEaReR"`，匹配示例凭证 |
+| 没有头 | 401 | 路由不执行 |
+| `Basic Demo-Token` | 401 | 路由不执行 |
+| `Bearer` | 401 | 路由不执行 |
+
+第二、三行只改变分隔空格数量，`matches_demo_token` 仍为 `true`，说明传入路由的字符串恰好等于 `"Demo-Token"`。认证方式比较不区分大小写，但 `.scheme` 不会统一改为 `"Bearer"`；接收字符串与判断方式是两个动作。
+
+后三行使用同一默认拒绝响应：正文为 `{"detail":"Not authenticated"}`，带有 `WWW-Authenticate: Bearer`。它们在依赖中停止，所以没有路由打印。
 
 ## 默认错误处理与提取边界
 
@@ -116,7 +127,9 @@ curl -i -H 'Authorization: Bearer' http://127.0.0.1:8001/demo/auth-scheme
 
 第二种配置不是关闭 JWT 验证，因为工具本来就不验证 JWT；它只是把提取失败的决定权交给下游。本篇保持默认 True。行为按项目锁定版本理解，不用旧教程的默认 403 推断当前响应。
 
-本锁定版本按第一个普通空格拆分头值，并对凭证部分调用 `strip()`。例如拆分剩余值为 `"  Demo-Token  "` 时，框架返回 `"Demo-Token"`；第 11 篇的手写示例只调用 `lstrip(" ")`，会保留末尾空格。只有空白的凭证在清理后为空，因此会被拒绝。这是当前版本实现行为的对照，不应把 `HTTPBearer` 当作处理任意令牌内容的规范化器。
+上表的空格结果来自本锁定版本的实现：按第一个普通空格拆分，再对凭证部分调用 `strip()`。拆分剩余值若为 `"  Demo-Token  "`，清理后就是 `"Demo-Token"`；只有空白时则变为空字符串并被拒绝。第 11 篇手写代码使用 `lstrip(" ")`，会保留末尾空格，二者不能因为正常输入相同就视为所有边界都相同。
+
+这里核对的是当前版本的提取行为，不把它推广为任意令牌的规范化规则；后续仍将提取出的字符串交给令牌验证层。
 
 示例中的 `Demo-Token` 能进入路由，因为 `HTTPBearer` 只要求提取到非空 Bearer 凭证。它不是有效 JWT；本例故意用它证明提取层不会代替[JWT 验证和用户查找](07-Bearer请求头.md#取出令牌后为什么还不能认定登录有效)。能进入路由只说明凭证格式层通过，不能据此得出当前用户身份。
 

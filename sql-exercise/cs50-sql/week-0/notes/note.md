@@ -6,7 +6,9 @@
 
 本页查询使用 SQLite 的课堂 `longlist.db`；新检出先按[课堂源码说明](../lecture-source/README.md)获取该库，以只读方式打开即可。
 
-Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个属性。数据来源由课程整理，主要结合 Booker Prize 入围名单与 Goodreads 评分等信息；查询时仍以数据库实际字段和值为准。`title`、`author`、`translator`、`publisher`、`format`、`published`、`year`、`pages`、`rating`、`votes` 等字段共同描述这本书；`translator` 可能缺失。`published` 以 `YYYY-MM-DD` 文本保存，统一格式时可按范围比较。
+Week 0 使用单表版 `longlist`：一行是一本书，一列是书的一个属性。数据来源由课程整理，主要结合 Booker Prize 入围名单与 Goodreads 评分等信息；查询时仍以数据库实际字段和值为准。
+
+读示例时，先按字段用途找条件：`title`、`author`、`translator`、`publisher` 描述书目，`format`、`published`、`year`、`pages` 描述出版和篇幅，`rating`、`votes` 用于评分与票数。`translator` 可能缺失；`published` 以 `YYYY-MM-DD` 文本保存，只有格式一致时才直接按日期范围比较。
 
 <a href="images/book-table.jpg"><img src="images/book-table.jpg" alt="图书表中每行记录一本书，title 和 author 列分别记录书名和作者" width="640" height="360" style="max-width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;"></a>
 
@@ -79,7 +81,9 @@ FROM 表
 列 [NOT] BETWEEN 起点 AND 终点
 ```
 
-`WHERE` 判断的是输入行，不是要输出哪些列。下面只选书名和装帧，但条件仍可读取没有出现在 `SELECT` 中的年份；括号先把两个允许年份作为一组，再和装帧条件组合：
+#### 组合条件：括号决定哪部分一起判断
+
+`WHERE` 判断输入行，不决定输出列。下面只输出书名和装帧，条件仍可读取未输出的年份。需求是“2022 或 2023 年，并且不是精装”：
 
 ```sql
 SELECT "title", "format"
@@ -88,7 +92,18 @@ WHERE ("year" = 2022 OR "year" = 2023)
   AND "format" != 'hardcover';
 ```
 
-这条查询要求“年份为 2022 或 2023，并且不是 hardcover”。`AND` 比 `OR` 先结合，拿掉括号会变成另一组条件。每行只有得到真的判断才保留，假或未知都被排除。
+有括号时，先判断年份是否属于这两年，再要求装帧不是 `hardcover`。去掉括号后，`AND` 比 `OR` 先结合，就变成“2022 年的都要，或者 2023 年且不是精装”。下面只用假设输入推导条件，不代表课堂库中的具体书：
+
+| 假设输入 | 保留括号 | 去掉括号 |
+|---|---|---|
+| 2022 年，`hardcover` | 排除：不满足装帧条件 | 保留：年份 2022 已使 OR 为真 |
+| 2023 年，`hardcover` | 排除 | 排除：2023 分支还需满足装帧条件 |
+| 2023 年，`paperback` | 保留 | 保留 |
+| 2021 年，`paperback` | 排除 | 排除 |
+
+差别在于装帧条件约束了哪一个年份分支。`WHERE` 只保留条件为真的行；结果为假或未知时都不保留。
+
+#### 空值：缺少信息不等于已知不相等
 
 `NULL` 表示值缺失，不是空字符串或 `0`。不知道译者是谁，与确定译者不是某人，是不同的信息：
 
@@ -98,7 +113,9 @@ FROM "longlist"
 WHERE "translator" IS NULL;
 ```
 
-`IS NULL` 专门判断缺失。普通比较遇到 `NULL` 通常为未知，因此 `translator = NULL` 找不到缺失值；`translator != '某人'` 也不会保留缺失译者。后者若还要包含缺失行，就要把 `OR translator IS NULL` 作为另一个条件明确写出。先分清“已知不相等”与“未知”，再决定要哪一种输入行。
+`IS NULL` 专门判断缺失。普通比较遇到 `NULL` 通常为未知，因此 `translator = NULL` 找不到缺失值；`translator != '某人'` 也只保留已知不相等的译者，不会保留缺失值。若还要包含缺失行，应另写 `OR translator IS NULL`，把“已知不相等”和“未知”明确列为两种允许情况。
+
+#### 文本模式：通配符怎样改变匹配范围
 
 `LIKE` 按模式匹配文本，不是完整字符串比较。`%` 匹配零个或多个字符，`_` 匹配恰好一个字符：
 
@@ -110,7 +127,9 @@ SELECT "title" FROM "longlist" WHERE "title" LIKE 'P_re';
 
 `The%` 也会匹配 `Their`；要限定 `The` 后接空格，应写 `The %`。例如 `The%love%` 表示以 `The` 开头且后面出现 `love`。SQLite 默认对 `LIKE` 中的 ASCII 字母不区分大小写；`=` 由排序规则决定，本例使用默认的 `BINARY`，迁移 DBMS 时要重新核对。
 
-范围有两种常见写法；下面两条对本例表达同一个闭区间：
+#### 范围：先看端点，再看存储格式
+
+下面两种写法在本例中表达同一个闭区间：
 
 ```sql
 SELECT "title", "author"
@@ -122,7 +141,9 @@ FROM "longlist"
 WHERE "year" BETWEEN 2019 AND 2022;
 ```
 
-`BETWEEN` 两端都包含，等价于起点和终点都用不等号纳入。比较运算也可用于浮点数、统一格式的日期文本等；但先确认存储形态和排序规则。不等号除 `!=` 外还可写 `<>`，且 `WHERE NOT "format" = 'hardcover'` 与两者等价。课堂日期示例用 `date()` 生成标准日期文本：
+`BETWEEN` 两端都包含，对应 `>= 起点 AND <= 终点`；若要排除端点，则分别用 `>` 或 `<`。不等于还可写 `<>`，本例的 `NOT "format" = 'hardcover'` 也表达同一条件。
+
+范围比较还要求值的表示可比较。数值、统一格式的日期文本都可用于范围条件，但应先确认存储形态和排序规则。课堂日期示例用 `date()` 生成标准日期文本：
 
 ```sql
 SELECT "title", "published"

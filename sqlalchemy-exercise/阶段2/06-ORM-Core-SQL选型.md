@@ -1,25 +1,14 @@
 # 模块06 · ORM Core SQL 选型
 
-最近更新：2026-11-19
+最近更新：2026-11-20
 
 > **本模块问题**
 >
 > ORM、Core 和原生 SQL 各自适合什么问题？
 
-## 范围
-
-- 对象工作单元 vs SQL 语句中心
-- ORM 查询的适用边界
-- Core 批量与表达式优势
-- `text()` 与驱动 SQL 的使用边界
-
 ## 阅读前置与本篇边界
 
-本篇用到前面模块中的这些概念；生疏时先回看[结果形状](../阶段1/04-读路径与结果形状.md)：
-
-- 用 Session 执行实体查询，再用 `scalars()` 取得 `Book` / `ReadingNote`
-- 用 `execute()` 执行后，选择行、映射或首列的读取方式
-- Session 能跟踪 ORM 实体并参与事务
+本篇承接[结果形状](../阶段1/04-读路径与结果形状.md)：Session 可以跟踪实体，也可以只执行列查询；`execute()` 之后还要选择行、映射或首列的读取方式。选型时，要把这些能力与调用方接下来要做的事配对。
 
 本篇通过同一数据的查询与写入例子说明选型，不要求先掌握窗口函数、复杂报表或完整批量优化。片段依赖阶段 2 的 `db.py`、`relationship_models.py` 和已创建的表；完整执行入口是对应 `unit-2` 脚本。
 
@@ -45,7 +34,7 @@
 | Core | `select(books_table)` | `connection.execute(...).mappings().all()` | `RowMapping` |
 | 原生 SQL | `text("SELECT ...")` | `connection.execute(...).mappings().all()` | `RowMapping` |
 
-三者都可查询 `books` 表；选列和筛选条件一致时，业务数据可以相同，但 Python 结果形状和 Session 跟踪能力不同。**查询表达式、执行对象、读取方法必须一起看**；`select(Book)` 只构造语句，尚未访问数据库。
+三者都查 `books`，本例输出的业务字段可以相同；区别是 Python 中拿到受 Session 管理的对象，还是按列读取的行。先看下面每个例子的表达式、执行对象和读取方法，不要仅凭“用了模型类”判断结果。
 
 ### ORM 实体
 
@@ -53,7 +42,7 @@
 books = session.scalars(select(Book).order_by(Book.id)).all()
 ```
 
-返回 `Book` 实体。适合继续修改属性、维护关系状态，最后由 Session flush / commit。
+`select(Book)` 只构造查询；Session 执行后，`scalars()` 从结果中取得 `Book` 实体。若下一步要改标题或维护关系，可以继续在该 Session 中操作，最后 flush / commit。
 
 ### Core
 
@@ -88,7 +77,7 @@ session.execute(
 ).mappings().all()
 ```
 
-虽然查询使用 ORM 模型属性，但这里只选了 `id` 与 `title`，结果是 `RowMapping`，不是 `Book` 实体。列对象来自 ORM 类，不会自动把选择结果升级成完整实体。
+与前例相比，这里仍用 Session，却把 `select(Book)` 改成两列，并用 `.mappings()` 读取。因此每项是包含 `id`、`title` 的 `RowMapping`，没有完整 `Book` 的对象状态。
 
 | 执行与读取 | 最终元素 |
 |---|---|
@@ -97,15 +86,11 @@ session.execute(
 | `connection.execute(select(books_table.c.id, books_table.c.title)).mappings().all()` | `RowMapping` |
 | `connection.execute(text("SELECT id, title FROM books")).mappings().all()` | `RowMapping` |
 
-这里 `.scalars().all()` 只取第一列，不能同时取得 `id` 和 `title`。若改成 `session.execute(select(Book)).mappings()`，映射中的值仍可以是 `Book` 实体；`.mappings()` 决定行如何访问，不决定行里装的是列值还是 ORM 实体。
+若对 `select(Book.id, Book.title)` 使用 `.scalars().all()`，只会取第一列 ID，标题不会一起保留。反过来，对 `select(Book)` 使用 `.mappings()`，映射里的值仍可以是实体。读取方式决定怎样访问一行，行里装什么还要回到 SELECT 内容判断。
 
 ## 选型规则
 
-不要按“查询用 ORM、修改用 Core”二分。先从结果的后续用途判断：如果还要修改受 Session 跟踪的实体或沿关系工作，选 ORM 实体；若只消费固定字段，就选择列并保留行映射；若要对一批记录执行集合式写入，可用 Core；已有 SQL 或数据库特有语法则考虑 `text()` 与方言入口。最终还要配对查询选择、执行对象和结果读取方法：单凭使用 `Session` 并不能推出结果就是实体。
-
-```text
-结果是否需要成为被 Session 跟踪的业务对象？
-```
+先确定后续用途，再选表达方式。下面是适用方向，不是互斥限制，也不表示某种 API 必然更快：
 
 | 需求 | 更适合 |
 |---|---|
@@ -115,38 +100,36 @@ session.execute(
 | 复杂报表、聚合、CTE | Core / text |
 | 数据库特有语法或已有优化 SQL | text |
 
-ORM 也能查询，Core / SQL 也能写入；它们不按“读用 ORM、写用 Core”互斥。按后续需要选择：要 Session 跟踪的实体和关系时取 ORM 对象；只消费固定列时选列；要表达集合式 DML 或复用既有 SQL 时，再考虑 Core 或 `text()`。
+例如，“查到书后改标题”和“下拉框只展示书名”虽然都是查询，前者需要实体跟踪，后者只需固定字段。下面先比较这两种用途，再看批量写入、诊断与已有 SQL 的复用。
 
 ## `text()` 的安全边界
 
-危险写法：
+若直接把用户输入拼进 SQL 文本：
 
 ```python
 text(f"SELECT id FROM books WHERE title = '{title}'")
 ```
 
-用户输入被拼进 SQL 文本，可能改变 SQL 原意，造成 SQL 注入。
-
-安全写法：
+输入就可能改变语句结构，造成 SQL 注入。固定结构并单独传值：
 
 ```python
 statement = text("SELECT id FROM books WHERE title = :title")
 connection.execute(statement, {"title": title})
 ```
 
-`:title` 是绑定参数占位符，实际值另行传给 `execute()`。驱动会把值作为数据处理，因此输入里的引号不会变成 SQL 结构。
+`:title` 是绑定参数占位符，实际值另行交给 `execute()`，输入中的引号于是仍属于数据。这处理的是“值如何进入 SQL”，不代表输入已经符合业务范围或调用者已经有权访问该记录。
 
 ORM / Core 的表达式：
 
 ```python
-where(Book.title == title)
+statement = select(Book).where(Book.title == title)
 ```
 
-会自动生成绑定参数，不需要手写 `:title`。动态表名、列名不是普通值参数，不能用 `:table` 代替；若 SQL 结构需要变化，应从受控白名单选择标识符。
+其中 `.where(...)` 是语句的方法，比较值会成为绑定参数，不需要手写 `:title`。这里沿用已导入的 `select`、模型 `Book` 和待查询的 `title`，只构造语句，还没有执行。动态表名、列名不是普通值参数，不能用 `:table` 代替；若 SQL 结构需要变化，应从受控白名单选择标识符。
 
 ## 场景示例：ORM 实体
 
-### 查询后修改业务对象
+需求是按 ID 找到书并改名。这里保留完整实体，是为了让当前 Session 跟踪这次属性变化：
 
 ```python
 from db import SessionLocal
@@ -171,7 +154,7 @@ def rename_book(book_id: int, new_title: str) -> None:
 
 ## 场景示例：ORM 列
 
-### API 只需要部分字段
+需求改成下拉框选项，只返回 ID 和标题，不继续修改对象：
 
 ```python
 from db import SessionLocal
@@ -195,7 +178,7 @@ def list_book_options() -> list[dict[str, object]]:
 
 ## 场景示例：Core 批量插入
 
-### 导入大量普通数据
+若输入本来就是某本书的一组笔记内容，可以直接整理成参数字典，无须先逐个构造 ORM 实体：
 
 ```python
 from db import engine
@@ -224,7 +207,7 @@ def bulk_insert_notes(book_id: int, contents: list[str]) -> None:
 
 ## 场景示例：Core 批量更新
 
-### 按条件修改一组记录
+若要清空某本书所有笔记的评分，可让一条 UPDATE 按条件处理整组记录：
 
 ```python
 from db import engine
@@ -247,7 +230,7 @@ def clear_ratings(book_id: int) -> None:
 
 ## 场景示例：`text()` 数据库诊断
 
-### 执行 PostgreSQL 特有命令
+前面模块的 EXPLAIN 已有固定命令文本，结果又是计划行，直接用 `text()` 执行并读取首列：
 
 ```python
 from db import engine
@@ -275,7 +258,7 @@ def explain_book_query(book_id: int) -> list[str]:
 
 ## 场景示例：`text()` 报表查询
 
-### 已有固定统计 SQL
+已有固定统计 SQL 时，可以保留原语句并明确每行的业务含义。本例每本书返回一行笔记计数，包括没有笔记的书：
 
 ```python
 from db import engine
@@ -302,7 +285,7 @@ def count_notes_by_book() -> list[dict[str, object]]:
 
 ## 场景示例：`text()` 返回 ORM 实体
 
-### 已有 SQL 但仍需对象工作区
+若已有 SQL，但后续仍要在 Session 中修改对象，就需要把结果与 ORM 映射接起来：
 
 ```python
 from relationship_models import Book
@@ -324,7 +307,7 @@ def load_book_by_sql(session: Session, book_id: int) -> Book | None:
     return session.scalar(statement, {"book_id": book_id})
 ```
 
-直接执行 `text()` 会得到行数据，因为 SQL 字符串本身不指定 ORM 类。此处把调用方已有的 Session 传入；返回对象仍在该 Session 内，可以修改或访问关系，调用方决定提交与关闭。`select(Book).from_statement(...)` 告诉 SQLAlchemy：这条 textual SELECT 的结果按 `Book` 映射，并通过 Session 构造成实体。
+与前面的 `connection.execute(text(...))` 不同，这里用 `select(Book).from_statement(...)` 指定将 textual SELECT 的结果映射为 `Book`，再通过调用方传入的 Session 执行。返回实体仍由该 Session 管理，后续修改、关系访问、提交与关闭也由调用方安排。
 
 使用条件：
 

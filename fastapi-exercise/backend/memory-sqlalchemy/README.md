@@ -9,7 +9,6 @@
 ## 目录入口
 
 - [项目协作约定](AGENTS.md)：学习者与 AI 的分工及检查方式。
-- [SQLAlchemy 阶段3导读](../../../sqlalchemy-exercise/阶段3/README.md)：模块顺序与前置知识。
 - [内存版练习](../memory/README.md)：S3 的 v1 学习位置。
 - `pyproject.toml`、`uv.lock`、`.python-version`：保留的 Python 环境配置。
 

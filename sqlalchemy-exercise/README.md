@@ -8,7 +8,7 @@
 |---|---|---|
 | 阶段1 · 会用 SQLAlchemy | [阶段1导读](阶段1/README.md)：8 个问题模块及第一轮脚本映射 | [unit-1](unit-1/)：SQLite 为主，双库模块再接本机 PostgreSQL |
 | 阶段2 · 正确使用 SQLAlchemy | [阶段2导读](阶段2/README.md)：8 个问题模块、本机 PostgreSQL 配置和运行命令 | [unit-2](unit-2/) |
-| 阶段3 · 接入 FastAPI 的生产基础 | [阶段3导读](阶段3/README.md)：模块顺序与练习入口 | [memory-sqlalchemy](../fastapi-exercise/backend/memory-sqlalchemy/README.md)：数据库版 v2 |
+| 阶段3 · 接入 FastAPI 的生产基础 | 尚未开始 | [memory-sqlalchemy](../fastapi-exercise/backend/memory-sqlalchemy/README.md)：数据库版 v2 |
 
 从仓库根目录运行阶段1的首个参考脚本：
 

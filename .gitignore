@@ -13,3 +13,5 @@ sqlalchemy-exercise/**/*.db
 sqlalchemy-exercise/**/*.db-shm
 sqlalchemy-exercise/**/*.db-wal
 sqlalchemy-exercise/**/*.db-journal
+# 勘探结果文件
+_analysis

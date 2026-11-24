@@ -11,4 +11,4 @@ WHERE "performances"."player_id" = (
     AND "players"."last_name" = 'Griffey'
     AND "players"."birth_year" = 1969
 )
-ORDER BY year DESC;
+ORDER BY "year" DESC;

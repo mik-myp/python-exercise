@@ -6,7 +6,7 @@ SELECT
 FROM "teams"
 WHERE "teams"."id" IN (
   SELECT
-    DISTINCT "performances"."team_id"
+    "performances"."team_id"
   FROM "performances"
   WHERE "performances"."player_id" = (
     SELECT 

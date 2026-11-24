@@ -1,7 +1,7 @@
 [project]
 name = "pydantic-exercise"
 version = "0.1.0"
-description = "Add your description here"
+description = "Pydantic v2 书架模型校验、嵌套、部分更新与 MISSING 练习"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

@@ -1,52 +1,57 @@
-# Memory 内存版 05：JWT 主体与当前用户
+# Memory 05：JWT 主体与当前用户
 
-最近更新：2026-11-20
+最近更新：2026-11-23
 
-承接 [JWT 签名与密钥](03-JWT签名与密钥.md)和[过期时间与必填字段](04-JWT过期时间与必填字段.md)。本篇把令牌验证结果接到应用的用户存储：验证通过后取出 `sub`，再决定这个身份现在是否仍有对应用户。
+通过签名和有效期校验后（见 [第 3 篇](03-JWT签名与密钥.md)、[第 4 篇](04-JWT过期时间与必填字段.md)），服务端拿到了可信的 `sub`。但这还不代表认证完成——还必须拿着 `sub` 查一次当前用户存储，确认这个账号现在仍然存在。
 
-## `jwt.decode()` 成功后，为什么还要查用户？
+---
 
-登录时，服务端先按用户名查到账号并验证密码，再把账号 ID 写进 JWT 的 `sub`。后续请求携带令牌，服务端不要求客户端重复提交密码，而是验证令牌后使用可信的 `sub` 找回当前账号。
+## 1. 为什么 `jwt.decode()` 通过后还要查用户
 
-这里有两层不同的判断，不能合并成一次“JWT 验证”：
+完整的身份还原分为两层，职责不能混为一谈：
 
 ```text
-收到令牌 → 验证签名、必填字段与时间 → 从 sub 取用户 ID → 查当前存储 → 得到用户或拒绝认证
+收到令牌 -> PyJWT 验签/必填/时效 -> 取出可信 sub -> 查询当前用户存储 -> 得到用户或拒绝
 ```
 
-| 层次 | 负责者 | 成功时能得到什么 |
+| 层次 | 负责方 | 验证通过后能保证什么 |
 |---|---|---|
-| 验证令牌 | PyJWT：固定算法，要求 `sub`、`exp`，验证签名、时效和主体类型 | 已验证声明字典，其中的 `sub` 是字符串 ID |
-| 查当前用户 | Memory：用该 ID 查询当前存储 | 现在仍存在的用户记录，否则按契约拒绝 |
+| 令牌校验 | PyJWT（固定算法 + `require: ["sub", "exp"]`） | 令牌由本服务签发、未篡改、未过期，`sub` 可信 |
+| 用户核对 | 应用层（用 `sub` 查用户存储） | 该用户当前仍然存在且有效，否则拒绝认证 |
 
-PyJWT 不知道 Memory 的用户字典，因此不能替应用证明账号仍存在；应用也不能先信任未经验证的 ID 再查用户。验证、取 `sub`、查存储的顺序，分别保护声明可信度与身份当前有效性。即使两层都通过，资源归属仍要在后续查询中检查，认证不会自动授权所有书架数据。
+- **PyJWT 看不到用户存储**：即使账号已被删除或内存服务已重启，只要密钥不变、没过期，`jwt.decode()` 依然成功。
+- **应用不能跳过验签直接查库**：未验签的 `sub` 可以任意伪造，必须先验签再查存储。
+- **认证不等于授权**：两层都通过只说明“你是谁”；你能否读改某条书架记录，仍需在业务查询中核对资源归属。
 
-## 用用户 ID 查内存字典
+---
 
-下面的独立示例只需要 Python。`verified_claims` 是手写数据，用来模拟已经验证过的令牌内容。`users` 用用户 ID 当字典的键，记录里只放本例需要的 `id` 和 `username`。
+## 2. 按用户 ID 查找与重启失效场景
+
+下面演示拿到验签后的 `sub` 查内存字典，以及账号消失后的结果变化：
 
 ```python
 users = {"user-1": {"id": "user-1", "username": "reader"}}
 verified_claims = {"sub": "user-1"}
 
 user_id = verified_claims["sub"]
-print(users.get(user_id))
-print(users.get("user-2"))
+print(users.get(user_id))   # {'id': 'user-1', 'username': 'reader'}
+print(users.get("user-2"))  # None
 ```
 
-第一行得到用户字典，因为 `users` 中存在键 `user-1`；第二行得到 `None`，因为 `dict.get()` 找不到 `user-2`。`is None` 把“查不到”与其他可能的字典值分开。本例手写 `verified_claims`，因此只展示字典查找，不验证令牌，也不能把它当成认证实现。
+用 `dict.get()` 查找并判断 `is None`，可以干净区分“用户不存在”与有效记录。
 
-## 动手：同一张令牌，用户消失后还能用吗？（L2）
+在 Memory v1 内存版中，服务重启相当于执行 `users.clear()`：
 
-练习见 [05_jwt_subject.py](../practice/05_jwt_subject.py)。用上一题的临时密钥、`HS256` 与 30 分钟有效期，只签发一张 `sub="user-1"` 的令牌。两轮验证都要求 `sub` 和 `exp`；每轮先调用 `jwt.decode()`，再将返回字典里的 `sub` 用作 `users` 的键。
+| 阶段 | 令牌与密钥 | `jwt.decode()` | `users.get(sub)` | 最终认证结果 |
+|---|---|---|---|---|
+| 账号存在 | 同一张未过期令牌 + 同一密钥 | 成功，返回 `sub="user-1"` | 返回用户记录 | **通过** |
+| 服务重启 / `users.clear()` 后 | 同一张未过期令牌 + 同一密钥 | **仍然成功** | 返回 `None` | **拒绝认证** |
 
-1. **账号还在。** JWT 验证返回 `sub`，字典查找返回用户记录。
-2. **账号消失。** 调用 `users.clear()` 模拟内存版重启。令牌和密钥都不变，JWT 验证仍成功，但字典查找改为 `None`，应输出“拒绝认证：用户不存在”。
+> **关键边界**：内存版重启后旧令牌失效，根因可能有两个——如果密钥变了，失败在 `jwt.decode()`；如果密钥保持不变（见 [第 6 篇](06-从环境变量读取签名密钥.md)），失败在用户查找返回 `None`。
 
-在 Memory v1 目录运行 `uv run --frozen --no-sync python practice/05_jwt_subject.py`。这次只观察令牌验证和用户查找，无须启动 FastAPI。复习时对照两次结果：改变的是用户存储；同一张令牌仍通过相同验证，但已找不到当前用户。
+---
 
-## 资料
+## 对应脚本与资料
 
-- [RFC 7519 §4.1.2：`sub` 的语义](https://www.rfc-editor.org/rfc/rfc7519.html#section-4.1.2)
-- [PyJWT 2.15.1：要求字段存在](https://pyjwt.readthedocs.io/en/2.15.1/usage.html#requiring-presence-of-claims)
-- [Python 3.13：`dict.get()`](https://docs.python.org/3.13/library/stdtypes.html#dict.get)与 [`dict.clear()`](https://docs.python.org/3.13/library/stdtypes.html#dict.clear)
+- 练习脚本：[05_jwt_subject.py](../practice/05_jwt_subject.py)（在 `fastapi-exercise/backend/memory/` 运行 `uv run python practice/05_jwt_subject.py`）
+- 参考：[RFC 7519 §4.1.2：`sub` Claim](https://www.rfc-editor.org/rfc/rfc7519.html#section-4.1.2) · [PyJWT 2.15.1：必填声明](https://pyjwt.readthedocs.io/en/2.15.1/usage.html#requiring-presence-of-claims) · [Python 3.13：`dict.get()`](https://docs.python.org/3.13/library/stdtypes.html#dict.get) · [Python 3.13：`dict.clear()`](https://docs.python.org/3.13/library/stdtypes.html#dict.clear)

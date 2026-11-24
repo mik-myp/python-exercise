@@ -1,5 +1,4 @@
 -- 第7题起点，专用 MySQL 数据库；不预建目标过程。
-DROP PROCEDURE IF EXISTS `retire_work`;
 DROP TABLE IF EXISTS `sale_log`;
 DROP TABLE IF EXISTS `works`;
 CREATE TABLE `works` (

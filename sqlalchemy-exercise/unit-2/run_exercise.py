@@ -59,15 +59,6 @@ def create_intro_table(database_engine: Engine) -> None:
     )
 
 
-def create_rating_table(database_engine: Engine) -> None:
-    from constraint_models import ConstraintBase, RatingNote
-
-    ConstraintBase.metadata.create_all(
-        database_engine,
-        tables=[RatingNote.__table__],
-    )
-
-
 def create_source_table(database_engine: Engine) -> None:
     from constraint_models import ConstraintBase, SourceNote
 
@@ -129,37 +120,42 @@ EXERCISES = {
 }
 
 
+def has_loading_baseline_data(database_engine: Engine) -> bool:
+    from db import SessionLocal
+    from relationship_models import Book
+
+    inspector = inspect(database_engine)
+    if not (inspector.has_table("books") and inspector.has_table("reading_notes")):
+        return False
+    with SessionLocal() as session:
+        return bool(
+            session.scalars(
+                select(Book).where(
+                    Book.title.in_(("加载策略 A", "加载策略 B", "加载策略 C"))
+                )
+            ).first()
+        )
+
+
 def missing_prerequisites(number: int, database_engine: Engine) -> list[int]:
     inspector = inspect(database_engine)
     required_tables = {
         3: "base_reading_notes",
         6: "source_reading_notes",
         7: "books",
-        15: "books",
     }
-    return [
-        prerequisite
-        for prerequisite in EXERCISES[number].get("requires", set())
-        if not inspector.has_table(required_tables[prerequisite])
-    ]
+    missing: list[int] = []
+    for prerequisite in EXERCISES[number].get("requires", set()):
+        if prerequisite == 15:
+            if not has_loading_baseline_data(database_engine):
+                missing.append(15)
+        elif not inspector.has_table(required_tables[prerequisite]):
+            missing.append(prerequisite)
+    return missing
 
 
 def show_status(database_engine: Engine) -> None:
-    from db import SessionLocal
-    from relationship_models import Book
-
-    inspector = inspect(database_engine)
-    tables = set(inspector.get_table_names())
-    loading_data_ready = {"books", "reading_notes"} <= tables
-    if loading_data_ready:
-        with SessionLocal() as session:
-            loading_data_ready = bool(
-                session.scalars(
-                    select(Book).where(
-                        Book.title.in_(("加载策略 A", "加载策略 B", "加载策略 C"))
-                    )
-                ).all()
-            )
+    loading_data_ready = has_loading_baseline_data(database_engine)
 
     for number, exercise in EXERCISES.items():
         requirements = EXERCISES[number].get("requires", set())
@@ -169,7 +165,7 @@ def show_status(database_engine: Engine) -> None:
             f"前置{'已满足' if prerequisites_met else '未满足'}；"
             f"依赖 {sorted(requirements) if requirements else '无'}"
         )
-        if number >= 15 and not loading_data_ready:
+        if 15 in requirements and not loading_data_ready:
             print("   模块4加载数据未就绪，可运行：uv run python run_exercise.py 15")
 
 
@@ -208,11 +204,7 @@ def prepare_prerequisites(number: int, database_engine: Engine) -> None:
 
 def find_exercise_file(number: int) -> Path:
     pattern = f"{number:02d}_*.py"
-    matches = [
-        path
-        for path in Path(__file__).parent.glob(pattern)
-        if path.name != "00_reset_database.py"
-    ]
+    matches = list(Path(__file__).parent.glob(pattern))
     if len(matches) != 1:
         raise ValueError(f"脚本编号 {number:02d} 应唯一匹配一个文件：{matches}")
     return matches[0]

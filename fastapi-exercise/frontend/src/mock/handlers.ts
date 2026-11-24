@@ -50,14 +50,18 @@ const getBody = async (request: Request): Promise<Record<string, unknown>> => {
 const publicUser = (u: MockUser) => ({ id: u.id, username: u.username });
 const getStore = (version: string) =>
   version === "v1" || version === "v2" ? stores[version] : undefined;
-const getUser = (store: Store, request: Request) =>
-  store.users.find(
+const extractBearerToken = (request: Request) => {
+  const header = request.headers.get("Authorization") ?? "";
+  const match = header.match(/^bearer\s+(.+)$/i);
+  return match ? match[1].trim() : "";
+};
+const getUser = (store: Store, request: Request) => {
+  const token = extractBearerToken(request);
+  return store.users.find(
     (user) =>
-      user.id ===
-        store.tokens[request.headers.get("Authorization")?.replace(/^Bearer /, "") || ""]?.userId &&
-      (store.tokens[request.headers.get("Authorization")?.replace(/^Bearer /, "") || ""]
-        ?.expiresAt ?? 0) > Date.now(),
+      user.id === store.tokens[token]?.userId && (store.tokens[token]?.expiresAt ?? 0) > Date.now(),
   );
+};
 const tagsFor = (store: Store, user: MockUser, entry: EntryV2) => ({
   ...entry,
   tags: entry.tags
@@ -265,7 +269,8 @@ export const handlers = [
       const index = entries.findIndex((e) => e.entry_id === match[1]);
       if (index < 0) return fail(404, "书架记录不存在");
       const entry = entries[index];
-      if (match[2] && version === "v2") {
+      if (match[2]) {
+        if (version !== "v2") return fail(404, "接口不存在");
         const tag = tags.find((t) => t.tag_id === match[2]);
         if (!tag) return fail(404, "标签不存在");
         const v2 = entry as EntryV2,
@@ -280,6 +285,7 @@ export const handlers = [
           v2.tags.splice(position, 1);
           return new HttpResponse(null, { status: 204 });
         }
+        return fail(405, "方法不允许");
       }
       if (method === "GET")
         return HttpResponse.json(version === "v2" ? tagsFor(store, user, entry as EntryV2) : entry);

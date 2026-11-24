@@ -1,20 +1,19 @@
 # SQLAlchemy 学习与练习
 
-最近更新：2026-11-19
+最近更新：2026-11-23
 
-本目录对应[学习路线](../学习路线.md)的 S2，使用 SQLAlchemy 2.x。各阶段的模块目录维护在各自的入口；实际进度见[学习背景](../学习背景.md)，讲义和带写方式见[本目录规范](规范.md)。
+本目录保存 SQLAlchemy 2.x 基础阶段的专题笔记与可运行脚本；实际进度见 [学习背景](../学习背景.md)，后续 FastAPI + PostgreSQL + Alembic 实战已并入 [学习路线](../学习路线.md#stage-1--生产级后端底座memory-v2) Stage 1（见 [memory-sqlalchemy](../fastapi-exercise/backend/memory-sqlalchemy/README.md)）。
 
-| 阶段 | 讲义入口 | 练习位置 |
+| 模块 | 笔记入口 | 练习脚本 |
 |---|---|---|
-| 阶段1 · 会用 SQLAlchemy | [阶段1导读](阶段1/README.md)：8 个问题模块及第一轮脚本映射 | [unit-1](unit-1/)：SQLite 为主，双库模块再接本机 PostgreSQL |
-| 阶段2 · 正确使用 SQLAlchemy | [阶段2导读](阶段2/README.md)：8 个问题模块、本机 PostgreSQL 配置和运行命令 | [unit-2](unit-2/) |
-| 阶段3 · 接入 FastAPI 的生产基础 | 尚未开始 | [memory-sqlalchemy](../fastapi-exercise/backend/memory-sqlalchemy/README.md)：数据库版 v2 |
+| 阶段 1 · Core/ORM 基础与双库 | [阶段 1 导读](阶段1/README.md)（8 篇） | [unit-1](unit-1/)（SQLite 为主，双库脚本支持本机 PostgreSQL） |
+| 阶段 2 · 约束、事务、加载与索引 | [阶段 2 导读](阶段2/README.md)（8 篇） | [unit-2](unit-2/)（PostgreSQL + `run_exercise.py`） |
 
-从仓库根目录运行阶段1的首个参考脚本：
+运行阶段 1 示例：
 
 ```bash
 cd sqlalchemy-exercise/unit-1
 uv run python 01_environment_and_sqlite.py
 ```
 
-在 `unit-1/` 中运行 SQLite 脚本，相对路径的数据库文件会落在该目录。双库实验的连接与清理方式见[双库与综合应用](阶段1/08-双库与综合应用.md)；阶段2的练习以其导读的统一入口运行。
+阶段 2 统一运行命令见 [阶段 2 导读](阶段2/README.md)。

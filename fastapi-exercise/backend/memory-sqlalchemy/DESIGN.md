@@ -2,7 +2,7 @@
 
 状态：**已确认的目标设计**；实际实现进度见[学习背景](../../../学习背景.md)
 
-最近更新：2026-11-16
+最近更新：2026-11-23
 
 配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`。本设计以 v1 的业务经验为基础扩展，不要求数据库版复用或修改 v1 的内部代码。
 
@@ -248,6 +248,8 @@ erDiagram
 
 ## 7. 学习与技术边界
 
-本版在 S2 阶段3进行。先理解生成器、`yield`、每请求 Session 的建立与关闭，以及同步 `def` 路由/依赖和线程池的关系，再开始数据库路由；Session 不跨请求共享。通过约束、事务和运行观察学习失败路径；S1～S8 不引入 pytest 或自动化测试框架，Alembic 留到 S4。具体模块教学顺序仍以确认后的学习路线和阶段大纲为准。
+本设计对应 [学习路线](../../../学习路线.md#stage-1--生产级后端底座memory-v2) Stage 1 的首期核心后端底座（随后在同一工程内通过 Alembic 增量扩展 `reading_notes` 与 Stage 2～4 的 LLM、RAG、Agent 能力）。
 
-资料：[SQLAlchemy：Session 与事务](https://docs.sqlalchemy.org/en/20/orm/session_transaction.html)、[PostgreSQL：唯一约束](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS)、[Pydantic：序列化与 exclude_unset](https://docs.pydantic.dev/latest/concepts/serialization/#excluding-and-including-fields-based-on-their-value)。
+启动业务路由前先补齐生成器、`yield` 每请求 Session 生命周期，以及 `def`（线程池）与 `async def`（事件循环）的运行边界；Session 严禁跨请求共享。从 Stage 1 起使用 Docker Compose 管理 PostgreSQL（内置 `pgvector`）、使用 Alembic 管理迁移，并用 `pytest` 覆盖认证、归属隔离、约束与事务回滚。
+
+资料：[SQLAlchemy：Session 与事务](https://docs.sqlalchemy.org/en/21/orm/session_transaction.html)、[PostgreSQL：唯一约束](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS)、[Pydantic：序列化与 exclude_unset](https://docs.pydantic.dev/latest/concepts/serialization/#excluding-and-including-fields-based-on-their-value)。

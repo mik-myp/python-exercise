@@ -29,6 +29,7 @@ with sqlite3.connect(db_path) as connection:
     rows = connection.execute(
         "SELECT id, content FROM notes ORDER BY id DESC"
     ).fetchall()
+connection.close()
 
 print("重新连接后读到：", rows)
 

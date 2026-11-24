@@ -7,4 +7,4 @@ WHERE "schools"."district_id" IN (
     "districts"."id"
   FROM "districts"
   WHERE "districts"."name" = 'Cambridge'
-)
+);

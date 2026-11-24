@@ -1,7 +1,7 @@
 [project]
 name = "memory"
 version = "0.1.0"
-description = "Add your description here"
+description = "FastAPI Memory v1 个人书架后端（内存版分层参考基线）"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -9,3 +9,12 @@ dependencies = [
     "pwdlib[argon2]>=0.3.1",
     "pyjwt>=2.15.1",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

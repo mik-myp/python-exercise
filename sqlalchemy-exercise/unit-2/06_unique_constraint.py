@@ -21,11 +21,12 @@ try:
     ConstraintBase.metadata.create_all(engine, tables=[SourceNote.__table__])
 
     with SessionLocal() as session:
-        source_url = f"https://example.com/stage2-unique-{uuid4()}"
-        insert(session, source_url)
-        insert(session, source_url)
-except IntegrityError as error:
-    session.rollback()
-    print("唯一约束拦截：", error.orig)
+        try:
+            source_url = f"https://example.com/stage2-unique-{uuid4()}"
+            insert(session, source_url)
+            insert(session, source_url)
+        except IntegrityError as error:
+            session.rollback()
+            print("唯一约束拦截：", error.orig)
 finally:
     engine.dispose()

@@ -5,7 +5,7 @@
 """
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from typing import Any, Literal
+from typing import Literal
 
 
 # 任务 1：定义更新输入与完整记录模型，可复用之前自己的模型并按需添加导入。
@@ -29,8 +29,8 @@ class EntryStored(BaseModel):
     rating: int | None = Field(ge=1, le=5)
 
 
-def update(entries: dict, entry_id: str, update_data: dict):
-    entry_data: dict = entries.get(entry_id)
+def update(entries: dict, entry_id: str, update_data: dict) -> dict:
+    entry_data: dict | None = entries.get(entry_id)
     if entry_data is None:
         raise ValueError(f"目标 ID 为 {entry_id} 的数据不存在")
     change = BookshelfEntryUpdate.model_validate(update_data).model_dump(
@@ -44,7 +44,8 @@ def update(entries: dict, entry_id: str, update_data: dict):
     print("原数据：", entry_data)
     print("提交字段：", change)
     print("候选数据：", candidate)
-    print("重新校验：", EntryStored.model_validate(candidate).model_dump())
+    print("重新校验：", final_data)
+    return final_data
 
 
 if __name__ == "__main__":
@@ -70,7 +71,7 @@ if __name__ == "__main__":
 
     try:
         entries = {"entry-1": {"entry_id": "entry-1", "status": "reading", "rating": 4}}
-        existing = update(entries, "missing", {})
+        update(entries, "missing", {})
     except ValueError as exc:
         print(exc)
     finally:

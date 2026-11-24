@@ -1,18 +1,16 @@
 # Memory SQLAlchemy：数据库版书架后端练习
 
-最近更新：2026-11-19
+最近更新：2026-11-23
 
-本目录是 S2 阶段3由学习者从零实现数据库版 v2 的位置。S3 内存版 v1 完成后，以其学习成果为基础接入 SQLAlchemy，并按[数据库版设计](DESIGN.md)与[共同接口契约](../API.md)实现功能。当前实际进度见[学习背景](../../../学习背景.md)。
+本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程（Memory v2）。Stage 1 先按 [数据库版设计](DESIGN.md) 与 [共同接口契约](../API.md) 打通 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，并随后增量演进阅读笔记、LLM、RAG 与 Agent。当前进度见 [学习背景](../../../学习背景.md)。
 
 真实服务的启动命令随学习者实现应用入口后补入。前端 Mock 可独立运行，见[启动说明](../../frontend/README.md)。
 
 ## 目录入口
 
-- [项目协作约定](AGENTS.md)：学习者与 AI 的分工及检查方式。
-- [内存版练习](../memory/README.md)：S3 的 v1 学习位置。
-- `pyproject.toml`、`uv.lock`、`.python-version`：保留的 Python 环境配置。
-
-数据库版新增知识随 SQLAlchemy 阶段 3 讲义记录；已讲认证等内容从[内存版学习笔记](../memory/README.md#学习笔记)回查。
+- [项目协作约定](AGENTS.md)：学习者与 AI 的分工。
+- [v1 内存版](../memory/README.md)：FastAPI 内存版分层基线与认证笔记。
+- `pyproject.toml`、`uv.lock`、`.python-version`：Python 环境配置。
 
 ## 本机数据库连接
 

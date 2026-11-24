@@ -138,12 +138,12 @@ if engine.dialect.name == "sqlite":
         dbapi_connection.autocommit = autocommit
 
 
-if engine.dialect.name == "postgresql":
-    with engine.begin() as connection:
-        connection.execute(text("DROP SCHEMA IF EXISTS unit21 CASCADE"))
-        connection.execute(text("CREATE SCHEMA unit21"))
-
-Base.metadata.create_all(engine)
+def init_database() -> None:
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA IF EXISTS unit21 CASCADE"))
+            connection.execute(text("CREATE SCHEMA unit21"))
+    Base.metadata.create_all(engine)
 
 
 def create_user(username: str, password_hash: str) -> str:
@@ -400,8 +400,9 @@ def list_shelf(user_id: str) -> list[dict]:
         ]
 
 
-first_user_id = find_user_id("小明") or create_user("小明", "demo-password-hash")
 try:
+    init_database()
+    first_user_id = find_user_id("小明") or create_user("小明", "demo-password-hash")
     first_entry_id = find_entry_id(first_user_id, "Python 入门", "甲")
 
     if first_entry_id is None:

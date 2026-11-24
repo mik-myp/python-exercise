@@ -36,7 +36,7 @@ if __name__ == "__main__":
         except ValidationError as exc:
             print(item, "=>", [(error["loc"], error["type"]) for error in exc.errors()])
 
-schema = BookshelfEntryUpdate.model_json_schema()
-print("schema", schema)
-print("status schema:", schema["properties"]["status"])
-print("required:", schema.get("required", []))
+    schema = BookshelfEntryUpdate.model_json_schema()
+    print("schema", schema)
+    print("status schema:", schema["properties"]["status"])
+    print("required:", schema.get("required", []))

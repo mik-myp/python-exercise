@@ -13,6 +13,6 @@
 | [官方 Psets 中文说明](psets/README.md) | In a Snap、your.harvard |
 | [额外持续练习](practice/README.md) | 4 套、32 题，含查询计划、事务边界与多连接并发 |
 
-学习流程见[本地规范](../规范.md#文件位置与学习流程)，选学安排见[学习路线](../../../学习路线.md#s1--sql-基础)。
+课程入口见 [CS50 SQL](../README.md)，选练与并发前置安排见 [学习路线](../../../学习路线.md#四并行线--cs50-sql)。
 
 资料中的输入自检只检查练习环境，不判定答案，也不替代逐题检查。涉及写入、索引或多连接的题目使用各自的可丢弃副本。来源：CS50 / Harvard University，官方材料及本地中文改编遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)；资源来源和哈希见各目录清单。

@@ -15,7 +15,7 @@ def explain(connection: Connection, title: str, statement) -> None:
 try:
     with engine.begin() as connection:
         IndexBase.metadata.create_all(
-            engine,
+            connection,
             tables=[
                 IndexedReadingNote.__table__,
                 IndexedReadingNoteNotBookId.__table__,

@@ -43,7 +43,7 @@ if __name__ == "__main__":
         rating=None,
         tags=[{"id": "tag-1", "name": " 标签 1 "}, {"id": "tag-2", "name": "标签 2"}],
     )
-    print(type(book1), type(book1.tags[0]), book1.model_dump())
+    print(type(book1.book), type(book1.tags[0]), book1.model_dump())
 
     book2 = BookshelfEntryPublic(
         entry_id="book-2",
@@ -52,6 +52,7 @@ if __name__ == "__main__":
         rating=None,
         tags=[],
     )
+    print("空标签记录：", book2.model_dump())
 
     try:
         print(

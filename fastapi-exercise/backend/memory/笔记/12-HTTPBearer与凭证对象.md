@@ -1,67 +1,57 @@
-# Memory 内存版 12：HTTPBearer 与凭证对象
+# Memory 12：HTTPBearer 与凭证对象
 
-最近更新：2026-11-20
+最近更新：2026-11-23
 
-承接[手写 Bearer 凭证提取](11-手写Bearer凭证提取.md)：读取 `Authorization`，拆分认证方式与凭证，判断是否能继续；正常时交出结果，失败时抛出 401。本篇把手写依赖换成 FastAPI 的 `HTTPBearer`，对照参数怎样接、成功时拿到什么，以及哪些验证仍需应用完成。
+上一篇手写了 `Authorization: Bearer` 请求头拆解。FastAPI 内置了 `HTTPBearer` 工具，可以直接完成同类提取，并在 OpenAPI（`/docs`）中自动登记 Bearer 安全方案。本篇讲清 `HTTPBearer` 的调用时机、凭证对象形状、版本边界，以及它与官网 `OAuth2PasswordBearer` 的核心区别。
 
-必要前置是 `Depends` 的调用与传值、对象属性访问，以及依赖抛出异常后路由不执行。本篇沿用项目锁定的 Python 3.13 和 FastAPI 0.143.0；JWT 验证与用户查找仍由后续认证依赖负责。
+---
 
-## 为什么使用 HTTPBearer？
+## 1. 创建工具与交给 `Depends` 的时机
 
-`HTTPBearer` 是 FastAPI 提供的 Bearer 凭证提取工具。它读取 `Authorization`，判断认证方式，并按配置处理缺失或格式不匹配的凭证。使用它后，应用不必在每个入口重复拆分请求头；JWT 签名和当前用户仍由应用负责。
+从 `fastapi.security` 导入两个核心类型：
 
-它还会在 OpenAPI（用于描述 HTTP API 的规范）接口说明中登记 Bearer 安全方案，让 `/docs` 知道请求应携带 Bearer 令牌。与[官网 OAuth2 示例的对照](#与官网的-oauth2passwordbearer-有什么关系)放在练习之后，按需阅读。
-
-## 先创建工具，再让 Depends 调用它
-
-从 `fastapi.security` 导入两个名称：
-
-| 名称 | 用途 |
+| 名称 | 作用 |
 |---|---|
-| `HTTPBearer` | 创建负责读取和提取凭证的依赖对象 |
-| `HTTPAuthorizationCredentials` | 表示成功提取后的结果对象，包含 `scheme` 和 `credentials` 两个字符串属性 |
-
-创建依赖对象的写法是：
+| `HTTPBearer` | 创建负责读取 `Authorization` 并提取 Bearer 凭证的可调用依赖对象 |
+| `HTTPAuthorizationCredentials` | 提取成功后的结果对象，包含 `scheme` 和 `credentials` 两个字符串属性 |
 
 ```python
-security = HTTPBearer()
+from fastapi import Depends
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+security = HTTPBearer()  # 应用加载时创建工具对象
+
+# 路由或依赖参数中登记提供者（不写 security()）
+# auth: Annotated[HTTPAuthorizationCredentials, Depends(security)]
 ```
 
-这行在应用加载时创建工具，并没有处理请求。路由再把这个对象交给依赖系统：
+三个发生时机不要混淆：
 
-```python
-auth: Annotated[HTTPAuthorizationCredentials, Depends(security)]
-```
-
-两处看起来都与调用有关，但发生在不同时机：
-
-| 时机 | 代码或框架动作 | 产生什么 |
+| 时机 | 动作 | 产出 |
 |---|---|---|
-| 应用加载 | `HTTPBearer()` 创建 `security` | 可调用的依赖工具对象 |
-| 声明路由 | `Depends(security)` 登记提供者 | 依赖关系，尚未处理请求 |
-| 处理请求 | FastAPI 调用 `security` | 凭证对象，或抛出认证异常 |
+| 应用加载 | `HTTPBearer()` | 可调用的依赖对象 `security` |
+| 路由声明 | `Depends(security)` | 登记依赖关系（尚未处理任何请求） |
+| 收到请求 | FastAPI 调用 `security` | 返回凭证对象，或抛出 `401` 中断请求 |
 
-普通函数与可调用对象都可作为依赖。这里不写 `Depends(security())`，因为需要交给框架的是提供者本身；请求到来后才由框架调用它，不需要在参数声明中手动传请求。
+普通函数和实现了 `__call__` 的可调用对象都可以作为依赖；这里同样传对象本身 `Depends(security)`，而不是 `Depends(security())`。
 
-## 结果对象与令牌字符串怎样区分？
+---
 
-请求头为 `Authorization: Bearer Demo-Token` 时，路由收到的 `auth` 是一个 `HTTPAuthorizationCredentials` 对象：
+## 2. 凭证对象与纯字符串的区别
 
-| 表达式 | 值与类型 |
-|---|---|
-| `auth` | 凭证对象，不是字符串 |
-| `auth.scheme` | 字符串 `"Bearer"` |
-| `auth.credentials` | 字符串 `"Demo-Token"` |
+请求头为 `Authorization: Bearer Demo-Token` 时，`HTTPBearer` 返回的是 `HTTPAuthorizationCredentials` 实例，而不是纯字符串：
 
-`auth` 是路由参数名，可以换名；`.scheme` 与 `.credentials` 是结果对象的固定属性。后续传给 `jwt.decode()` 的是 `auth.credentials`，不是整个 `auth` 对象，也不是认证方式字符串。
+| 表达式 | 值与类型 | 用途 |
+|---|---|---|
+| `auth` | `HTTPAuthorizationCredentials` 对象 | 参数接收容器（参数名可自定义） |
+| `auth.scheme` | `str`，如 `"Bearer"` 或 `"bEaReR"` | 收到的原始认证方案名（匹配不区分大小写，但**原样保留大小写**） |
+| `auth.credentials` | `str`，如 `"Demo-Token"` | 纯令牌字符串，**后续传给 `jwt.decode()` 的是它** |
 
-上一切片手写的 `get_bearer_token()` 只返回字符串；`HTTPBearer` 返回带两个属性的对象。这里遵循[依赖结果按实际返回值传递](08-依赖返回值与路由参数.md#参数类型会自动转换依赖的返回值吗)的规则。选择 `HTTPBearer` 后，路由或下一个依赖必须按对象形状读取 `auth.scheme` 和 `auth.credentials`，不能继续把返回值当作纯字符串。
+相比第 11 篇手写函数直接返回字符串，`HTTPBearer` 返回的是对象。按 [第 8 篇](08-依赖返回值与路由参数.md) 的规则，下游必须按实际返回对象读取 `auth.credentials`，不能把 `auth` 当成字符串。
 
-判断认证方式时仍然不区分大小写，但返回的 `scheme` 保留收到的写法。例如 `bEaReR Demo-Token` 可以成功提取，结果中的 `scheme` 为 `"bEaReR"`，`credentials` 为 `"Demo-Token"`。
+---
 
-## 最小完整示例：观察凭证对象
-
-这个独立的演示应用返回认证方式，以及凭证是否恰好等于示例文字 `Demo-Token`。借此观察多余空格有没有留在凭证中。可保存为 Memory v1 目录中的 `practice/http_bearer_demo.py`。
+## 3. 最小示例与六组请求对照
 
 ```python
 from typing import Annotated
@@ -84,91 +74,68 @@ def read_auth_scheme(
     }
 ```
 
-在 Memory v1 目录启动。操作步骤见[运行演示应用](../README.md#运行演示应用)。
+在项目锁定的 **FastAPI 0.143.0** 默认配置下，六种请求头的实测结果如下：
 
-```sh
-uv run --frozen --no-sync python -m uvicorn http_bearer_demo:app --app-dir practice --host 127.0.0.1 --port 8001
-```
-
-六次请求保持路由不变，只改变认证头。先对照提取成功时的大小写与分隔空格，再观察缺失或错误格式：
-
-```sh
-curl -i -H 'Authorization: Bearer Demo-Token' http://127.0.0.1:8001/demo/auth-scheme
-curl -i -H 'Authorization: bEaReR Demo-Token' http://127.0.0.1:8001/demo/auth-scheme
-curl -i -H 'Authorization: bEaReR   Demo-Token' http://127.0.0.1:8001/demo/auth-scheme
-curl -i http://127.0.0.1:8001/demo/auth-scheme
-curl -i -H 'Authorization: Basic Demo-Token' http://127.0.0.1:8001/demo/auth-scheme
-curl -i -H 'Authorization: Bearer' http://127.0.0.1:8001/demo/auth-scheme
-```
-
-按本项目 FastAPI 0.143.0 的默认配置，预期结果逐项对应如下：
-
-| 本次认证头 | 状态 | 路由中的值与执行情况 |
+| `Authorization` 请求头 | 状态码 | 响应与执行情况 |
 |---|---|---|
-| `Bearer Demo-Token` | 200 | `scheme="Bearer"`，匹配示例凭证 |
-| `bEaReR Demo-Token` | 200 | `scheme="bEaReR"`，匹配示例凭证 |
-| `bEaReR   Demo-Token` | 200 | `scheme="bEaReR"`，匹配示例凭证 |
-| 没有头 | 401 | 路由不执行 |
-| `Basic Demo-Token` | 401 | 路由不执行 |
-| `Bearer` | 401 | 路由不执行 |
+| `Bearer Demo-Token` | `200` | `scheme="Bearer"`，`matches_demo_token=true` |
+| `bEaReR Demo-Token` | `200` | `scheme="bEaReR"`，`matches_demo_token=true` |
+| `bEaReR   Demo-Token` | `200` | `scheme="bEaReR"`，`matches_demo_token=true` |
+| 缺少头 | `401` | `{"detail":"Not authenticated"}` + `WWW-Authenticate: Bearer`，路由不执行 |
+| `Basic Demo-Token` | `401` | 同上，路由不执行 |
+| `Bearer` | `401` | 同上，路由不执行 |
 
-第二、三行只改变分隔空格数量，`matches_demo_token` 仍为 `true`，说明传入路由的字符串恰好等于 `"Demo-Token"`。认证方式比较不区分大小写，但 `.scheme` 不会统一改为 `"Bearer"`；接收字符串与判断方式是两个动作。
+> **关键边界**：示例里的 `"Demo-Token"` 能正常进入路由，正好说明 `HTTPBearer` **只管提取格式合法的非空 Bearer 字符串，完全不验证 JWT，也不查用户**。
 
-后三行使用同一默认拒绝响应：正文为 `{"detail":"Not authenticated"}`，带有 `WWW-Authenticate: Bearer`。它们在依赖中停止，所以没有路由打印。
+---
 
-## 默认错误处理与提取边界
+## 4. `auto_error` 与空白处理的版本边界
 
-先看无凭证时要由谁决定继续还是拒绝：
+### `auto_error=True`（默认） vs `auto_error=False`
 
-| 配置 | 缺少头、方式不对或凭证为空时 | 后续代码责任 |
+| 配置 | 提取失败时 | 下游职责 |
 |---|---|---|
-| 默认 `auto_error=True` | 抛出认证异常 | FastAPI 0.143.0 中按上述 401、正文和认证头响应 |
-| `auto_error=False` | 正常返回 `None` | 调用方接收可空结果并决定处理方式 |
+| `HTTPBearer()`（默认 `auto_error=True`） | 直接抛 `HTTPException` | FastAPI 0.143.0 返回 `401` 与 `WWW-Authenticate: Bearer` |
+| `HTTPBearer(auto_error=False)` | 正常返回 `None` | 下游需接收 `... \| None` 并自行决定拒绝或放行 |
 
-第二种配置不是关闭 JWT 验证，因为工具本来就不验证 JWT；它只是把提取失败的决定权交给下游。本篇保持默认 True。行为按项目锁定版本理解，不用旧教程的默认 403 推断当前响应。
+- **别拿旧教程套新版本**：部分旧教程里 `HTTPBearer` 默认返回 `403`，但本项目锁定的 FastAPI 0.143.0 已按标准返回 `401`。
+- `auto_error=False` 只是把“提取失败怎么处理”交回下游，不是“关闭 JWT 验证”。
 
-上表的空格结果来自本锁定版本的实现：按第一个普通空格拆分，再对凭证部分调用 `strip()`。拆分剩余值若为 `"  Demo-Token  "`，清理后就是 `"Demo-Token"`；只有空白时则变为空字符串并被拒绝。第 11 篇手写代码使用 `lstrip(" ")`，会保留末尾空格，二者不能因为正常输入相同就视为所有边界都相同。
+### 与第 11 篇手写提取的细微差异
 
-这里核对的是当前版本的提取行为，不把它推广为任意令牌的规范化规则；后续仍将提取出的字符串交给令牌验证层。
+FastAPI 0.143.0 的 `HTTPBearer` 按首个普通空格拆分后，会对凭证部分执行 `strip()`：`"  Demo-Token  "` 会被裁成 `"Demo-Token"`，全空白则视为空字符串并拒绝。第 11 篇手写的 `lstrip(" ")` 只去前导空格、保留末尾空格——两者在正常输入上结果一致，但在首尾空白边界上并不等价。
 
-示例中的 `Demo-Token` 能进入路由，因为 `HTTPBearer` 只要求提取到非空 Bearer 凭证。它不是有效 JWT；本例故意用它证明提取层不会代替[JWT 验证和用户查找](07-Bearer请求头.md#取出令牌后为什么还不能认定登录有效)。能进入路由只说明凭证格式层通过，不能据此得出当前用户身份。
+---
 
-## 动手：使用凭证对象（L1）
+## 5. `HTTPBearer` vs 官网 `OAuth2PasswordBearer` 与 RFC 9700
 
-新增目标：用 `HTTPBearer` 提供的对象读取认证方式与凭证，替代手写字符串依赖的接法。保留此前作答，自己编写 `practice/12_bearer_credentials.py`：
+FastAPI 官方安全教程常使用 `OAuth2PasswordBearer` 演示认证。但 **使用 Bearer 或 JWT 不等于实现了 OAuth2**，二者解决的场景不同：
 
-1. 创建独立应用和 `HTTPBearer()` 对象，保持默认配置。
-2. 声明 `GET /demo/token-info`，通过 `Depends` 接收 `HTTPAuthorizationCredentials` 对象。返回 `scheme` 与 `token_length` 两个字段，分别来自认证方式属性与凭证字符串的长度。
-3. 路由开始时打印一句说明，用于观察失败请求是否进入路由。
-
-启动命令沿用上例，把应用入口换成 `12_bearer_credentials:app`。手动请求时把路径换成 `/demo/token-info`：
-
-- `Bearer Demo-Token` 应返回 200、`{"scheme":"Bearer","token_length":10}`。
-- `bEaReR   Demo-Token` 应返回 200、`{"scheme":"bEaReR","token_length":10}`。
-- 缺少头、`Basic Demo-Token`、`Bearer` 后没有凭证或只有空格，应返回默认的 401、错误正文及认证响应头，路由不执行。
-
-不需要在这一题添加手写拆分、JWT 验证或用户查找。完成后通知 AI 检查，并说明：路由拿到的是什么类型，哪个属性是后续 JWT 验证需要的字符串。
-
-## 与官网的 OAuth2PasswordBearer 有什么关系？
-
-**选读。** [官网安全教程](https://fastapi.tiangolo.com/tutorial/security/)用 OAuth2 的密码流程演示如何先取令牌、再访问受保护接口。OAuth2 是授权框架，有多种流程；[Bearer 和 JWT](07-Bearer请求头.md#bearer-与-jwt-分别描述什么)分别描述凭证如何使用和令牌采用的格式。使用 Bearer 或 JWT 并不意味着实现了 OAuth2。
-
-| 对照位置 | 官网密码流程示例 | Memory 当前方案 |
+| 维度 | 官网 OAuth2 密码流程示例 | Memory 当前方案 |
 |---|---|---|
-| 令牌接口的输入 | `OAuth2PasswordRequestForm` 读取表单 | 按[共同契约](../../API.md#2-认证与隔离)读取 JSON |
-| OpenAPI 声明 | OAuth2 密码流程和令牌接口地址 | HTTP Bearer 安全方案 |
-| `/docs` 的授权操作 | 输入用户名和密码，由文档界面向声明的地址提交表单 | 先调用 JSON 登录，再把令牌填进授权框 |
-| 后续请求的凭证提取 | `OAuth2PasswordBearer` 从 `Authorization: Bearer <token>` 返回字符串 | 同一个请求头格式，`HTTPBearer` 返回凭证对象 |
+| 登录接口输入 | `OAuth2PasswordRequestForm`（表单） | JSON 请求体（见 [共同接口契约](../../API.md#2-认证与隔离)） |
+| OpenAPI 安全方案 | OAuth2 Password Flow（声明 `tokenUrl`） | HTTP Bearer |
+| `/docs` 授权框交互 | 输入账号密码，由文档页向 `tokenUrl` 发**表单**请求 | 先调 JSON 登录，再把令牌粘进授权框 |
+| 后续请求提取结果 | `OAuth2PasswordBearer` 返回纯 `str` | `HTTPBearer` 返回 `HTTPAuthorizationCredentials` 对象 |
 
-`tokenUrl` 在 OpenAPI 中声明获取令牌的地址；它不创建路由，也不会让依赖在收到受保护请求时访问该地址。两种工具都只提取凭证，验证 JWT 和查找用户仍由应用处理。Memory 使用 `HTTPBearer`，使 `/docs` 的交互与 JSON 登录一致；只换成 `OAuth2PasswordBearer` 会让 `/docs` 提交的表单与 JSON 接口不匹配。
+**三个容易误解的点**：
 
-[RFC 9700 §2.4](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.4)明确禁止使用 OAuth2 密码授权类型，针对的是这一种流程。换成 JSON 也不会自动消除直接传递密码的风险。需要接入第三方或统一登录时，再学习[授权码流程与 PKCE](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1.1)（用于防止授权码被冒用）；需要标准化的身份信息时，再了解 OpenID Connect。
+1. **`tokenUrl` 只是 OpenAPI 文档说明**：它不会创建登录路由，也不会在收到受保护请求时去请求该地址。若在 Memory 里只换成 `OAuth2PasswordBearer`，`/docs` 授权框会发表单，与 JSON 登录接口不匹配。
+2. **两者都不验证 JWT**：无论用哪一个，验签、过期检查和查用户都仍由应用代码负责。
+3. **安全演进（RFC 9700）**：[RFC 9700 §2.4](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.4) 已明确禁止 OAuth2 密码授权类型（ROPC）；改成 JSON 提交密码只是避免误宣称 OAuth2，并不能自动消除客户端直接触碰密码的风险。需要接入第三方或统一登录时，应使用[授权码流程 + PKCE](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1.1)；需要标准化身份信息时再引入 OpenID Connect。
 
-可等 Memory 登录和当前用户接口完成后再做小对照：只观察 `OAuth2PasswordBearer` 的返回值、`tokenUrl` 和 `/docs` 的表单提交，无须重做整套认证。这不是继续实现 Memory 的前置条件。
+下一步把凭证对象交给中间依赖，搭建多层依赖链：[第 13 篇](13-依赖也可以有依赖.md)。
 
-## 资料
+---
 
-- [FastAPI：HTTPBearer](https://fastapi.tiangolo.com/reference/security/#fastapi.security.HTTPBearer)与[HTTPAuthorizationCredentials](https://fastapi.tiangolo.com/reference/security/#fastapi.security.HTTPAuthorizationCredentials)
-- [FastAPI：OAuth2PasswordBearer 与 tokenUrl](https://fastapi.tiangolo.com/tutorial/security/first-steps/)、[密码流程的表单输入](https://fastapi.tiangolo.com/tutorial/security/simple-oauth2/)与[JWT 验证和当前用户](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/)
-- [FastAPI：把可调用对象作为依赖](https://fastapi.tiangolo.com/advanced/advanced-dependencies/#a-callable-instance)
-- [FastAPI 0.143.0：安全工具源码](https://github.com/fastapi/fastapi/blob/0.143.0/fastapi/security/http.py)与[请求头拆分源码](https://github.com/fastapi/fastapi/blob/0.143.0/fastapi/security/utils.py)
+## 对应脚本与资料
+
+- 练习脚本：[12_bearer_credentials.py](../practice/12_bearer_credentials.py)
+  ```bash
+  # 在 fastapi-exercise/backend/memory/ 目录运行
+  uv run uvicorn 12_bearer_credentials:app --app-dir practice --host 127.0.0.1 --port 8001
+  curl -i -H 'Authorization: Bearer Demo-Token' http://127.0.0.1:8001/demo/token-info
+  curl -i -H 'Authorization: bEaReR   Demo-Token' http://127.0.0.1:8001/demo/token-info
+  curl -i http://127.0.0.1:8001/demo/token-info
+  ```
+- 参考：[FastAPI：`HTTPBearer`](https://fastapi.tiangolo.com/reference/security/#fastapi.security.HTTPBearer) · [FastAPI：`HTTPAuthorizationCredentials`](https://fastapi.tiangolo.com/reference/security/#fastapi.security.HTTPAuthorizationCredentials) · [FastAPI：Callable Instance](https://fastapi.tiangolo.com/advanced/advanced-dependencies/#a-callable-instance) · [FastAPI：OAuth2 教程](https://fastapi.tiangolo.com/tutorial/security/first-steps/) · [FastAPI 0.143.0：`security/http.py`](https://github.com/fastapi/fastapi/blob/0.143.0/fastapi/security/http.py) · [`security/utils.py`](https://github.com/fastapi/fastapi/blob/0.143.0/fastapi/security/utils.py) · [RFC 9700 §2.4](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.4)

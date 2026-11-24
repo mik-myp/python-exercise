@@ -71,8 +71,6 @@ if os.getenv("RUN_POSTGRES") == "1":
 else:
     url = "sqlite:///unit20.db"
 engine = create_database_engine(url)
-if engine.dialect.name == "postgresql":
-    engine = engine.execution_options(schema_translate_map={None: "unit20"})
 
 print("方言：", engine.dialect.name)
 print("驱动：", engine.dialect.driver)
@@ -158,7 +156,7 @@ if engine.dialect.name == "sqlite":
     except IntegrityError as error:
         print("SQLite 拒绝无效外键：", type(error.orig).__name__)
     else:
-        print("SQLite 接受无效外键：否")
+        print("SQLite 接受无效外键：是")
 
 
 if engine.dialect.name == "postgresql":
@@ -186,7 +184,7 @@ if engine.dialect.name == "postgresql":
         except DataError as error:
             print("PostgreSQL 拒绝超长 VARCHAR：", type(error.orig).__name__)
         else:
-            print("PostgreSQL 接受超长 VARCHAR：否")
+            print("PostgreSQL 接受超长 VARCHAR：是")
 
         with engine.connect() as connection:
             postgres_created_at_statement = (
@@ -213,7 +211,7 @@ if engine.dialect.name == "postgresql":
         except IntegrityError as error:
             print("PostgreSQL 拒绝无效外键：", type(error.orig).__name__)
         else:
-            print("PostgreSQL 接受无效外键：否")
+            print("PostgreSQL 接受无效外键：是")
     finally:
         with engine.begin() as connection:
             connection.execute(text("DROP SCHEMA IF EXISTS unit20 CASCADE"))

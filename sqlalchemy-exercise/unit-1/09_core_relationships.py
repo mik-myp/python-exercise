@@ -12,7 +12,6 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError
 
 # SQLite 默认不执行外键约束，需要为每条新连接开启 PRAGMA。

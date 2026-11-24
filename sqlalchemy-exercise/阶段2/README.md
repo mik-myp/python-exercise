@@ -1,50 +1,42 @@
-# 阶段2 · 正确使用 SQLAlchemy
+# 阶段 2 · 正确使用 SQLAlchemy
 
-最近更新：2026-11-19
+最近更新：2026-11-23
 
-## 读者画像
+本阶段基于本机 PostgreSQL，通过 8 篇专题笔记与 28 个可运行脚本（`unit-2/`），依次建立项目基座、数据库约束、事务边界、加载成本、索引执行计划、ORM/Core/SQL 选型以及同步异步边界。
 
-- 你有前端开发经验，Python 基础可用，但后端工程和数据库生命周期仍按初学者处理。
-- 你已经接触过 Core、ORM、Session、SQLite 与 PostgreSQL（阶段1 成果），但仍处于逐步巩固期。
-- 每个新概念先解释，再进入脚本；不默认你已掌握任何未在本讲义讲过的内容。
+---
 
 ## 统一运行入口
 
-从仓库根目录进入 `sqlalchemy-exercise/unit-2/`，参考 [`.env.example`](../unit-2/.env.example) 创建本地 `.env`。先准备本机 PostgreSQL 专用练习库 `sqlalchemy_stage2` 和练习账号，再把连接凭据填入 `DATABASE_URL`；如果终端已设置同名环境变量，终端的值优先。
+进入 `sqlalchemy-exercise/unit-2/`，参考 [`.env.example`](../unit-2/.env.example) 创建本地 `.env`（不入库），将本机专用练习库 `sqlalchemy_stage2` 的连接串写入 `DATABASE_URL`（终端同名环境变量优先）：
 
 ```bash
 cd sqlalchemy-exercise/unit-2
 
-uv run python run_exercise.py list       # 查看可用脚本
-uv run python run_exercise.py all        # 日常连续学习，不先重置
-uv run python run_exercise.py all --reset   # 从零完整重放
-uv run python run_exercise.py 0          # 只重置阶段2练习表
-uv run python run_exercise.py status     # 查看脚本依赖状态
+uv run python run_exercise.py list         # 查看可用脚本
+uv run python run_exercise.py all          # 按顺序运行，不重置表
+uv run python run_exercise.py all --reset  # 清空阶段 2 练习表后从零重放
+uv run python run_exercise.py 0            # 只重置阶段 2 练习表
+uv run python run_exercise.py status       # 查看各脚本前置依赖状态
 ```
 
-`run_exercise.py` 负责登记脚本依赖、检查前置状态并在需要时准备数据。默认不先清库；运行所选脚本仍可能建表或写入数据。`0` 只重置，`--reset` 在运行脚本前重置。重置只允许本机 PostgreSQL 的 `sqlalchemy_stage2`，从 `public` 删除阶段 2 练习表以及 `CASCADE` 波及的依赖对象（例如引用练习表的视图）。不要把其他项目数据放进这个专用库，也不要给阶段 2 使用自定义 `search_path`。
+> **安全边界**：`run_exercise.py` 的重置仅允许指向本机 PostgreSQL 的 `sqlalchemy_stage2`，会从 `public` 删除阶段 2 练习表及其 `CASCADE` 依赖对象。不要在该库存放其他项目数据，也不要使用自定义 `search_path`。
 
-## 学习主线
-
-每个模块围绕一个核心问题展开；知识点、表结构与脚本安排在相应讲义中引入。顺读按模块 01～08 推进，每个问题都回到实际业务条件、数据库行为和可观察证据；回查可按下表定位，生疏前置从正文链接返回阶段 1，不默认需要重做已通过的脚本。
-
-## 代码文件什么时候打开
-
-不要一开始打开所有文件。每个模块讲义开头的"目标文件"会告诉你当时该打开哪些；尚未讲到的文件不提前打开，也不需要知道它们的存在。模型文件按知识边界拆分：进入新模块时引入对应的新模型文件，前面模块的模型保持不变继续使用。
-
-每张新表在引入它的模块讲义中现场讲解，表结构不提前预告；本阶段不涉及版本化迁移工具。
+---
 
 ## 模块地图
 
-| 模块 | 核心问题 |
-|---|---|
-| [01 项目基座与配置](01-项目基座与配置.md) | 独立脚本如何变成可维护入口？ |
-| [02 结构约束与关系拆分](02-结构约束与迁移.md) | 表结构如何保证合法并表达关系？ |
-| [03 事务边界与失败恢复](03-事务边界与失败恢复.md) | 多条记录如何共同成功或失败？ |
-| [04 加载策略与查询成本](04-加载策略与查询成本.md) | 关系查询为什么产生大量 SQL？ |
-| [05 索引与执行观察](05-索引与执行观察.md) | 查询慢时应观察什么？ |
-| [06 ORM Core SQL 选型](06-ORM-Core-SQL选型.md) | 何时选 ORM、Core 或 SQL？ |
-| [07 PostgreSQL 与同步异步](07-PostgreSQL与同步异步.md) | 方言和执行模型如何选择？ |
-| [08 书单正确性综合](08-书单正确性综合.md) | 结构、事务和加载如何整合？ |
+| 模块 | 主题 | 对应脚本 |
+|---|---|---|
+| [01 项目基座与配置](01-项目基座与配置.md) | `.env`、`Engine`、`SessionLocal` 与第一张 ORM 表 | `01`～`04` |
+| [02 结构约束与关系拆分](02-结构约束与迁移.md) | `CHECK`、`UNIQUE`、`ForeignKey` 与 `relationship()` | `05`～`09` |
+| [03 事务边界与失败恢复](03-事务边界与失败恢复.md) | 单事务、`flush` vs `commit`、回滚对象状态与异常速查 | `10`～`14` |
+| [04 加载策略与查询成本](04-加载策略与查询成本.md) | 懒加载 N+1、`selectinload()` 与 `joinedload()` | `15`～`18` |
+| [05 索引与执行观察](05-索引与执行观察.md) | `EXPLAIN` / `EXPLAIN ANALYZE`、`ANALYZE` 与选择性对照 | `19`～`20` |
+| [06 ORM、Core 与原生 SQL 选型](06-ORM-Core-SQL选型.md) | 三层入口、部分列、`text()` 防注入与七类高频场景 | `21`～`22` |
+| [07 PostgreSQL 方言与同步异步](07-PostgreSQL与同步异步.md) | 同步阻塞、事件循环、async 成本与 `ON CONFLICT` | `23`～`25` |
+| [08 书单正确性综合](08-书单正确性综合.md) | 事务导入、列表选型与单书改名端到端核对 | `26`～`28` |
 
-当前学习进度与暂停点见[学习背景](../../学习背景.md)。
+---
+
+相关入口：[阶段 1 导读](../阶段1/README.md) · [学习背景](../../学习背景.md) · [学习路线](../../学习路线.md)

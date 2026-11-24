@@ -1,6 +1,6 @@
 # SQLAlchemy 协作约定
 
-最近更新：2026-11-17
+最近更新：2026-11-23
 
-- 继承[根协作约定](../AGENTS.md)。准备或检查 SQLAlchemy 讲义、切片和练习前，阅读[本目录规范](规范.md)。
-- 从 [README](README.md) 进入阶段导读。实际进度看[学习背景](../学习背景.md)，阶段与验收看[学习路线](../学习路线.md)。
+- 继承 [根协作约定](../AGENTS.md)。
+- 阶段 1～2 为已完成的基础专题，实际进度见 [学习背景](../学习背景.md)；FastAPI + SQLAlchemy 整合已并入 [学习路线](../学习路线.md#stage-1--生产级后端底座memory-v2) Stage 1（位于 `fastapi-exercise/backend/memory-sqlalchemy/`）。

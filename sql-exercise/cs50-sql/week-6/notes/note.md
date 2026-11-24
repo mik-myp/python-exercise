@@ -1,6 +1,6 @@
 # Week 6 · Scaling（扩展、方言与访问控制）复习讲义
 
-最近更新：2026-11-20
+最近更新：2026-11-23
 
 同一类数据库操作换到 MySQL 或 PostgreSQL 后，哪些写法和执行环境会变？本周从客户端与方言差异开始，再看类型、存储过程、扩展、授权与参数绑定。需要先会 [Week 2 的类型和约束](../../week-2/notes/note.md)及 [Week 3 的写入](../../week-3/notes/note.md)；回查区别见[方法选择速查](#方法选择速查)。
 
@@ -74,7 +74,7 @@ CREATE TABLE `swipes` (
 );
 ```
 
-> **待确认/建议修正**：上面 `CHECK (`amount` != 0)` 的实际约束效果依赖 MySQL 服务器版本。MySQL 官方文档说明，8.0.16 之前的版本会解析这类语法但忽略约束；准备实际环境时，应先核对服务器版本和 `CHECK` 是否被强制执行。[MySQL 官方文档：CHECK 约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)
+上例中 ``CHECK (`amount` != 0)`` 的实际约束效果依赖 MySQL 服务器版本：8.0.16 之前的版本会解析语法但忽略约束；准备实际环境时，应先核对服务器版本并确认 `CHECK` 被强制执行（见 [MySQL 官方文档：CHECK 约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)）。
 
 | 类型 | 适合 / 含义 | 注意 |
 |---|---|---|

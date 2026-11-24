@@ -25,12 +25,12 @@ def create_note(
     return note
 
 
-RelationshipBase.metadata.create_all(
-    engine, tables=[Book.__table__, ReadingNote.__table__]
-)
+try:
+    RelationshipBase.metadata.create_all(
+        engine, tables=[Book.__table__, ReadingNote.__table__]
+    )
 
-with SessionLocal() as session:
-    try:
+    with SessionLocal() as session:
         book = create_book(session, title="调用方事务")
         note1 = create_note(session, book=book, content="第一条合法笔记", rating=3)
         note2 = create_note(session, book=book, content="第二条合法笔记", rating=4)
@@ -44,26 +44,15 @@ with SessionLocal() as session:
 
         for note in notes:
             print(f"- 笔记 ID：{note.id}，内容：{note.content}，评分：{note.rating}")
-    finally:
-        engine.dispose()
 
-
-with SessionLocal() as session:
-    try:
-        book = create_book(session, title="调用方失败事务")
-        note1 = create_note(session, book=book, content="第一条合法笔记", rating=3)
-        note2 = create_note(session, book=book, content="第二条非法笔记", rating=499)
-        session.commit()
-
-        notes = session.scalars(
-            select(ReadingNote).where(ReadingNote.book_id == book.id)
-        ).all()
-        print("书籍 ID：", book.id)
-        print("合法笔记数量：", len(notes))
-
-        for note in notes:
-            print(f"- 笔记 ID：{note.id}，内容：{note.content}，评分：{note.rating}")
-    except IntegrityError:
-        session.rollback()
-    finally:
-        engine.dispose()
+    with SessionLocal() as session:
+        try:
+            book = create_book(session, title="调用方失败事务")
+            note1 = create_note(session, book=book, content="第一条合法笔记", rating=3)
+            note2 = create_note(session, book=book, content="第二条非法笔记", rating=999)
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            print("调用方事务已整体回滚")
+finally:
+    engine.dispose()

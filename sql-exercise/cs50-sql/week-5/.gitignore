@@ -1,0 +1,10 @@
+# 仅忽略学习时产生的工作库与临时文件；官方原始数据库保留。
+practice/**/*.db
+practice/**/*.db-*
+psets/**/*-work.db
+psets/**/work.db
+psets/**/work.db-*
+**/*.db-journal
+**/*.db-wal
+**/*.db-shm
+**/.DS_Store

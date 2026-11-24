@@ -36,10 +36,10 @@ class UserPublic(BaseModel):
 if __name__ == "__main__":
     # 任务 2：创建输入与公开模型，观察字段；分别处理两个无效输入。
     login_user = UserCreate(username=" reader ", password="example-password")
-
     user = UserPublic(id="user-1", username=login_user.username)
 
-    print(user.model_dump())
+    print("输入模型：", login_user.model_dump())
+    print("公开模型：", user.model_dump())
 
     try:
         print(UserCreate(username="  ", password="example-password").model_dump())

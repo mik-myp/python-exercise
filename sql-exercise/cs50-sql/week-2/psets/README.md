@@ -1,6 +1,6 @@
 # CS50 SQL · Week 2 练习
 
-最近更新：2026-11-17
+最近更新：2026-11-23
 
 [官方 Problem Set 2](https://cs50.harvard.edu/sql/psets/2/) · [Week 2 视频](https://cs50.harvard.edu/sql/weeks/2/) · [Week 2 官方笔记](https://cs50.harvard.edu/sql/notes/2/)
 
@@ -14,7 +14,7 @@
 | Happy to Connect | 用户、学校、公司及其关系 | [开始设计](connect/README.md) | [connect/schema.sql](connect/schema.sql) |
 | Union Square Donuts | 原料、甜甜圈、客户、订单 | [开始设计](donuts/README.md) | [donuts/schema.sql](donuts/schema.sql) |
 
-**本周的 `schema.sql` 是新版空白作答文件，需要你编写建表语句。** 它不再是前两周从现成数据库导出的结构说明。三套均无官方初始数据库、distribution 压缩包或 SQL 模板；原题要求自己创建目录和文件，此处仅代为创建空文件
+**本周的 `schema.sql` 是新版空白作答文件，需要你编写建表语句。** 它不再是前两周从现成数据库导出的结构说明。三套均无官方初始数据库、distribution 压缩包或 SQL 模板；原题要求自己创建目录和文件，此处仅代为创建带中文提示注释的空白作答文件。
 
 2026-10-22 已核对三套原题全篇：没有官方 ER 图提交要求，也没有另列可选挑战。因此不添加预画的关系图、虚构的图模板或额外挑战。可以先在草稿上画关系帮助设计，但这不是新增必交文件。
 
@@ -100,9 +100,9 @@ PRAGMA integrity_check;
 
 原题全文及许可核对日期：2026-10-22。原文网址与页面 SHA-256、本地作答模板的来源、官方章节覆盖及开放项核对记录见 [sources.json](sources.json)。页面没有实际 distribution 链接，因此清单将下载资源记为无，而不是推测 CDN 地址。
 
-三份 `schema.sql` 初始均为 0 字节，不是下载所得的官方模板；开始作答后其校验值会正常变化。本地数据库、压缩包和临时输出由 [.gitignore](.gitignore) 忽略。无需恢复旧周那样的数据库下载，丢失测试库时从自己的 schema 重建。
+三份 `schema.sql` 不是下载所得的官方模板（本地已加入简短中文作答提示注释，尚无 SQL 语句）；开始作答后其校验值会正常变化。本地数据库、压缩包和临时输出由 [.gitignore](.gitignore) 忽略。无需恢复旧周那样的数据库下载，丢失测试库时从自己的 schema 重建。
 
-本目录只准备资料，不表示学习者已完成作业或掌握知识。完整学习约定见[CS50 SQL 规范](../../规范.md)，确认进度见[学习背景](../../../../学习背景.md)。
+本目录只准备资料，不表示学习者已完成作业或掌握知识。协作约定见 [CS50 SQL AGENTS](../../AGENTS.md)，当前进度见 [学习背景](../../../../学习背景.md)。
 
 ## 来源与致谢（Acknowledgements）
 

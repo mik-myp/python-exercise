@@ -117,7 +117,18 @@ class BookshelfEntry(Base):
 
 
 if os.getenv("RUN_POSTGRES") == "1":
+    from sqlalchemy.engine import make_url
+
     url = os.environ["DATABASE_URL"]
+    parsed_url = make_url(url)
+    if (
+        parsed_url.get_backend_name() != "postgresql"
+        or parsed_url.host not in {"localhost", "127.0.0.1", "::1"}
+        or parsed_url.database in {None, "", "postgres", "memory_v2", "memory_v2_test"}
+    ):
+        raise RuntimeError(
+            "拒绝连接：RUN_POSTGRES=1 仅允许连接本机 PostgreSQL 独立练习库（禁止系统库与业务保留库）。"
+        )
 else:
     url = "sqlite:///unit21.db"
 

@@ -1,7 +1,6 @@
-"""Pydantic 书架新题 08：把评分更新合并到内存记录。
+"""Pydantic 书架练习 08：把评分更新合并到内存记录。
 
-讲解、固定输入和期望行为见 ../笔记/08-合并评分更新.md。
-模型和合并逻辑由学习者填写；不包含参考答案。
+对应笔记：../笔记/08-合并评分更新.md
 """
 
 from typing import Literal
@@ -9,7 +8,6 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 
 
-# 任务 1：定义 RatingUpdate 和 EntryStored，可按需添加导入。
 class RatingUpdate(BaseModel):
     rating: int | None = Field(default=None, ge=1, le=5)
 
@@ -21,9 +19,6 @@ class EntryStored(BaseModel):
 
 
 if __name__ == "__main__":
-    # 任务 2：分别从相同旧记录出发，合并三个有效输入，观察结果和原记录。
-    # 任务 3：观察超出范围的评分，并确认旧记录没有变化。
-
     existing = {"entry_id": "entry-1", "status": "reading", "rating": 4}
 
     for item in ({}, {"rating": None}, {"rating": 5}):
@@ -36,10 +31,22 @@ if __name__ == "__main__":
         print("候选数据：", candidate)
         print("重新校验：", EntryStored.model_validate(candidate).model_dump())
 
+    # 1. 补丁校验阶段失败
     try:
-        error_change = RatingUpdate(rating=6).model_dump(exclude_unset=True)
-        error_candidate = existing.copy()
-        error_candidate.update(error_change)
+        RatingUpdate(rating=6)
     except ValidationError as exc:
-        print(existing)
-        print([(error["loc"], error["type"]) for error in exc.errors()])
+        print("补丁校验失败，原数据未变：", existing, [(e["loc"], e["type"]) for e in exc.errors()])
+
+    # 2. 补丁合法，但合并后在完整模型校验阶段失败（验证 .copy() 隔离保护原字典）
+    dirty_existing = {"entry_id": "entry-1", "status": "invalid-status", "rating": 4}
+    try:
+        patch = RatingUpdate(rating=None).model_dump(exclude_unset=True)
+        dirty_candidate = dirty_existing.copy()
+        dirty_candidate.update(patch)
+        EntryStored.model_validate(dirty_candidate)
+    except ValidationError as exc:
+        print(
+            "完整校验失败，原字典 rating 仍为 4：",
+            dirty_existing,
+            [(e["loc"], e["type"]) for e in exc.errors()],
+        )

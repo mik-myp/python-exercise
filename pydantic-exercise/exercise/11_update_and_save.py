@@ -1,15 +1,13 @@
-"""Pydantic 书架新题 11：更新并写回内存中的书架记录。
+"""Pydantic 书架练习 11：更新并写回内存中的书架记录。
 
-讲解、模型规则、固定输入与预期行为见 ../笔记/11-更新并写回内存记录.md。
-模型和更新逻辑由学习者填写；不包含参考答案。
+对应笔记：../笔记/11-更新并写回内存记录.md
 """
 
+from typing import Any, Literal
+
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from typing import Literal
 
 
-# 任务 1：定义更新输入与完整记录模型，可复用之前自己的模型并按需添加导入。
-# 任务 2：实现可复用的更新逻辑；校验成功后把普通字典写回 entries。
 class BookshelfEntryUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["want", "reading", "finished"] | None = None
@@ -17,7 +15,7 @@ class BookshelfEntryUpdate(BaseModel):
 
     @field_validator("status", mode="before")
     @classmethod
-    def reject_none(cls, value):
+    def reject_none(cls, value: Any) -> Any:
         if value is None:
             raise ValueError("status 不能为 None")
         return value
@@ -29,8 +27,12 @@ class EntryStored(BaseModel):
     rating: int | None = Field(ge=1, le=5)
 
 
-def update(entries: dict, entry_id: str, update_data: dict) -> dict:
-    entry_data: dict | None = entries.get(entry_id)
+def update(
+    entries: dict[str, dict[str, Any]],
+    entry_id: str,
+    update_data: dict[str, Any],
+) -> dict[str, Any]:
+    entry_data = entries.get(entry_id)
     if entry_data is None:
         raise ValueError(f"目标 ID 为 {entry_id} 的数据不存在")
     change = BookshelfEntryUpdate.model_validate(update_data).model_dump(
@@ -45,12 +47,11 @@ def update(entries: dict, entry_id: str, update_data: dict) -> dict:
     print("提交字段：", change)
     print("候选数据：", candidate)
     print("重新校验：", final_data)
-    return final_data
+    # 返回副本，防止调用方修改返回字典时反向污染 entries 中的存储记录
+    return final_data.copy()
 
 
 if __name__ == "__main__":
-    # 任务 3：每个场景从相同的初始数据出发，输出结果和更新后的 entries。
-
     for data in (
         {},
         {"rating": None},
@@ -63,7 +64,9 @@ if __name__ == "__main__":
             entries = {
                 "entry-1": {"entry_id": "entry-1", "status": "reading", "rating": 4}
             }
-            update(entries, "entry-1", data)
+            returned = update(entries, "entry-1", data)
+            returned["status"] = "tampered"
+            assert entries["entry-1"]["status"] != "tampered"
         except ValidationError as exc:
             print([(error["loc"], error["type"]) for error in exc.errors()])
         finally:

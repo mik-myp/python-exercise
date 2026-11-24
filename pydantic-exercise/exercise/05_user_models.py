@@ -1,14 +1,13 @@
-"""Pydantic 书架新题 05：区分用户创建输入和公开输出。
+"""Pydantic 书架练习 05：区分用户创建输入和公开输出。
 
-讲解和题目见 ../笔记/05-用户输入与公开输出.md。
-模型与观察代码由学习者填写；不包含参考答案。
+对应笔记：../笔记/05-用户输入与公开输出.md
 """
 
-from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from typing import Annotated
 
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
-# 任务 1：按题意定义 UserCreate 和 UserPublic，可按需添加导入。
+
 class UserCreate(BaseModel):
     username: Annotated[
         str,

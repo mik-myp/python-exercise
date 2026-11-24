@@ -95,7 +95,7 @@ with engine.begin() as connection:
     )
 
 """
-book_check_statement 对应的 sql 语句：
+statement 对应的 sql 语句：
 
 INSERT INTO books (title, user_id)
 VALUES ('不存在的用户', 999)
@@ -103,7 +103,7 @@ VALUES ('不存在的用户', 999)
 statement = insert(books)
 
 """
-user_summary_statement 对应的 sql 语句：
+book_check_statement 对应的 sql 语句：
 
 SELECT 
   books.title, 
@@ -132,7 +132,7 @@ print("启用外键后的数据：", rows)
 
 
 """
-book_summary_statement 对应的 sql 语句：
+statement 对应的 sql 语句：
 
 DELETE FROM users 
 WHERE users.id = 1
@@ -147,7 +147,7 @@ except IntegrityError as error:
     print("删除被引用用户被拒绝：", type(error.orig).__name__)
 
 """
-statement 对应的 sql 语句：
+user_summary_statement 对应的 sql 语句：
 
 SELECT 
   users.name 
@@ -156,7 +156,7 @@ FROM users
 user_summary_statement = select(users.c.name)
 
 """
-statement 对应的 sql 语句：
+book_summary_statement 对应的 sql 语句：
 
 SELECT 
   books.title 

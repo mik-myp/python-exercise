@@ -15,16 +15,28 @@ const stores: Record<Version, Store> = {
 };
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
+const compareCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const fail = (status: number, detail: string) =>
   HttpResponse.json(
     { detail },
     { status, headers: status === 401 ? { "WWW-Authenticate": "Bearer" } : undefined },
   );
-const invalid = (field: string, msg: string, location: "body" | "query" = "body") =>
+const invalid = (
+  field: string | null,
+  msg: string,
+  location: "body" | "query" = "body",
+  type = "value_error",
+) =>
   HttpResponse.json(
-    { detail: [{ loc: [location, field], msg, type: "value_error" }] },
+    { detail: [{ loc: field ? [location, field] : [location], msg, type }] },
     { status: 422 },
   );
+const rejectUnknownQuery = (url: URL, allowed: string[] = []) => {
+  const unsupported = [...url.searchParams.keys()].find((key) => !allowed.includes(key));
+  return unsupported !== undefined
+    ? invalid(unsupported, "不支持的查询参数", "query", "extra_forbidden")
+    : undefined;
+};
 const validText = (v: unknown, max: number): v is string =>
   typeof v === "string" && [...v.trim()].length > 0 && [...v.trim()].length <= max;
 const validStatus = (value: unknown): value is Status =>
@@ -67,11 +79,14 @@ const tagsFor = (store: Store, user: MockUser, entry: EntryV2) => ({
   tags: entry.tags
     .map((tag) => store.tags[user.id].find((t) => t.tag_id === tag.tag_id))
     .filter((tag): tag is Tag => !!tag)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.tag_id.localeCompare(b.tag_id)),
+    .sort(
+      (a, b) =>
+        compareCodePoint(a.created_at, b.created_at) || compareCodePoint(a.tag_id, b.tag_id),
+    ),
 });
 const sortedTags = (tags: Tag[]) =>
   [...tags].sort(
-    (a, b) => a.created_at.localeCompare(b.created_at) || a.tag_id.localeCompare(b.tag_id),
+    (a, b) => compareCodePoint(a.created_at, b.created_at) || compareCodePoint(a.tag_id, b.tag_id),
   );
 
 // State lives only in this browser page; the worker intercepts only the explicit mock path.
@@ -83,8 +98,14 @@ export const handlers = [
     const path = new URL(request.url).pathname.replace(`/__mock/${version}`, "");
     const method = request.method;
     const url = new URL(request.url);
-    if (path === "/health" && method === "GET") return HttpResponse.json({ status: "ok", version });
+    if (path === "/health" && method === "GET") {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
+      return HttpResponse.json({ status: "ok", version });
+    }
     if ((path === "/auth/register" || path === "/auth/login") && method === "POST") {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
       const body = await getBody(request);
       if (
         badKeys(body, ["username", "password"]) ||
@@ -111,18 +132,24 @@ export const handlers = [
     }
     const user = getUser(store, request);
     if (!user) return fail(401, "登录已失效，请重新登录或注册");
-    if (path === "/users/me" && method === "GET") return HttpResponse.json(publicUser(user));
+    if (path === "/users/me" && method === "GET") {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
+      return HttpResponse.json(publicUser(user));
+    }
     const entries = store.entries[user.id];
     const tags = store.tags[user.id];
     if (path === "/entries" && method === "GET") {
       if (version === "v1") {
-        const unsupported = [...url.searchParams.keys()][0];
-        if (unsupported !== undefined) return invalid(unsupported, "不支持查询参数", "query");
-        return HttpResponse.json([...entries].sort((a, b) => a.entry_id.localeCompare(b.entry_id)));
+        const badQuery = rejectUnknownQuery(url);
+        if (badQuery) return badQuery;
+        return HttpResponse.json(
+          [...entries].sort((a, b) => compareCodePoint(a.entry_id, b.entry_id)),
+        );
       }
       const allowed = ["offset", "limit", "q", "status", "tag_id", "sort"];
-      const unsupported = [...url.searchParams.keys()].find((key) => !allowed.includes(key));
-      if (unsupported !== undefined) return invalid(unsupported, "不支持的查询参数", "query");
+      const badQuery = rejectUnknownQuery(url, allowed);
+      if (badQuery) return badQuery;
       const offsetRaw = url.searchParams.get("offset"),
         limitRaw = url.searchParams.get("limit");
       const offset = Number(offsetRaw ?? 0),
@@ -161,8 +188,9 @@ export const handlers = [
       result.sort(
         (a, b) =>
           (sort === "created_at_desc"
-            ? b.created_at.localeCompare(a.created_at)
-            : a.created_at.localeCompare(b.created_at)) || a.entry_id.localeCompare(b.entry_id),
+            ? compareCodePoint(b.created_at, a.created_at)
+            : compareCodePoint(a.created_at, b.created_at)) ||
+          compareCodePoint(a.entry_id, b.entry_id),
       );
       return HttpResponse.json({
         items: result.slice(offset, offset + limit),
@@ -172,6 +200,8 @@ export const handlers = [
       });
     }
     if (path === "/entries" && method === "POST") {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
       const body = await getBody(request);
       const allowed =
         version === "v1"
@@ -184,20 +214,27 @@ export const handlers = [
         (body.status !== undefined && !validStatus(body.status))
       )
         return invalid("title", "书名、作者或阅读状态不正确");
-      if (
-        version === "v2" &&
-        ((body.rating !== undefined &&
+      if (version === "v2") {
+        if (
+          body.rating !== undefined &&
           body.rating !== null &&
-          (!Number.isInteger(body.rating) ||
-            (body.rating as number) < 1 ||
-            (body.rating as number) > 5)) ||
-          (body.started_at !== undefined && !validDate(body.started_at)) ||
-          (body.finished_at !== undefined && !validDate(body.finished_at)) ||
-          (typeof body.started_at === "string" &&
-            typeof body.finished_at === "string" &&
-            body.started_at > body.finished_at))
-      )
-        return invalid("rating", "评分或阅读日期不正确");
+          (typeof body.rating !== "number" ||
+            !Number.isInteger(body.rating) ||
+            body.rating < 1 ||
+            body.rating > 5)
+        )
+          return invalid("rating", "评分需要为 1～5 的整数");
+        if (body.started_at !== undefined && !validDate(body.started_at))
+          return invalid("started_at", "开始日期格式不正确");
+        if (body.finished_at !== undefined && !validDate(body.finished_at))
+          return invalid("finished_at", "结束日期格式不正确");
+        if (
+          typeof body.started_at === "string" &&
+          typeof body.finished_at === "string" &&
+          body.started_at > body.finished_at
+        )
+          return invalid(null, "开始日期不能晚于结束日期");
+      }
       const title = body.title.trim(),
         author = body.author.trim();
       if (entries.some((e) => e.book.title === title && e.book.author === author))
@@ -229,11 +266,9 @@ export const handlers = [
       return HttpResponse.json(entry, { status: 201 });
     }
     if (version === "v2" && path === "/tags") {
-      if (method === "GET") {
-        const unsupported = [...url.searchParams.keys()][0];
-        if (unsupported !== undefined) return invalid(unsupported, "不支持查询参数", "query");
-        return HttpResponse.json(sortedTags(tags));
-      }
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
+      if (method === "GET") return HttpResponse.json(sortedTags(tags));
       if (method === "POST") {
         const body = await getBody(request);
         if (badKeys(body, ["name"]) || !validText(body.name, 50))
@@ -247,6 +282,8 @@ export const handlers = [
     }
     const tagMatch = path.match(/^\/tags\/([^/]+)$/);
     if (version === "v2" && tagMatch) {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
       const index = tags.findIndex((t) => t.tag_id === tagMatch[1]);
       if (index < 0) return fail(404, "标签不存在");
       if (method === "DELETE") {
@@ -266,11 +303,16 @@ export const handlers = [
     }
     const match = path.match(/^\/entries\/([^/]+)(?:\/tags\/([^/]+))?$/);
     if (match) {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
       const index = entries.findIndex((e) => e.entry_id === match[1]);
       if (index < 0) return fail(404, "书架记录不存在");
       const entry = entries[index];
       if (match[2]) {
         if (version !== "v2") return fail(404, "接口不存在");
+        const rawBody = await request.text();
+        if (rawBody.trim() !== "")
+          return invalid(null, "该接口不接受请求体", "body", "extra_forbidden");
         const tag = tags.find((t) => t.tag_id === match[2]);
         if (!tag) return fail(404, "标签不存在");
         const v2 = entry as EntryV2,
@@ -305,7 +347,7 @@ export const handlers = [
           ("title" in body && !validText(body.title, 200)) ||
           ("author" in body && !validText(body.author, 100))
         )
-          return invalid("body", "提交的字段不正确");
+          return invalid(null, "提交的字段不正确");
         if (version === "v1") {
           const title = typeof body.title === "string" ? body.title.trim() : entry.book.title,
             author = typeof body.author === "string" ? body.author.trim() : entry.book.author;
@@ -326,19 +368,22 @@ export const handlers = [
         }
         const v2 = entry as EntryV2;
         if (
-          ("rating" in body &&
-            body.rating !== null &&
-            (!Number.isInteger(body.rating) ||
-              (body.rating as number) < 1 ||
-              (body.rating as number) > 5)) ||
-          ("started_at" in body && !validDate(body.started_at)) ||
-          ("finished_at" in body && !validDate(body.finished_at))
+          "rating" in body &&
+          body.rating !== null &&
+          (typeof body.rating !== "number" ||
+            !Number.isInteger(body.rating) ||
+            body.rating < 1 ||
+            body.rating > 5)
         )
-          return invalid("body", "评分或阅读日期不正确");
+          return invalid("rating", "评分需要为 1～5 的整数");
+        if ("started_at" in body && !validDate(body.started_at))
+          return invalid("started_at", "开始日期格式不正确");
+        if ("finished_at" in body && !validDate(body.finished_at))
+          return invalid("finished_at", "结束日期格式不正确");
         const started = "started_at" in body ? (body.started_at as string | null) : v2.started_at,
           finished = "finished_at" in body ? (body.finished_at as string | null) : v2.finished_at;
         if (started && finished && started > finished)
-          return invalid("body", "开始日期不能晚于结束日期");
+          return invalid(null, "开始日期不能晚于结束日期");
         const changed = Object.entries(body).some(
           ([key, value]) => v2[key as keyof EntryV2] !== value,
         );

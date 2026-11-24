@@ -4,8 +4,13 @@ from collections.abc import Sequence
 from ipaddress import ip_address
 from pathlib import Path
 
-from db import engine
 from sqlalchemy import Engine, inspect, select
+
+
+def get_engine() -> Engine:
+    from db import engine
+
+    return engine
 
 PRACTICE_TABLES = (
     "indexed_reading_notes",
@@ -108,7 +113,7 @@ EXERCISES = {
     17: {"kind": "read", "requires": {15}, "title": "joinedload"},
     18: {"kind": "read", "requires": {15}, "title": "加载策略选择"},
     19: {"kind": "read", "requires": {15}, "title": "EXPLAIN 基础观察"},
-    20: {"kind": "write", "title": "外键索引执行计划"},
+    20: {"kind": "write", "title": "索引选择性与执行计划"},
     21: {"kind": "read", "requires": {15}, "title": "ORM、Core 与 SQL 选型"},
     22: {"kind": "read", "requires": {15}, "title": "部分列与结果形状"},
     23: {"kind": "read", "title": "同步数据库等待"},
@@ -139,17 +144,17 @@ def has_loading_baseline_data(database_engine: Engine) -> bool:
 
 def missing_prerequisites(number: int, database_engine: Engine) -> list[int]:
     inspector = inspect(database_engine)
-    required_tables = {
-        3: "base_reading_notes",
-        6: "source_reading_notes",
-        7: "books",
+    required_tables: dict[int, tuple[str, ...]] = {
+        3: ("base_reading_notes",),
+        6: ("source_reading_notes",),
+        7: ("books", "reading_notes"),
     }
     missing: list[int] = []
     for prerequisite in EXERCISES[number].get("requires", set()):
         if prerequisite == 15:
             if not has_loading_baseline_data(database_engine):
                 missing.append(15)
-        elif not inspector.has_table(required_tables[prerequisite]):
+        elif not all(inspector.has_table(t) for t in required_tables[prerequisite]):
             missing.append(prerequisite)
     return missing
 
@@ -217,15 +222,16 @@ def run_script(number: int) -> None:
 
 
 def run_exercises(numbers: Sequence[int], *, reset: bool = False) -> None:
+    database_engine = get_engine()
     try:
         if reset:
-            reset_database(engine)
+            reset_database(database_engine)
 
         for number in sorted(set(numbers)):
-            prepare_prerequisites(number, engine)
+            prepare_prerequisites(number, database_engine)
             run_script(number)
     finally:
-        engine.dispose()
+        database_engine.dispose()
 
 
 def parse_exercises(value: str) -> list[int]:
@@ -237,8 +243,11 @@ def parse_exercises(value: str) -> list[int]:
             print(f"{number:02d} {exercise['title']}")
         return []
     if value == "status":
-        show_status(engine)
-        engine.dispose()
+        database_engine = get_engine()
+        try:
+            show_status(database_engine)
+        finally:
+            database_engine.dispose()
         return []
 
     numbers: list[int] = []
@@ -275,6 +284,9 @@ def main() -> None:
     if numbers == [0]:
         print("重置阶段2练习表")
         run_exercises([], reset=True)
+        return
+
+    if not numbers:
         return
 
     if arguments.reset and numbers == list(EXERCISES):

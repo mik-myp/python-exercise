@@ -1,8 +1,8 @@
 # CS50 SQL 学习资料
 
-最近更新：2026-11-23
+最近更新：2026-11-24
 
-本目录覆盖 [CS50 SQL](https://cs50.harvard.edu/sql/) Week 0～6，作为并行 SQL 基本功线（不阻塞后端主线）。阶段定位见 [学习路线](../../学习路线.md#四并行线--cs50-sql)，当前进度见 [学习背景](../../学习背景.md)。
+本目录作为并行 SQL 基本功线（不阻塞后端主线），当前维护必练阶段 **Week 0～3**（选练 Week 4～6 待后续开始学习时再按需补充）。阶段定位见 [学习路线](../../学习路线.md#四并行线--cs50-sql)，当前进度见 [学习背景](../../学习背景.md)。
 
 | 周内目录 | 用途 |
 |---|---|
@@ -19,9 +19,8 @@
 | [Week 1](week-1/README.md) | 关系与多表查询 | 必练 | [笔记](week-1/notes/note.md) | [源码](week-1/lecture-source/README.md) | [Psets](week-1/psets/README.md) | [练习](week-1/practice/README.md) |
 | [Week 2](week-2/README.md) | 表设计与约束 | 必练 | [笔记](week-2/notes/note.md) | [源码](week-2/lecture-source/README.md) | [Psets](week-2/psets/README.md) | [练习](week-2/practice/README.md) |
 | [Week 3](week-3/README.md) | 写入与触发器 | 必练 | [笔记](week-3/notes/note.md) | [源码](week-3/lecture-source/README.md) | [Psets](week-3/psets/README.md) | [练习](week-3/practice/README.md) |
-| [Week 4](week-4/README.md) | 视图与 CTE | 选练 | [笔记](week-4/notes/note.md) | [源码](week-4/lecture-source/README.md) | [Psets](week-4/psets/README.md) | [练习](week-4/practice/README.md) |
-| [Week 5](week-5/README.md) | 索引、事务与并发 | 选练（并发为 Stage 4 前置） | [笔记](week-5/notes/note.md) | [源码](week-5/lecture-source/README.md) | [Psets](week-5/psets/README.md) | [练习](week-5/practice/README.md) |
-| [Week 6](week-6/README.md) | 扩展、方言与权限 | 选练 | [笔记](week-6/notes/note.md) | [源码](week-6/lecture-source/README.md) | [Psets](week-6/psets/README.md) | [练习](week-6/practice/README.md) |
+
+> **选练周次说明**：[CS50 SQL](https://cs50.harvard.edu/sql/) 的 Week 4（视图与 CTE）、Week 5（索引、事务与并发，Stage 4 前置回顾）、Week 6（扩展、方言与权限）暂不入库，后续推进至选练阶段时再补充。
 
 ## 数据与许可
 

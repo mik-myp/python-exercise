@@ -70,10 +70,10 @@ print("默认插入结果：", row)
 
 
 """
-statement 对应的 sql 语句：
+statement 对应的 sql 语句（onupdate 会自动补入 updated_at）：
 
 UPDATE users 
-SET status = 'reading' 
+SET status = 'reading', updated_at = :updated_at
 WHERE users.name = '小明'
 """
 statement = (

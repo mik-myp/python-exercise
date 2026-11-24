@@ -15,11 +15,17 @@ def sync_database_wait(started_at: float) -> None:
         print(f"A：同步数据库等待结束，{perf_counter() - started_at:.2f} 秒")
 
 
-async def async_wait() -> None:
-    print("A：异步等待开始")
-    # 在这里等待 2 秒，同时允许事件循环运行其他任务。
+async def sync_wait_in_coroutine(started_at: float) -> None:
+    # 先让出一次调度权使并发任务 B 入队就绪，再观察无 await 的同步 SQL 如何卡住事件循环
+    await asyncio.sleep(0)
+    sync_database_wait(started_at)
+
+
+async def async_wait(started_at: float) -> None:
+    await asyncio.sleep(0)
+    print(f"A：异步等待开始，{perf_counter() - started_at:.2f} 秒")
     await asyncio.sleep(2)
-    print("A：异步等待结束")
+    print(f"A：异步等待结束，{perf_counter() - started_at:.2f} 秒")
 
 
 async def other_task(started_at: float) -> None:
@@ -29,20 +35,19 @@ async def other_task(started_at: float) -> None:
 
 
 async def run_sync_case() -> None:
-    print("=== 同步数据库调用 ===")
+    print("=== 协程内直接跑同步数据库调用（阻塞事件循环）===")
     started_at = perf_counter()
-    sync_database_wait(started_at)
+    wait_task = asyncio.create_task(sync_wait_in_coroutine(started_at))
     other = asyncio.create_task(other_task(started_at))
+    await wait_task
     await other
 
 
 async def run_async_case() -> None:
-    print("=== asyncio.sleep 对照 ===")
+    print("=== 协程内使用 await asyncio.sleep 对照（让出事件循环）===")
     started_at = perf_counter()
-    # 先创建两个任务，再等待它们完成。
-    wait_task = asyncio.create_task(async_wait())
+    wait_task = asyncio.create_task(async_wait(started_at))
     other = asyncio.create_task(other_task(started_at))
-
     await wait_task
     await other
 

@@ -55,7 +55,15 @@ export function EntryForm({
       status: values.status,
     };
     if (version === "v1") {
-      await onSave(base);
+      if (!entry) {
+        await onSave(base);
+        return;
+      }
+      const changed: EntryUpdate = {};
+      if (base.title !== entry.book.title) changed.title = base.title;
+      if (base.author !== entry.book.author) changed.author = base.author;
+      if (base.status !== entry.status) changed.status = base.status;
+      await onSave(changed);
       return;
     }
     const details = {

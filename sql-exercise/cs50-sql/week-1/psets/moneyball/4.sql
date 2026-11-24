@@ -1,1 +1,13 @@
--- moneyball/4：请在下方自行作答：
+SELECT
+  "players"."first_name",
+  "players"."last_name",
+  "salaries"."salary"
+FROM "salaries"
+JOIN "players" ON "players"."id" = "salaries"."player_id"
+WHERE "salaries"."year" = 2001
+ORDER BY 
+  "salaries"."salary" ASC, 
+  "players"."first_name" ASC,
+  "players"."last_name" ASC,
+  "players"."id" ASC
+LIMIT 50;

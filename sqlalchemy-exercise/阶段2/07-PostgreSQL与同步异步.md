@@ -60,20 +60,21 @@ SELECT pg_sleep(%(seconds)s)
 
 事件循环采用协作式调度：只有当前任务遇到真正的 `await` 让出点，循环才能切去跑同线程里的其他任务。仅仅把函数写成 `async def`，内部仍调同步 `execute()`，并不会变成异步 I/O。
 
-对照脚本 `24_event_loop_blocking.py` 的两组写法（任务 A 等 2 秒，任务 B 等 0.2 秒）：
+对照脚本 `24_event_loop_blocking.py` 的两组写法（两组均先同时创建任务 A 与任务 B，控制单一变量）：
 
 ```python
-# 第一组：先同步阻塞 2 秒，返回后才创建任务 B
+# 第一组：协程内直接调同步 execute("SELECT pg_sleep(2)")，等待期间无 await 让出点
 async def run_sync_case() -> None:
     started_at = perf_counter()
-    sync_database_wait(started_at)                      # 同步 execute("SELECT pg_sleep(2)")
-    other = asyncio.create_task(other_task(started_at)) # 2 秒后才创建 B
+    wait_task = asyncio.create_task(sync_wait_in_coroutine(started_at))
+    other = asyncio.create_task(other_task(started_at))
+    await wait_task
     await other
 
-# 第二组：先同时创建两个协程任务，A 在 await asyncio.sleep(2) 处主动让出控制权
+# 第二组：A 在 await asyncio.sleep(2) 处主动让出控制权，事件循环切去推进 B
 async def run_async_case() -> None:
     started_at = perf_counter()
-    wait_task = asyncio.create_task(async_wait())       # 内部 await asyncio.sleep(2)
+    wait_task = asyncio.create_task(async_wait(started_at))
     other = asyncio.create_task(other_task(started_at))
     await wait_task
     await other
@@ -82,14 +83,14 @@ async def run_async_case() -> None:
 两组时间线对比：
 
 ```text
-第一组（同步等待后创建 B）：
-  A 开始 (0.00s) -> A 结束 (2.00s) -> B 开始 (2.00s) -> B 结束 (2.20s)
+第一组（同步 SQL 占死事件循环线程）：
+  B 开始 (0.00s, 遇 sleep(0.2) 让出) -> A 同步开始 (0.00s) -> A 同步结束 (2.00s) -> B 到期却被推迟到 2.00s 才恢复结束
 
-第二组（双任务并发调度）：
-  A 开始 -> B 开始 (0.00s) -> B 结束 (0.20s) -> A 结束 (2.00s)
+第二组（await 让出事件循环）：
+  B 开始 (0.00s) -> A 异步开始 (0.00s) -> B 准时结束 (0.20s) -> A 结束 (2.00s)
 ```
 
-> **实验边界说明**：第一组是在同步调用结束后才创建 B，第二组用的是 `asyncio.sleep()` 而非真实异步 SQL，因此这组脚本用来直观理解**协作式让出点与 `create_task` 顺序**，不用于推导异步数据库吞吐量。
+> **实验边界说明**：第二组用 `asyncio.sleep()` 模拟异步等待点，用来直观验证**协作式让出点如何决定同循环任务的响应延迟**，不用于推导异步数据库吞吐量。
 
 ### `asyncio.create_task()` 两个常见错误
 

@@ -1,13 +1,11 @@
-"""Pydantic 书架新题 09：拒绝评分更新中的额外输入。
+"""Pydantic 书架练习 09：拒绝评分更新中的额外输入。
 
-讲解、固定输入和期望行为见 ../笔记/09-拒绝额外输入.md。
-模型和观察代码由学习者填写；不包含参考答案。
+对应笔记：../笔记/09-拒绝额外输入.md
 """
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
-# 任务 1：定义 RatingUpdate，并配置额外输入规则。
 class RatingUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rating: int | None = Field(default=None, ge=1, le=5)

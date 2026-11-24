@@ -143,7 +143,7 @@ SELECT
   books.title 
 FROM users 
 JOIN books ON users.id = books.user_id 
-WHERE users.name = "小明" 
+WHERE users.name = '小明' 
 ORDER BY books.id
 """
 statement = (

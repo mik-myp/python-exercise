@@ -9,9 +9,7 @@ def main() -> None:
         print("1. 准备让数据库等待 2 秒")
         started_at = perf_counter()
 
-        # 在这里构造 SELECT pg_sleep(:seconds) 语句。
         statement = text("SELECT pg_sleep(:seconds)")
-        # 在这里执行语句，绑定 seconds=2，并用 scalar_one() 读取唯一值。
         result = connection.execute(statement, {"seconds": 2})
         value = result.scalar_one()
         print(value)

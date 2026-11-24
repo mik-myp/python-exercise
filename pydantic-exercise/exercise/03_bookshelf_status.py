@@ -1,14 +1,13 @@
-"""Pydantic 书架新题 03：限制阅读状态的允许值。
+"""Pydantic 书架练习 03：限制阅读状态的允许值。
 
-讲解和题目见 ../笔记/03-限定阅读状态.md。
-模型与观察代码由学习者填写；上一题作答留在 02_bookshelf_rating.py。
+对应笔记：../笔记/03-限定阅读状态.md
 """
 
-from pydantic import BaseModel, Field, ValidationError
 from typing import Literal
 
+from pydantic import BaseModel, Field, ValidationError
 
-# 任务 1：沿用上一题模型，添加必要导入，并限定 status 的允许值。
+
 class BookshelfEntryCreate(BaseModel):
     book_id: str
     status: Literal["want", "reading", "finished"] = "want"

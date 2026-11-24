@@ -1,14 +1,13 @@
-"""Pydantic 书架新题 10：状态可省略但不能显式为空。
+"""Pydantic 书架练习 10：状态可省略但不能显式为空。
 
-讲解、字段约定和固定输入见 ../笔记/10-状态可省略但不接受空值.md。
-模型和观察代码由学习者填写；不包含参考答案。
+对应笔记：../笔记/10-状态可省略但不接受空值.md
 """
 
+from typing import Any, Literal
+
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from typing import Literal
 
 
-# 任务 1：定义 BookshelfEntryUpdate；按需添加导入和字段校验器。
 class BookshelfEntryUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["want", "reading", "finished"] | None = None
@@ -16,14 +15,13 @@ class BookshelfEntryUpdate(BaseModel):
 
     @field_validator("status", mode="before")
     @classmethod
-    def reject_none(cls, value):
+    def reject_none(cls, value: Any) -> Any:
         if value is None:
             raise ValueError("status 不能为 None")
         return value
 
 
 if __name__ == "__main__":
-    # 任务 2：逐个观察笔记中的有效输入及无效输入。
     for data in (
         {},
         {"status": "reading"},

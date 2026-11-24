@@ -1,0 +1,25 @@
+services:
+  postgres:
+    # 官方 pgvector 镜像：内置 PostgreSQL 17 + vector 扩展（Stage 3 RAG 直接复用）
+    image: pgvector/pgvector:pg17
+    container_name: memory-v2-postgres
+    environment:
+      POSTGRES_USER: memory_v2_app
+      POSTGRES_PASSWORD: memory_v2_dev_password
+      POSTGRES_DB: memory_v2
+    ports:
+      # 宿主机 5433 -> 容器内 5432，避开本机已占用的 5432 端口；仅绑定本机回环地址
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # 命名数据卷：删除或重建容器后，数据库数据依然保留
+      - memory_v2_pgdata:/var/lib/postgresql/data
+      # 首次初始化（仅数据卷为空时）自动执行：启用 vector 扩展并创建独立测试库
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U memory_v2_app -d memory_v2"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  memory_v2_pgdata:

@@ -1,13 +1,11 @@
-"""Pydantic 书架新题 02：为可空评分增加范围限制。
+"""Pydantic 书架练习 02：为可空评分增加范围限制。
 
-讲解和题目见 ../笔记/02-字段范围约束.md。
-模型与观察代码由学习者填写；上一题作答留在 01_bookshelf_create.py。
+对应笔记：../笔记/02-字段范围约束.md
 """
 
 from pydantic import BaseModel, Field, ValidationError
 
 
-# 任务 1：沿用上一题的 BookshelfEntryCreate，为 rating 添加范围约束。
 class BookshelfEntryCreate(BaseModel):
     book_id: str
     status: str = "want"

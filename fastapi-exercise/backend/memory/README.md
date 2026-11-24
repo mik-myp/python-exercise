@@ -32,8 +32,8 @@ uv sync
 # 运行全部测试
 uv run pytest -v
 
-# 启动本地服务（默认监听 127.0.0.1:8001）
-SECRET_KEY="dev-local-secret-key" uv run uvicorn main:app --host 127.0.0.1 --port 8001 --reload
+# 启动本地服务（默认监听 127.0.0.1:8001；HS256 密钥建议至少 32 字节）
+SECRET_KEY="dev-local-secret-key-at-least-32-bytes" uv run uvicorn main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
 演示前端可独立运行或连接本服务，见 [前端说明](../../frontend/README.md)。运行 `practice/` 演示应用时使用 `--app-dir practice`（如 `uv run uvicorn 08_dependency_value:app --app-dir practice --port 8001`）。

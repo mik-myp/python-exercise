@@ -1,10 +1,24 @@
 [project]
 name = "memory-sqlalchemy"
 version = "0.1.0"
-description = "书单后端从内存存储迁移到 SQLAlchemy 的练习位置"
+description = "Memory v2 后端：FastAPI + PostgreSQL + SQLAlchemy + Alembic（Stage 1～4 统一演进载体）"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.18.0",
     "fastapi[standard]>=0.162.0",
+    "psycopg[binary]>=3.3",
+    "pwdlib[argon2]>=0.3.1",
+    "pyjwt>=2.15.1",
+    "python-dotenv>=1.2.4",
     "sqlalchemy>=2.1.6",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

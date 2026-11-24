@@ -5,5 +5,5 @@ description = "Pydantic v2 书架模型校验、嵌套、部分更新与 MISSING
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "pydantic[email]>=2.14.1",
+    "pydantic>=2.14.1",
 ]

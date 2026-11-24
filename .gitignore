@@ -1,13 +1,13 @@
 __pycache__
 .venv
 node_modules
-# Memory 后端的本地凭证；可跟踪不含凭证的 .env.example
-/fastapi-exercise/backend/memory/.env
-/fastapi-exercise/backend/memory/.env.*
-!/fastapi-exercise/backend/memory/.env.example
-/fastapi-exercise/backend/memory-sqlalchemy/.env
-/fastapi-exercise/backend/memory-sqlalchemy/.env.*
-!/fastapi-exercise/backend/memory-sqlalchemy/.env.example
+.DS_Store
+
+# 全局忽略所有本地环境变量凭证文件；仅允许跟踪不含真实密钥的 .env.example
+**/.env
+**/.env.*
+!**/.env.example
+
 # SQLAlchemy 练习产生的数据库文件
 sqlalchemy-exercise/**/*.db
 sqlalchemy-exercise/**/*.db-shm

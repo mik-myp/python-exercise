@@ -1,36 +1,23 @@
 # Memory v1：内存版书架后端
 
-最近更新：2026-11-23
+最近更新：2026-11-25
 
-FastAPI 内存版分层参考基线，接口与模型遵循 [v1 设计](DESIGN.md) 与 [共同接口契约](../API.md)。
+FastAPI 内存版单文件实现，接口与模型遵循 [v1 设计](DESIGN.md) 与 [共同接口契约](../API.md)。
 
 ## 目录结构
 
 ```text
 memory/
-├── app/
-│   ├── __init__.py      # create_app() 工厂与中间件/路由装配
-│   ├── config.py        # 环境变量配置（缺少 SECRET_KEY 启动即失败）
-│   ├── schemas.py       # Pydantic 请求、响应与内部存储模型
-│   ├── security.py      # Argon2 密码哈希、假哈希与 HS256 JWT
-│   ├── store.py         # 进程内 MemoryStore（重启清空）
-│   ├── deps.py          # Bearer 提取 → JWT 验签 → 当前用户依赖链
-│   ├── errors.py        # 统一 401 构造与 422 脱敏处理器
-│   └── routers/         # health / auth / entries 路由
-├── main.py              # ASGI 启动入口
-├── tests/               # pytest 核心接口与边界测试
+├── main.py              # 完整单文件实现（配置、模型、密码哈希、JWT、依赖链、内存存储与全部路由）
 ├── practice/            # 与笔记一一对应的 14 个独立演示脚本
 └── 笔记/                # 16 篇分主题学习笔记
 ```
 
-## 运行与测试
+## 运行方式
 
 ```bash
 cd fastapi-exercise/backend/memory
 uv sync
-
-# 运行全部测试
-uv run pytest -v
 
 # 启动本地服务（默认监听 127.0.0.1:8001；HS256 密钥建议至少 32 字节）
 SECRET_KEY="dev-local-secret-key-at-least-32-bytes" uv run uvicorn main:app --host 127.0.0.1 --port 8001 --reload
@@ -57,4 +44,4 @@ SECRET_KEY="dev-local-secret-key-at-least-32-bytes" uv run uvicorn main:app --ho
 | [13：依赖也可以有依赖](笔记/13-依赖也可以有依赖.md) | 子依赖链传值与异常中断 | [13_bearer_dependency_chain.py](practice/13_bearer_dependency_chain.py) |
 | [14：JWT 验证失败转为 401](笔记/14-JWT验证失败转为401.md) | 捕获 `InvalidTokenError` 转统一 401 | [14_jwt_dependency.py](practice/14_jwt_dependency.py) |
 | [15：当前用户依赖](笔记/15-当前用户依赖.md) | 串联 `get_current_user` 与三种 401 停点 | [15_current_user_dependency.py](practice/15_current_user_dependency.py) |
-| [16：正式应用入口与查询参数](笔记/16-正式应用入口与查询参数.md) | 应用装配与 `NoQuery` 拒绝未知查询参数 | [app/](app/) / [main.py](main.py) |
+| [16：正式应用入口与查询参数](笔记/16-正式应用入口与查询参数.md) | 应用入口与 `NoQuery` 拒绝未知查询参数 | [main.py](main.py) |

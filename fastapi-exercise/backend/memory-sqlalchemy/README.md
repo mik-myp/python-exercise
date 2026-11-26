@@ -32,9 +32,15 @@ uv sync
 | 笔记 | 主题 |
 |---|---|
 | [01：Docker 基础与 PostgreSQL 环境](笔记/01-Docker基础与PostgreSQL环境.md) | Image/Container/Volume/端口映射与常用命令 |
-| [02：配置对象与数据库连接工厂](笔记/02-配置对象与数据库基座.md) | `@dataclass(frozen=True)`、`pool_pre_ping`、`autoflush` 与工厂函数 |
-| [03：约束命名模板、`collation="C"` 与核心约束](笔记/03-约束命名、排序规则与核心约束.md) | `Base` 与 `NAMING_CONVENTION`、`collation="C"`、`char_length` 与多列唯一 |
-| [04：`yield` 依赖与同步/异步边界](笔记/04-yield依赖与同步异步边界.md) | Session 生命周期、线程池 vs 事件循环、何时用 `async def` |
+| [02：最小数据库连接与 `Base`](笔记/02-最小数据库连接与Base.md) | `.env` 读取、`engine` / `SessionLocal` 与最简 `Base` |
+| [03：核心 ORM 模型（逐表初版）](笔记/03-核心ORM模型.md) | 从简到繁逐张表实现 5 张核心模型与 DDL 核对 |
+| [04：Alembic 原理、初始化与首版迁移](笔记/04-Alembic原理与首版迁移.md) | 为何需要 Alembic、`env.py` 接线、审阅踩坑与升降级闭环 |
+| [05：约束命名约定与确定性排序规则](笔记/05-约束命名约定与确定性排序规则.md) | `NAMING_CONVENTION` 模板占位符详解、`collation="C"` 与代码演进对照 |
+| [06：`yield` 依赖生命周期与同步/异步边界](笔记/06-yield依赖生命周期与同步异步边界.md) | 生成器暂停恢复、`get_db` 每请求 Session 托管、`def` 线程池 vs `async def` 事件循环 |
+| [07：注册接口与唯一约束冲突处理](笔记/07-注册接口与唯一约束冲突处理.md) | `from_attributes=True`、先踩坑再处理 `IntegrityError`（`23505` + `rollback`）与 422 脱敏 |
+| [08：登录接口与 JWT 签发](笔记/08-登录接口与JWT签发.md) | 按 `username` 查库、密码哈希与假哈希校验、统一 `401` 响应头与签发短期 JWT |
+| [09：当前用户依赖链、Bearer 认证与模块职责边界](笔记/09-当前用户依赖链与Bearer认证.md) | `HTTPBearer(auto_error=False)`、JWT 验签、`db.get()`、`GET /users/me` 与单向依赖金字塔 |
+| [10：标签创建与列表查询](笔记/10-标签创建与列表查询.md) | `Field(validation_alias="id")` 字段映射、复合唯一 `(user_id, name)`、SQL 归属隔离与确定性排序 |
 
 ## 目录入口
 

@@ -1,0 +1,275 @@
+# Memory v2 · 12：添加书架记录与 `ON CONFLICT` 共享书目
+
+最近更新：2026-11-26
+
+个人标签 CRUD 已经闭环，这一步进入核心业务：**`POST /api/v2/entries`**。
+
+这条接口把多表协作中最典型的三个硬核点一次串起来：
+
+- **Pydantic 严格类型与跨字段校验**：`rating` 拒绝字符串/布尔/小数，双日期非空时拒绝开始晚于结束；
+- **从“单表思路”到“多表组装响应”**：`BookshelfEntry` 表里只有 `book_id`，没有 `.book` 和 `.tags` 属性，必须显式组装 `EntryPublic`；
+- **从“先查再插”演进到 `ON CONFLICT DO NOTHING`**：双会话并发创建同一本新书时，彻底避免 `uq_books_title_author` 撞库炸事务。
+
+---
+
+## 1. 请求与响应模型（[app/schemas.py](../app/schemas.py)）
+
+### ① 为什么 `rating` 必须加 `strict=True`？
+
+Pydantic v2 默认会做宽松类型转换：不加 `strict=True` 时，`"4"`、`true`（Python 中 `bool` 是 `int` 子类！）和 `4.0` 都会被静默转成整数放行。加上 `strict=True` 后，只认真正的 JSON 整数 `1～5` 或 `null`。
+
+### ② 跨字段日期顺序校验：`@model_validator(mode="after")`
+
+单字段约束拿不到另一个字段的值。用 `@model_validator(mode="after")` 在所有字段解析完毕后统一校验：两个日期都非空且 `started_at > finished_at` 时抛 `ValueError`，FastAPI 自动返回脱敏 `422`（`loc` 为 `["body"]`）。
+
+### ③ 本步新增模型
+
+```python
+from datetime import date, datetime
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+ReadingStatus = Literal["want", "reading", "finished"]
+
+
+class EntryCreate(ForbidBaseModel):
+    """校验新增书架记录的请求体，含严格整数评分与跨字段日期校验。"""
+
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    author: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]
+    status: ReadingStatus = "want"
+
+    rating: Annotated[int | None, Field(strict=True, ge=1, le=5, default=None)]
+
+    started_at: date | None = None
+
+    finished_at: date | None = None
+
+    @model_validator(mode="after")
+    def validate_date_order(self):
+        """两个日期都填写时，开始日期不能晚于结束日期。"""
+        if (
+            self.started_at is not None
+            and self.finished_at is not None
+            and self.started_at > self.finished_at
+        ):
+            raise ValueError("开始日期不能晚于结束日期")
+        return self
+
+
+class BookPublic(BaseModel):
+    """对外公开的共享书目信息，将 ORM 的 id 映射为 book_id。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    book_id: str = Field(validation_alias="id")
+
+    title: str
+
+    author: str
+
+
+class EntryPublic(BaseModel):
+    """对外公开的完整书架记录响应结构（由多表数据显式组装）。"""
+
+    entry_id: str
+
+    book: BookPublic
+
+    status: ReadingStatus
+
+    rating: int | None
+
+    started_at: date | None
+
+    finished_at: date | None
+
+    tags: list[TagPublic]
+
+    created_at: datetime
+
+    updated_at: datetime
+```
+
+> **踩坑备忘**：`EntryPublic` 是手动组装多表数据构造的（`EntryPublic(entry_id=..., book=...)`），因此 `entry_id` **不要**加 `validation_alias="id"`，否则手动传 `entry_id=...` 时会报 `id Field required`；只有需要直接 `BookPublic.model_validate(book)` 从 ORM 取值的 `BookPublic` 才保留 `from_attributes=True` 和 `validation_alias="id"`。
+
+---
+
+## 2. 先踩坑再演进：从直白初版到 `ON CONFLICT DO NOTHING`
+
+### ① 第一版踩坑：直接 `return book_shelf_entry` + 无条件插入 `Book`
+
+```python
+# ❌ 初版踩到的两个坑：
+# 1. 无条件建书：只要书目已存在，db.flush() 直接撞 uq_books_title_author 炸 500
+book = Book(title=data.title, author=data.author)
+db.add(book)
+db.flush()
+...
+# 2. 直接返回 ORM 对象：BookshelfEntry 只有 book_id，没有 .book 和 .tags，炸 ResponseValidationError
+return book_shelf_entry
+```
+
+### ② 第二版（简单思维）：先 `SELECT` 再 `INSERT` + 显式组装 `EntryPublic`
+
+补齐显式组装 `EntryPublic(...)`，并改成先查书目、不存在再插入：
+
+```python
+# ⚠️ 单线程全通，但存在并发竞态窗口：
+book = db.scalar(
+    select(Book).where(Book.title == data.title, Book.author == data.author)
+)
+
+if not book:
+    book = Book(title=data.title, author=data.author)
+    db.add(book)
+    db.flush()
+```
+
+单线程的 6 组常规场景全部通过。但用两个独立数据库连接模拟用户 A 和用户 B **同时添加一本全新书目**时，立刻复现翻车现场：
+
+```text
+Step 1 双方 SELECT 结果: None None
+Step 2 用户 A 建书成功: f62b6b20-ac3a-49c0-af41-f440cf672882
+Step 3 用户 B 在 db.flush() 直接炸裂: IntegrityError sqlstate= 23505
+报错详情: duplicate key value violates unique constraint "uq_books_title_author"
+```
+
+用户 B 明明是第一次添加这本书，却因为在 `db.flush()` 撞上书目唯一约束直接收到 `500`；就算放进下面的 `try ... except`，也会把 `23505` 误判成 `409 "该书已在书架中"`。
+
+### ③ 终版演进：PostgreSQL `INSERT ... ON CONFLICT DO NOTHING`
+
+使用 PostgreSQL 方言提供的 `pg_insert`，把“不存在就插，已存在就静默跳过”压缩成一条原子 SQL，**不触发异常、不打断当前事务**，代码反而比 `if not book:` 更短：
+
+```python
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+
+@app.post(
+    "/api/v2/entries",
+    response_model=EntryPublic,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_entries(
+    query: Annotated[NoQuery, Query()],
+    data: Annotated[EntryCreate, Body()],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """为当前用户添加书架记录，并发安全地复用或创建共享书目。"""
+    # 1. 尝试插入共享书目；已存在或并发冲突时静默忽略，不打断当前事务
+    db.execute(
+        pg_insert(Book)
+        .values(title=data.title, author=data.author)
+        .on_conflict_do_nothing(index_elements=["title", "author"])
+    )
+
+    # 2. 在同一事务内查回这本共享书目（无论是刚插的还是原本已有的）
+    book = db.scalar(
+        select(Book).where(Book.title == data.title, Book.author == data.author)
+    )
+
+    # 3. 写入当前用户的个人书架记录；同用户重复收藏（23505）回滚转 409
+    book_shelf_entry = BookshelfEntry(
+        user_id=current_user.id,
+        book_id=book.id,
+        status=data.status,
+        rating=data.rating,
+        started_at=data.started_at,
+        finished_at=data.finished_at,
+    )
+
+    db.add(book_shelf_entry)
+
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="该书已在书架中",
+            )
+        else:
+            raise
+
+    # 4. 显式组装完整响应（新建记录不含标签）
+    return EntryPublic(
+        entry_id=book_shelf_entry.id,
+        book=BookPublic.model_validate(book),
+        status=book_shelf_entry.status,
+        rating=book_shelf_entry.rating,
+        started_at=book_shelf_entry.started_at,
+        finished_at=book_shelf_entry.finished_at,
+        tags=[],
+        created_at=book_shelf_entry.created_at,
+        updated_at=book_shelf_entry.updated_at,
+    )
+```
+
+- `Book.id` 上定义的 `default=lambda: str(uuid4())` 在 `pg_insert(Book)` 执行时会自动触发；
+- `pg_insert(Book)` 和 `db.add(book_shelf_entry)` 在**同一个事务**里，最后由 `db.commit()` 一起提交，任一步失败都会整体回滚。
+
+---
+
+## 3. 深入理解并发竞态（Race Condition）
+
+### ① 放慢 1000 倍：双事务在 PostgreSQL 里的真实时间轴
+
+“先查再插”之所以在并发下会炸，是因为存在 **TOCTOU（Time-of-Check to Time-of-Use）间隙**：检查与写入之间隔着网络往返和调度，两个独立连接会交错执行：
+
+```text
+时间   用户 A（事务 T1）                           用户 B（事务 T2）
+──────────────────────────────────────────────────────────────────────────────
+t1    BEGIN;
+      SELECT * FROM books WHERE ... -> None
+t2                                                 BEGIN;
+                                                   SELECT * FROM books WHERE ... -> None
+                                                   (Read Committed 下看不到未提交的 T1)
+t3    INSERT INTO books (...)                      (T1 先占住唯一索引键，尚未 COMMIT)
+t4                                                 INSERT INTO books (...)
+                                                   ⏸️ PG 发现唯一索引冲突，T2 原地挂起等待 T1
+t5    COMMIT;  ✅ A 成功落盘
+t6                                                 💥 T2 被唤醒：发现 T1 提交了！
+                                                      → 抛 23505，整条事务 T2 进入 aborted！
+```
+
+而换成 `INSERT ... ON CONFLICT DO NOTHING` 后：
+- t4 时 T2 同样短暂等待 T1 结束；
+- t5 T1 提交后，T2 醒来看到冲突，因 `DO NOTHING` **静默跳过（影响 0 行），既不抛异常也不弄废事务**；
+- t6 T2 执行下一句 `SELECT` 时，因为 PostgreSQL 默认的 **Read Committed 隔离级别每条语句都会刷新最新快照**，T2 立刻就能查到 T1 刚提交的那条 `Book`，稳稳拿到同一个 `book.id`。
+
+### ② 绑定单个用户的资源也会有并发竞态吗？
+
+会。哪怕资源完全归属单用户（`tags`、`bookshelf_entries`），同一个用户手抖双击、弱网自动重试、或多端同时操作，依然会同时发出两个请求。
+
+真正决定写法不同的，不是“有没有并发”，而是**撞车后业务上希望谁赢**：
+
+| 撞车对象 | 谁在撞车 | 业务预期 | 对应解法 |
+|---|---|---|---|
+| **共享书目 `books`** | 用户 A 和用户 B | **两个人都必须成功 `201`**，共用同一 `book_id` | **`ON CONFLICT DO NOTHING` + 再 `SELECT`** |
+| **个人资源 `users` / `tags` / `bookshelf_entries`** | 同用户连点两次 / 抢同名账号 | **只允许 1 个成功 `201`**，另一个必须拒绝 `409` | **`UNIQUE` 约束 + 捕 `23505` 回滚转 `409`** |
+
+### ③ 后端最常见的 3 类并发竞态与数据库根治武器
+
+| 竞态类型 | 典型场景 | 数据库级根治解法 |
+|---|---|---|
+| **并发重复创建** | 同时建同一共享书目、重复注册/建标签 | `UNIQUE` + `ON CONFLICT DO NOTHING` 或捕 `23505` 转 `409` |
+| **并发覆盖 / 超卖** | 两个请求同时扣同一账户余额或抢最后 1 件库存 | 原子条件更新：`UPDATE ... SET balance = balance - 80 WHERE id = :id AND balance >= 80` 并验 `rowcount == 1` |
+| **并发重复执行状态机** | 两人同时点“批准执行”（Stage 4 Agent 审批会用到） | 原子状态抢占：`UPDATE ... SET status = 'executing' WHERE id = :id AND status = 'pending'` 并验 `rowcount == 1` |
+
+> **心法**：Python 层的 `if` 永远挡不住跨请求并发；凡涉及唯一性、扣减或状态流转，必须把最终裁决权下沉到数据库原子机制。
+
+---
+
+## 4. 验证清单
+
+1. **最简创建（只传书名和作者）**：提交 `{"title": "  Python 入门  ", "author": " 示例作者 "}` → `201`，自动去空格、`status: "want"`、`rating: null`、`started_at: null`、`finished_at: null`、`tags: []`、`created_at == updated_at`。
+2. **多用户共享书目**：用户 B 用同样 `title` 和 `author` 添加 → `201`，返回的 `book.book_id` 与用户 A **完全相同**，但 `entry_id` 不同。
+3. **双线程并发新建同一书目**：用户 A 与用户 B 同时添加全新书目 → 双双 `201`，返回同一个 `book_id`，数据库 `books` 表仅生成 1 条记录。
+4. **同用户重复添加**：用户 A 再次添加同一本书 → `409` `{"detail": "该书已在书架中"}`，日志可见 `ROLLBACK`。
+5. **严格 `rating` 拦截**：传 `"4"`、`true`、`4.0`、`0`、`6` → 全部返回 `422`；传整数 `4` 或 `null` → `201`。
+6. **跨字段日期与非法输入**：`started_at > finished_at` → `422`（`loc: ["body"]`）；`status: null`、未知键 `tags: []` 或 `?foo=1` → 全部返回 `422`。

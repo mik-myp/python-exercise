@@ -41,6 +41,12 @@ uv sync
 | [08：登录接口与 JWT 签发](笔记/08-登录接口与JWT签发.md) | 按 `username` 查库、密码哈希与假哈希校验、统一 `401` 响应头与签发短期 JWT |
 | [09：当前用户依赖链、Bearer 认证与模块职责边界](笔记/09-当前用户依赖链与Bearer认证.md) | `HTTPBearer(auto_error=False)`、JWT 验签、`db.get()`、`GET /users/me` 与单向依赖金字塔 |
 | [10：标签创建与列表查询](笔记/10-标签创建与列表查询.md) | `Field(validation_alias="id")` 字段映射、复合唯一 `(user_id, name)`、SQL 归属隔离与确定性排序 |
+| [11：标签重命名与删除](笔记/11-标签重命名与删除.md) | `WHERE id AND user_id` 防 403 泄密、改同名幂等、SQLAlchemy 脏检查与 `204` 空响应 |
+| [12：添加书架记录与 `ON CONFLICT` 共享书目](笔记/12-添加书架记录与ON_CONFLICT共享书目.md) | `rating` 严格整数、`@model_validator` 跨字段日期校验、`ON CONFLICT DO NOTHING` 与并发竞态原理 |
+| [13：书架记录详情（`JOIN` 查询）与删除](笔记/13-书架详情JOIN查询与删除.md) | `select(BookshelfEntry, Book).join(...)`、纵深防御查关联标签与删除不伤共享书目 |
+| [14：书架部分更新、`MISSING` 哨兵与 `updated_at` 边界](笔记/14-书架部分更新与MISSING哨兵.md) | `MISSING` 区分省略与显式 `null`、合并原值日期校验（数组 422）与 `updated_at` 仅变化时更新 |
+| [15：书架记录与标签的多对多关联](笔记/15-书架记录与标签多对多关联.md) | 双归属校验防跨用户拼接、复合主键冲突转 `409`、3 种 `404` 区分与 `204` 空响应 |
+| [16：书架列表分页、联合筛选、搜索与防 N+1 查询](笔记/16-书架列表分页筛选与防N+1查询.md) | `EntryListQuery`、`contains(autoescape=True)` 字面搜索、确定性分页排序与批量 `IN` 防 N+1 |
 
 ## 目录入口
 

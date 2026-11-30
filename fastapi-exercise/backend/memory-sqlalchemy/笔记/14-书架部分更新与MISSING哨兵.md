@@ -1,6 +1,6 @@
 # Memory v2 · 14：书架部分更新、`MISSING` 哨兵与 `updated_at` 边界
 
-最近更新：2026-11-26
+最近更新：2026-11-30
 
 详情与删除跑通后，这一步专攻书架单条记录最考验细节的接口：**`PATCH /api/v2/entries/{entry_id}`**。
 
@@ -32,7 +32,7 @@ from pydantic import MISSING
 
 
 class EntryUpdate(ForbidBaseModel):
-    """校验部分更新书架记录的请求体，用 MISSING 区分省略与显式 null。"""
+    """校验书架局部更新请求体，用 MISSING 区分未传与显式传 null。"""
 
     status: ReadingStatus | MISSING = MISSING
 
@@ -140,15 +140,12 @@ def update_entry(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """部分更新当前用户的指定书架记录，仅在字段真正变化时刷新 updated_at。"""
-    # 1. 联表查出当前用户的记录与对应共享书目，不存在或非本人返回 404
+    """局部更新当前用户的书架记录，仅在字段真实变更时刷新 updated_at。"""
+    # 1. 连表查询书架记录与书目并校验归属
     row = db.execute(
         select(BookshelfEntry, Book)
         .join(Book, BookshelfEntry.book_id == Book.id)
-        .where(
-            BookshelfEntry.id == entry_id,
-            BookshelfEntry.user_id == current_user.id,
-        )
+        .where(BookshelfEntry.id == entry_id, BookshelfEntry.user_id == current_user.id)
     ).one_or_none()
 
     if not row:
@@ -159,10 +156,11 @@ def update_entry(
 
     (book_shelf_entry, book) = row
 
-    # 2. 提取显式提交的字段，合并数据库原值后校验完整日期顺序
+    # 2. 仅提取客户端显式传入的字段，与原值合并后校验日期顺序
     updates = data.model_dump(exclude_unset=True)
 
     new_started_at = updates.get("started_at", book_shelf_entry.started_at)
+
     new_finished_at = updates.get("finished_at", book_shelf_entry.finished_at)
 
     if (
@@ -181,7 +179,7 @@ def update_entry(
             ],
         )
 
-    # 3. 逐字段比对，仅在值真正变化时写回并刷新 updated_at
+    # 3. 逐项比对并写入变化字段，有实际修改时才更新 updated_at 并提交
     changed = False
     for field, value in updates.items():
         if getattr(book_shelf_entry, field) != value:
@@ -192,14 +190,11 @@ def update_entry(
         book_shelf_entry.updated_at = datetime.now(UTC)
         db.commit()
 
-    # 4. 联表查出该记录关联的标签（带纵深防御），组装完整响应返回
+    # 4. 查回当前关联标签并组装最新详情返回
     tags_result = db.scalars(
         select(Tag)
         .join(EntryTag, EntryTag.tag_id == Tag.id)
-        .where(
-            EntryTag.entry_id == book_shelf_entry.id,
-            Tag.user_id == current_user.id,
-        )
+        .where(EntryTag.entry_id == book_shelf_entry.id, Tag.user_id == current_user.id)
         .order_by(Tag.created_at.asc(), Tag.id.asc())
     ).all()
 

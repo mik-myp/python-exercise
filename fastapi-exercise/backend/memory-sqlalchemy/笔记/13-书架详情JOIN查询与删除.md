@@ -1,6 +1,6 @@
 # Memory v2 · 13：书架记录详情（`JOIN` 查询）与删除
 
-最近更新：2026-11-26
+最近更新：2026-11-30
 
 添加书架记录跑通后，这一步实现单条记录的读取与删除：
 
@@ -15,6 +15,39 @@
 1. `bookshelf_entries`（个人状态、评分、日期、时间戳）
 2. `books`（共享书目 `book_id`、`title`、`author`）
 3. `tags`（通过 `entry_tags` 关联的标签列表，按 `(Tag.created_at.asc(), Tag.id.asc())` 升序）
+
+### 先弄清：`select(BookshelfEntry, Book).join(...)` 到底返回什么？
+
+`bookshelf_entries` 里只存了 `book_id`，书名和作者在 `books` 表。`JOIN` 的作用就是按 `book_id = books.id` 把两张表的行**拼成一行**：
+
+```text
+bookshelf_entries 的行                   books 的行
+(id=E1, book_id=B1, status=reading)  +  (id=B1, title=Python 入门, author=某某)
+        └──────────── 拼成一行 ────────────┘
+```
+
+SQLAlchemy 在 `select(...)` 里写了两个类，每一行就会带回**两个 ORM 对象**，装在一个类似元组的 `Row` 里：
+
+```python
+row = db.execute(
+    select(BookshelfEntry, Book)
+    .join(Book, BookshelfEntry.book_id == Book.id)
+    .where(BookshelfEntry.id == entry_id)
+).one_or_none()
+
+# row 形如 (<BookshelfEntry E1>, <Book B1>)，所以才能这样拆
+(book_shelf_entry, book) = row
+```
+
+对应的 SQL 只有一条（日志里会逐列写出字段，这里用 `.*` 省略）：
+
+```sql
+SELECT bookshelf_entries.*, books.*
+FROM bookshelf_entries JOIN books ON bookshelf_entries.book_id = books.id
+WHERE bookshelf_entries.id = :entry_id
+```
+
+`.one_or_none()` 的意思是：查到 1 行返回这一行，查不到返回 `None`，查到多行直接报错。下面的坑就出在“查不到时返回 `None`”上。
 
 ### ① 踩坑记录：`.one_or_none()` 不能直接元组解包
 
@@ -38,7 +71,7 @@ if not row:
 
 正常业务流程下，写关联接口时会同时校验记录和标签都属于当前用户。但 `entry_tags` 的数据库外键只保证 `entry_id` 和 `tag_id` 各自存在，**外键本身拦不住“A 的记录误挂了 B 的标签”**。
 
-在读路径上多加一个条件 `Tag.user_id == current_user.id` 几乎零性能开销，却多了一道安全铁闸：就算以后有脚本或人工修数据在 `entry_tags` 里混进了跨用户脏关联，读接口也绝不会泄露别人的私密标签（实测验证已通过）。
+在读路径上多加一个条件 `Tag.user_id == current_user.id` 几乎零性能开销，却多一道保险：就算以后有脚本或人工修数据在 `entry_tags` 里混进了跨用户脏关联，读接口也绝不会泄露别人的私密标签（实测验证已通过）。
 
 ### ③ 详情路由实现（[app/main.py](../app/main.py)）
 
@@ -54,15 +87,12 @@ def get_entry(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """查询当前用户指定的单条书架记录详情。"""
-    # 1. 联表查出当前用户的记录和对应共享书目；先判空再解包，防 None 解包报错
+    """查询当前用户单条书架记录的详情（含书目信息与关联标签）。"""
+    # 1. 连表查出书架记录和对应书目，同时锁定当前用户归属
     row = db.execute(
         select(BookshelfEntry, Book)
         .join(Book, BookshelfEntry.book_id == Book.id)
-        .where(
-            BookshelfEntry.id == entry_id,
-            BookshelfEntry.user_id == current_user.id,
-        )
+        .where(BookshelfEntry.id == entry_id, BookshelfEntry.user_id == current_user.id)
     ).one_or_none()
 
     if not row:
@@ -73,20 +103,17 @@ def get_entry(
 
     (book_shelf_entry, book) = row
 
-    # 2. 联表查出关联标签；加 Tag.user_id 过滤做纵深防御，按确定性顺序排序
+    # 2. 查询该记录关联的标签（附加 Tag.user_id 纵深防御，按创建时间与 ID 升序）
     tags_result = db.scalars(
         select(Tag)
         .join(EntryTag, EntryTag.tag_id == Tag.id)
-        .where(
-            EntryTag.entry_id == book_shelf_entry.id,
-            Tag.user_id == current_user.id,
-        )
+        .where(EntryTag.entry_id == book_shelf_entry.id, Tag.user_id == current_user.id)
         .order_by(Tag.created_at.asc(), Tag.id.asc())
     ).all()
 
     tags = [TagPublic.model_validate(tag) for tag in tags_result]
 
-    # 3. 显式组装完整响应返回
+    # 3. 组装详情响应返回
     return EntryPublic(
         entry_id=book_shelf_entry.id,
         book=BookPublic.model_validate(book),
@@ -136,12 +163,11 @@ def delete_entry(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """删除当前用户的指定书架记录，不删除共享书目和个人标签。"""
-    # 1. 按 ID 和当前用户联合查询，不存在或不属于当前用户统一返回 404
+    """删除当前用户的指定书架记录，保留共享书目和用户标签。"""
+    # 1. 校验书架记录存在且属于当前用户
     existing_book_shelf_entry = db.scalar(
         select(BookshelfEntry).where(
-            BookshelfEntry.id == entry_id,
-            BookshelfEntry.user_id == current_user.id,
+            BookshelfEntry.id == entry_id, BookshelfEntry.user_id == current_user.id
         )
     )
 
@@ -151,7 +177,7 @@ def delete_entry(
             detail="书架记录不存在",
         )
 
-    # 2. 删除个人记录并提交；entry_tags 关联行由外键 CASCADE 自动清理，返回 204 空响应
+    # 2. 删除记录并提交，entry_tags 中的关联行由数据库 CASCADE 清理
     db.delete(existing_book_shelf_entry)
 
     db.commit()

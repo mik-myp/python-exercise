@@ -1,6 +1,6 @@
 # Memory v2 · 08：登录接口与 JWT 签发
 
-最近更新：2026-11-26
+最近更新：2026-11-30
 
 注册接口跑通后，这一步实现 **`POST /api/v2/auth/login`**：按用户名查库、校验密码与假哈希、签发短期 Bearer JWT。
 
@@ -26,8 +26,6 @@ class ForbidBaseModel(BaseModel):
 
 class NoQuery(ForbidBaseModel):
     """拒绝接口未声明的任何查询参数。"""
-
-    pass
 
 
 class UserCreate(ForbidBaseModel):

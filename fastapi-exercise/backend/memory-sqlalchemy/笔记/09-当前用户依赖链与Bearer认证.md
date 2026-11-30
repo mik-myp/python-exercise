@@ -1,6 +1,6 @@
 # Memory v2 · 09：当前用户依赖链、Bearer 认证与模块职责边界
 
-最近更新：2026-11-26
+最近更新：2026-11-30
 
 注册和登录都能跑通后，这一步完成认证闭环的最后一环 **`GET /api/v2/users/me`**；同时针对多处重复的 `401` 异常封装 `unauthorized_error`，并整理好当前 6 个文件的职责边界。
 
@@ -78,7 +78,7 @@ def get_current_user(
 
 修完上面两个 500 坑后，发现同样的 `HTTPException(401, ..., headers={"WWW-Authenticate": "Bearer"})` 在 `get_current_user` 里要写 3 次、在登录里也要写 1 次。
 
-此时水到渠成地把 `unauthorized_error`、`find_user_by_username` 和 `authenticate_user` 集中放进 [app/security.py](../app/security.py)，让 [app/deps.py](../app/deps.py) 只保留纯粹的 FastAPI `Depends` 依赖（`get_db`、`get_current_user`），同时用 `db.get(User, user_id)` 替代 `select(...).where(User.id == ...)` 按主键查单条记录。
+这时就可以把 `unauthorized_error`、`find_user_by_username` 和 `authenticate_user` 集中放进 [app/security.py](../app/security.py)，让 [app/deps.py](../app/deps.py) 只保留纯粹的 FastAPI `Depends` 依赖（`get_db`、`get_current_user`），同时用 `db.get(User, user_id)` 替代 `select(...).where(User.id == ...)` 按主键查单条记录。
 
 ### ③ 重构 `authenticate_user` 时踩到的“双次哈希反向计时差”坑
 

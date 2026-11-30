@@ -1,6 +1,6 @@
 # Memory v2 · 04：Alembic 原理、初始化与首版迁移
 
-最近更新：2026-11-25
+最近更新：2026-11-30
 
 5 张核心表已经写进 [app/models.py](../app/models.py)，但 PostgreSQL 里的 `memory_v2` 目前还是空库。这一篇先讲清为什么生产项目不能用 `create_all()`，再走完 Alembic 初始化、踩坑审阅、改造重生成到最终落库验证的完整闭环。
 
@@ -183,7 +183,7 @@ uv run alembic upgrade head
 uv run alembic current
 ```
 
-### ③ 核对代码与数据库 100% 对齐
+### ③ 核对代码与数据库是否一致
 
 ```bash
 uv run alembic check

@@ -1,6 +1,6 @@
 # Memory v2 · 12：添加书架记录与 `ON CONFLICT` 共享书目
 
-最近更新：2026-11-26
+最近更新：2026-11-30
 
 个人标签 CRUD 已经闭环，这一步进入核心业务：**`POST /api/v2/entries`**。
 
@@ -32,7 +32,7 @@ ReadingStatus = Literal["want", "reading", "finished"]
 
 
 class EntryCreate(ForbidBaseModel):
-    """校验新增书架记录的请求体，含严格整数评分与跨字段日期校验。"""
+    """校验添加书架记录的请求体，包含严格整数评分与日期顺序校验。"""
 
     title: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
@@ -50,7 +50,7 @@ class EntryCreate(ForbidBaseModel):
 
     @model_validator(mode="after")
     def validate_date_order(self):
-        """两个日期都填写时，开始日期不能晚于结束日期。"""
+        """确保开始阅读日期不晚于完成阅读日期。"""
         if (
             self.started_at is not None
             and self.finished_at is not None
@@ -61,7 +61,7 @@ class EntryCreate(ForbidBaseModel):
 
 
 class BookPublic(BaseModel):
-    """对外公开的共享书目信息，将 ORM 的 id 映射为 book_id。"""
+    """对外公开的书目信息，将 ORM 的 id 映射为 book_id。"""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -73,7 +73,7 @@ class BookPublic(BaseModel):
 
 
 class EntryPublic(BaseModel):
-    """对外公开的完整书架记录响应结构（由多表数据显式组装）。"""
+    """对外公开的单条书架记录（含嵌套书目与标签列表）。"""
 
     entry_id: str
 
@@ -159,20 +159,19 @@ def create_entries(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """为当前用户添加书架记录，并发安全地复用或创建共享书目。"""
-    # 1. 尝试插入共享书目；已存在或并发冲突时静默忽略，不打断当前事务
+    """向当前用户的书架添加一本书，共享书目表并发安全复用。"""
+    # 1. 用 ON CONFLICT DO NOTHING 原子复用共享书目，避免并发重复插入报错
     db.execute(
         pg_insert(Book)
         .values(title=data.title, author=data.author)
         .on_conflict_do_nothing(index_elements=["title", "author"])
     )
 
-    # 2. 在同一事务内查回这本共享书目（无论是刚插的还是原本已有的）
     book = db.scalar(
         select(Book).where(Book.title == data.title, Book.author == data.author)
     )
 
-    # 3. 写入当前用户的个人书架记录；同用户重复收藏（23505）回滚转 409
+    # 2. 创建当前用户的书架记录并提交，同一用户重复添加同一本书转 409
     book_shelf_entry = BookshelfEntry(
         user_id=current_user.id,
         book_id=book.id,
@@ -196,7 +195,7 @@ def create_entries(
         else:
             raise
 
-    # 4. 显式组装完整响应（新建记录不含标签）
+    # 3. 拼装新创建的书架详情返回（新建记录尚未关联标签）
     return EntryPublic(
         entry_id=book_shelf_entry.id,
         book=BookPublic.model_validate(book),
@@ -255,11 +254,21 @@ t6                                                 💥 T2 被唤醒：发现 T1
 
 ### ③ 后端最常见的 3 类并发竞态与数据库根治武器
 
-| 竞态类型 | 典型场景 | 数据库级根治解法 |
+| 竞态类型 | 典型场景 | 数据库级解法 |
 |---|---|---|
-| **并发重复创建** | 同时建同一共享书目、重复注册/建标签 | `UNIQUE` + `ON CONFLICT DO NOTHING` 或捕 `23505` 转 `409` |
-| **并发覆盖 / 超卖** | 两个请求同时扣同一账户余额或抢最后 1 件库存 | 原子条件更新：`UPDATE ... SET balance = balance - 80 WHERE id = :id AND balance >= 80` 并验 `rowcount == 1` |
-| **并发重复执行状态机** | 两人同时点“批准执行”（Stage 4 Agent 审批会用到） | 原子状态抢占：`UPDATE ... SET status = 'executing' WHERE id = :id AND status = 'pending'` 并验 `rowcount == 1` |
+| **并发重复创建** | 同时建同一共享书目、重复注册、重复建标签 | `UNIQUE` + `ON CONFLICT DO NOTHING`，或捕 `23505` 转 `409` |
+| **并发覆盖 / 超卖** | 两个请求同时扣同一账户余额、抢最后 1 件库存 | 条件更新，再验 `rowcount == 1` |
+| **并发重复执行** | 两人同时点“批准执行”（Stage 4 Agent 审批会用到） | 状态抢占，再验 `rowcount == 1` |
+
+后两类的 SQL 长这样，核心是把“判断”和“修改”合进同一条语句里，由数据库一次性原子完成：
+
+```sql
+-- 扣款：余额不够时 WHERE 不命中，影响 0 行
+UPDATE accounts SET balance = balance - 80 WHERE id = :id AND balance >= 80;
+
+-- 抢占：只有 status 还是 pending 的那个请求能改成功
+UPDATE approvals SET status = 'executing' WHERE id = :id AND status = 'pending';
+```
 
 > **心法**：Python 层的 `if` 永远挡不住跨请求并发；凡涉及唯一性、扣减或状态流转，必须把最终裁决权下沉到数据库原子机制。
 

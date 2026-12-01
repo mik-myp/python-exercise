@@ -53,7 +53,7 @@ uv run --with playwright==1.65.2 python -m playwright install chromium
 uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 ```
 
-本轮 `check` 与 `build` 均通过；构建有现存的包体积提示，尚未做拆包优化。完整隔离机制与验收记录见[笔记 22](../backend/memory-sqlalchemy/笔记/22-Step8测试隔离与真实前端联调收尾.md)。
+本轮 `check` 与 `build` 均通过；构建有现存的包体积提示，尚未做拆包优化。完整隔离原理与联调说明见 [笔记 24](../backend/memory-sqlalchemy/笔记/24-前端真实联调踩坑与临时Schema隔离.md)。
 
 ## 文档入口
 

@@ -1,4 +1,4 @@
-"""认证覆盖、严格输入与浏览器跨域契约。"""
+"""私有路由认证覆盖、未知查询参数拦截与浏览器 CORS 契约测试。"""
 
 import pytest
 
@@ -21,10 +21,13 @@ import pytest
     ],
 )
 def test_every_private_route_requires_auth(client, method, path, body):
-    """所有私有接口均由认证依赖保护。"""
-    response = getattr(client, method)(
-        f"/api/v2{path}", **({"json": body} if body is not None else {})
-    )
+    """全部 12 条私有路由在未带令牌时都必须返回带 Bearer 头的 401。"""
+    request_fn = getattr(client, method)
+    if body is not None:
+        response = request_fn(f"/api/v2{path}", json=body)
+    else:
+        response = request_fn(f"/api/v2{path}")
+
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
 
@@ -42,18 +45,21 @@ def test_every_private_route_requires_auth(client, method, path, body):
     ],
 )
 def test_unknown_query_is_rejected(client, auth, method, path, body):
-    """非列表接口也拒绝未声明的查询参数。"""
-    response = getattr(client, method)(
-        f"/api/v2{path}?unexpected=1",
-        headers=auth,
-        **({"json": body} if body is not None else {}),
-    )
+    """非列表接口通过 NoQuery 拒绝任何未声明的查询参数。"""
+    request_fn = getattr(client, method)
+    if body is not None:
+        response = request_fn(
+            f"/api/v2{path}?unexpected=1", headers=auth, json=body
+        )
+    else:
+        response = request_fn(f"/api/v2{path}?unexpected=1", headers=auth)
+
     assert response.status_code == 422
 
 
 @pytest.mark.parametrize("origin", ["http://localhost:5173", "http://127.0.0.1:5173"])
 def test_cors_preflight_allows_frontend_and_bearer(client, origin):
-    """允许本地前端用 JSON 与 Bearer 发起跨域请求。"""
+    """CORS 预检允许本地前端两个源携带 JSON 与 Bearer 请求头发起 PATCH 等请求。"""
     response = client.options(
         "/api/v2/entries",
         headers={
@@ -62,32 +68,40 @@ def test_cors_preflight_allows_frontend_and_bearer(client, origin):
             "Access-Control-Request-Headers": "authorization,content-type",
         },
     )
+
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == origin
     assert "PATCH" in response.headers["access-control-allow-methods"]
 
 
 def test_cors_denies_unknown_origin_and_headers(client):
-    """拒绝未配置来源及未批准请求头的预检。"""
-    for origin, headers in (
-        ("https://untrusted.example", "authorization"),
-        ("http://localhost:5173", "x-unapproved"),
-    ):
-        response = client.options(
-            "/api/v2/entries",
-            headers={
-                "Origin": origin,
-                "Access-Control-Request-Method": "POST",
-                "Access-Control-Request-Headers": headers,
-            },
-        )
-        assert response.status_code == 400
-        if origin.startswith("https"):
-            assert "access-control-allow-origin" not in response.headers
+    """未配置的前端源或未批准的自定义请求头，在预检阶段即返回 400。"""
+    # 1. 未在允许列表中的外部域名：返回 400 且不回写 Allow-Origin 头
+    bad_origin = client.options(
+        "/api/v2/entries",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert bad_origin.status_code == 400
+    assert "access-control-allow-origin" not in bad_origin.headers
+
+    # 2. 合法前端源但申请未批准的请求头：同样返回 400
+    bad_header = client.options(
+        "/api/v2/entries",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "x-unapproved",
+        },
+    )
+    assert bad_header.status_code == 400
 
 
 @pytest.mark.parametrize(
-    "path,expected",
+    "path,expected_status",
     [
         ("/health", 200),
         ("/users/me", 401),
@@ -95,8 +109,12 @@ def test_cors_denies_unknown_origin_and_headers(client):
         ("/missing", 404),
     ],
 )
-def test_cors_present_on_success_and_errors(client, path, expected):
-    """业务失败也须让浏览器读取真实状态，避免统一误报网络故障。"""
-    response = client.get(f"/api/v2{path}", headers={"Origin": "http://localhost:5173"})
-    assert response.status_code == expected
+def test_cors_present_on_success_and_errors(client, path, expected_status):
+    """成功响应以及 401/404/422 错误响应都必须带 CORS 头，否则浏览器会吞掉业务错误。"""
+    response = client.get(
+        f"/api/v2{path}",
+        headers={"Origin": "http://localhost:5173"},
+    )
+
+    assert response.status_code == expected_status
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"

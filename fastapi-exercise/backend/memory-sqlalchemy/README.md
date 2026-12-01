@@ -56,7 +56,7 @@ uv run --with playwright==1.65.2 python -m playwright install chromium
 uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 ```
 
-脚本不会修改 `.env`，也不复用现有开发服务；正常结束或断言失败都会执行临时 schema 清理。验证范围、实际修复和日志位置见[笔记 22](笔记/22-Step8测试隔离与真实前端联调收尾.md)。
+脚本不会修改 `.env`，也不复用现有开发服务；正常结束或断言失败都会执行临时 schema 清理。隔离原理与联调踩坑见[笔记 24](笔记/24-前端真实联调踩坑与临时Schema隔离.md)。
 
 ## 当前代码入口
 
@@ -85,12 +85,14 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [14：书架部分更新、`MISSING` 哨兵与 `updated_at` 边界](笔记/14-书架部分更新与MISSING哨兵.md) | `MISSING` 区分省略与显式 `null`、合并原值日期校验（数组 422）与 `updated_at` 仅变化时更新 |
 | [15：书架记录与标签的多对多关联](笔记/15-书架记录与标签多对多关联.md) | 双归属校验防跨用户拼接、复合主键冲突转 `409`、3 种 `404` 区分与 `204` 空响应 |
 | [16：书架列表分页、联合筛选、搜索与防 N+1 查询](笔记/16-书架列表分页筛选与防N+1查询.md) | 按“分页与 `total` → 筛选搜索 → 确定性排序 → N+1 与批量 `IN`”四轮推进，含 `contains(autoescape=True)` 字面搜索 |
-| [17：pytest 入门与第一个接口测试](笔记/17-pytest入门与第一个接口测试.md) | Step 8a 起步：测试发现、`assert` 与 `TestClient`；健康检查测试已通过，含路径写错导致 `404` 的排查 |
-| [18：测试库隔离与独立连接](笔记/18-测试库隔离与独立连接.md) | `TEST_DATABASE_URL`、连接前校验与只读查询库名；独立连接测试已亲手实现并通过 |
-| [19：为测试库应用现有 Alembic 迁移](笔记/19-为测试库应用现有Alembic迁移.md) | 进程环境临时切库、模块初始化顺序与复用现有迁移；迁移已执行并核查，小步收尾 |
-| [20：通过依赖替换让测试请求使用测试库](笔记/20-通过依赖替换让测试请求使用测试库.md) | `dependency_overrides`、只读测试 Session 与用后恢复；依赖替换登录用例已亲手实现并通过（`1 passed`） |
-| [21：让写库接口测试提交后仍可回滚](笔记/21-让写库接口测试提交后仍可回滚.md) | 保留最初单请求方案；正式注册回滚用例已由 AI 按本次授权补齐并通过 |
-| [22：Step 8 测试隔离与真实前端联调收尾](笔记/22-Step8测试隔离与真实前端联调收尾.md) | 整条测试事务隔离、112 项回归、路由拆分、CORS、实际缺陷修复及浏览器复现命令 |
+| [17：pytest 入门与第一个接口测试](笔记/17-pytest入门与第一个接口测试.md) | `pytest` 发现与执行、`assert`、`TestClient` 进程内 ASGI 调用与路径误写 `404` 排查 |
+| [18：测试库隔离与独立连接](笔记/18-测试库隔离与独立连接.md) | `TEST_DATABASE_URL`、`make_url` 校验、只读事务查询 `current_database()` 与连接池释放 |
+| [19：为测试库应用现有 Alembic 迁移](笔记/19-为测试库应用现有Alembic迁移.md) | 多库复用迁移、模块首次导入时机铁律与独立进程临时切库升级 `head` |
+| [20：通过依赖替换让测试请求使用测试库](笔记/20-通过依赖替换让测试请求使用测试库.md) | `app.dependency_overrides` 替换 `get_db`、只读测试 Session 验库名与 `finally` 三处清理 |
+| [21：让写库接口测试提交后仍可回滚](笔记/21-让写库接口测试提交后仍可回滚.md) | 外层事务 + `SAVEPOINT`、三层可见性验证，以及演进到 `conftest.py` 5 层公共 Fixture 体系 |
+| [22：业务回归测试的 4 个实战套路](笔记/22-业务回归测试的4个实战套路.md) | `@pytest.mark.parametrize`、`monkeypatch` 造并发冲突、`before_cursor_execute` 防 N+1、直测数据库约束 |
+| [23：轻量路由拆分、统一配置与 CORS 配置](笔记/23-轻量路由拆分统一配置与CORS配置.md) | `app/config.py` 分离校验、`APIRouter` 拆 3 个路由模块、`CORSMiddleware` 4 参数与两个经典 CORS 坑 |
+| [24：前端真实联调踩坑与临时 Schema 隔离](笔记/24-前端真实联调踩坑与临时Schema隔离.md) | Alembic `%` 插值转义、前端日期框回车误提交修复，以及 PostgreSQL 临时 Schema 端到端联调隔离 |
 
 ## 目录入口
 

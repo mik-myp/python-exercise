@@ -1,8 +1,10 @@
 # Memory v2：生产级后端与 AI 演进载体
 
-最近更新：2026-11-30
+最近更新：2026-12-01
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
+
+**当前进度：Step 1～8b 已完成，下一步为 Step 9。** Step 8a 剩余业务测试及 Step 8b 整理、联调由学习者于 2026-12-01 授权 AI 直接完成；自动化验收结果不等同于学习者独立掌握。后端当前 `112 passed`，v2 真实浏览器联调已通过。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -27,6 +29,42 @@ uv sync
 - 停止并移除容器（数据卷仍在）：`docker compose down`
 - 彻底清空数据库重来（会删除数据卷！）：`docker compose down -v`
 
+## 运行与回归
+
+在本目录启动开发服务，使用 `.env` 中的开发库：
+
+```bash
+uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8002
+```
+
+另一个终端进入 `fastapi-exercise/frontend`，运行 `pnpm run dev`。页面选择 **v2 数据库版 → 真实接口**。
+
+CORS 默认允许 `http://localhost:5173` 和 `http://127.0.0.1:5173`。需要其他源时修改 `.env` 的 `CORS_ORIGINS`，逗号分隔后重启后端；SQL 日志默认关闭，确需排查时设 `DATABASE_ECHO=true`。
+
+测试库须先按[笔记 19](笔记/19-为测试库应用现有Alembic迁移.md)应用现有迁移，再运行：
+
+```bash
+uv run pytest -q
+```
+
+测试会在导入应用前核对 `TEST_DATABASE_URL` 并切换本进程配置。每条业务用例通过外层事务和 SAVEPOINT 回滚；整套测试结束时还会核对测试库业务内容摘要没有变化。当前 fixture 仅支持串行请求，不用于并发压测。
+
+真实浏览器验证使用测试库临时 schema，并自动启动、关闭三服务；请先释放 8001、8002、5173 端口。在本目录执行：
+
+```bash
+uv run --with playwright==1.65.2 python -m playwright install chromium
+uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
+```
+
+脚本不会修改 `.env`，也不复用现有开发服务；正常结束或断言失败都会执行临时 schema 清理。验证范围、实际修复和日志位置见[笔记 22](笔记/22-Step8测试隔离与真实前端联调收尾.md)。
+
+## 当前代码入口
+
+- `app/main.py`：应用、错误适配、CORS、健康检查与路由挂载。
+- `app/routers/auth.py`、`tags.py`、`entries.py`：认证、标签与书架业务路由。
+- `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
+- `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
+
 ## 学习笔记
 
 | 笔记 | 主题 |
@@ -47,6 +85,12 @@ uv sync
 | [14：书架部分更新、`MISSING` 哨兵与 `updated_at` 边界](笔记/14-书架部分更新与MISSING哨兵.md) | `MISSING` 区分省略与显式 `null`、合并原值日期校验（数组 422）与 `updated_at` 仅变化时更新 |
 | [15：书架记录与标签的多对多关联](笔记/15-书架记录与标签多对多关联.md) | 双归属校验防跨用户拼接、复合主键冲突转 `409`、3 种 `404` 区分与 `204` 空响应 |
 | [16：书架列表分页、联合筛选、搜索与防 N+1 查询](笔记/16-书架列表分页筛选与防N+1查询.md) | 按“分页与 `total` → 筛选搜索 → 确定性排序 → N+1 与批量 `IN`”四轮推进，含 `contains(autoescape=True)` 字面搜索 |
+| [17：pytest 入门与第一个接口测试](笔记/17-pytest入门与第一个接口测试.md) | Step 8a 起步：测试发现、`assert` 与 `TestClient`；健康检查测试已通过，含路径写错导致 `404` 的排查 |
+| [18：测试库隔离与独立连接](笔记/18-测试库隔离与独立连接.md) | `TEST_DATABASE_URL`、连接前校验与只读查询库名；独立连接测试已亲手实现并通过 |
+| [19：为测试库应用现有 Alembic 迁移](笔记/19-为测试库应用现有Alembic迁移.md) | 进程环境临时切库、模块初始化顺序与复用现有迁移；迁移已执行并核查，小步收尾 |
+| [20：通过依赖替换让测试请求使用测试库](笔记/20-通过依赖替换让测试请求使用测试库.md) | `dependency_overrides`、只读测试 Session 与用后恢复；依赖替换登录用例已亲手实现并通过（`1 passed`） |
+| [21：让写库接口测试提交后仍可回滚](笔记/21-让写库接口测试提交后仍可回滚.md) | 保留最初单请求方案；正式注册回滚用例已由 AI 按本次授权补齐并通过 |
+| [22：Step 8 测试隔离与真实前端联调收尾](笔记/22-Step8测试隔离与真实前端联调收尾.md) | 整条测试事务隔离、112 项回归、路由拆分、CORS、实际缺陷修复及浏览器复现命令 |
 
 ## 目录入口
 

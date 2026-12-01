@@ -1,20 +1,13 @@
-import os
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import jwt
-from dotenv import load_dotenv
 from fastapi import HTTPException, status
 from pwdlib import PasswordHash
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import SECRET_KEY
 from app.models import User
-
-# 读取项目根目录的 .env，并强制校验 JWT 签名密钥已配置
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-
-SECRET_KEY = os.getenv("SECRET_KEY")
 
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY 不存在")

@@ -1,22 +1,10 @@
-import os
-from pathlib import Path
-
-from dotenv import load_dotenv
 from sqlalchemy import MetaData, create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-# 按当前文件位置定位项目根目录的 .env，避免切换运行目录后读不到配置
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+from app.config import DATABASE_ECHO, DATABASE_URL
 
-
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-if not DATABASE_URL:
-    raise RuntimeError("DATABASE_URL 不存在")
-
-
-# 全局数据库引擎（管理连接池）；开启 SQL 日志与连接探活
-engine = create_engine(DATABASE_URL, echo=True, pool_pre_ping=True)
+# 默认关闭 SQL 参数日志，需要排查时再显式开启。
+engine = create_engine(DATABASE_URL, echo=DATABASE_ECHO, pool_pre_ping=True)
 
 
 # Session 工厂；每个请求从这里创建独立会话，关闭自动 flush

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type KeyboardEvent } from "react";
 import { Button, DatePicker, Form, Input, Modal, Select, Space, Typography } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import type { Entry, EntryCreate, EntryUpdate, Status, Version } from "../api/types";
@@ -12,6 +12,12 @@ type Values = {
   started_at?: Dayjs | null;
   finished_at?: Dayjs | null;
 };
+
+function preventDateSubmit(event: KeyboardEvent<HTMLElement>) {
+  // 回车只确认日期，避免浏览器顺带提交尚未填完的表单。
+  if (event.key === "Enter") event.preventDefault();
+}
+
 export function EntryForm({
   open,
   entry,
@@ -133,7 +139,11 @@ export function EntryForm({
             </Form.Item>
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
               <Form.Item name="started_at" label="开始日期">
-                <DatePicker className="w-full" placeholder="选择日期" />
+                <DatePicker
+                  className="w-full"
+                  placeholder="选择日期"
+                  onKeyDown={preventDateSubmit}
+                />
               </Form.Item>
               <Form.Item
                 name="finished_at"
@@ -150,7 +160,11 @@ export function EntryForm({
                   }),
                 ]}
               >
-                <DatePicker className="w-full" placeholder="选择日期" />
+                <DatePicker
+                  className="w-full"
+                  placeholder="选择日期"
+                  onKeyDown={preventDateSubmit}
+                />
               </Form.Item>
             </div>
           </>

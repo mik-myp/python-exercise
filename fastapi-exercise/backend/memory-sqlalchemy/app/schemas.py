@@ -16,6 +16,8 @@ ReadingStatus = Literal["want", "reading", "finished"]
 
 EntrySort = Literal["created_at_desc", "created_at_asc"]
 
+NoteSort = Literal["created_at_desc", "created_at_asc"]
+
 
 class ForbidBaseModel(BaseModel):
     """禁止未声明额外字段的公共请求基类。"""
@@ -187,3 +189,66 @@ class EntryListPublic(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class NoteCreate(ForbidBaseModel):
+    """校验创建读书笔记请求的标题、正文与可选书架关联。"""
+
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    entry_id: str | None = None
+
+
+class NotePublic(BaseModel):
+    """对外公开的读书笔记信息，将 ORM 的 id 映射为 note_id 并过滤 user_id。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    note_id: str = Field(validation_alias="id")
+    entry_id: str | None
+    title: str
+    content: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class NoteListPublic(BaseModel):
+    """读书笔记列表的分页响应结构。"""
+
+    items: list[NotePublic]
+    total: int
+    offset: int
+    limit: int
+
+
+class NoteListQuery(ForbidBaseModel):
+    """校验读书笔记列表的分页、书架筛选、搜索与排序参数。"""
+
+    offset: Annotated[int, Field(ge=0)] = 0
+
+    limit: Annotated[int, Field(ge=1, le=100)] = 20
+    q: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+        ]
+        | None
+    ) = None
+
+    entry_id: str | None = None
+
+    sort: NoteSort = "created_at_desc"
+
+
+class NoteUpdate(ForbidBaseModel):
+    title: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | MISSING
+    ) = MISSING
+    content: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | MISSING
+    ) = MISSING
+    entry_id: str | None | MISSING = MISSING

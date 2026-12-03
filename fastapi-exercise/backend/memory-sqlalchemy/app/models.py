@@ -134,3 +134,33 @@ class EntryTag(Base):
     tag_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True
     )
+
+
+class ReadingNote(Base):
+    """长篇读书笔记表：归属用户，可选关联书架记录。"""
+
+    __tablename__ = "reading_notes"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=False
+    )
+    entry_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("bookshelf_entries.id", ondelete="SET NULL"),
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("char_length(title) >= 1", name="title_not_empty"),
+        CheckConstraint("char_length(content) >= 1", name="content_not_empty"),
+    )

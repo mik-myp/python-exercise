@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import CORS_ORIGINS
-from app.routers import auth, entries, tags
+from app.routers import auth, entries, notes, tags
 from app.schemas import NoQuery
 
 app = FastAPI(title="Memory v2")
@@ -46,3 +46,4 @@ def check_health(
 app.include_router(auth.router)
 app.include_router(tags.router)
 app.include_router(entries.router)
+app.include_router(notes.router)

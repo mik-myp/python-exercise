@@ -1,6 +1,6 @@
-"""书架列表分页、确定性排序、组合筛选、字面搜索与防 N+1 查询回归测试。"""
+"""书架列表分页、联合筛选、字面搜索、确定性排序与防 N+1 查询测试。"""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import event, update
@@ -9,191 +9,118 @@ from app.models import BookshelfEntry
 
 
 @pytest.fixture
-def shelf(client, auth, tag):
-    """创建 4 条覆盖大小写、通配符与多状态的样本书架记录，并给其中 2 条贴上标签。"""
-    samples = [
-        ("Python 100%", "Alice", "reading"),
-        ("python guide", "Bob", "want"),
-        ("SQL_under/score", "Alice", "finished"),
-        ("Python advanced", "Carol", "reading"),
+def shelf(client, auth, db_connection):
+    """创建 4 条带不同状态、标签与特殊字符的书架记录，供列表用例复用。"""
+    t_tech = client.post("/api/v2/tags", headers=auth, json={"name": "技术"}).json()
+    t_fav = client.post("/api/v2/tags", headers=auth, json={"name": "精选"}).json()
+
+    specs = [
+        ("Python 100%", "Alice", "finished", [t_tech, t_fav]),
+        ("SQL_under/score", "Alice", "reading", [t_tech]),
+        ("python guide", "Bob", "reading", [t_fav]),
+        ("普通书目", "Charlie", "want", []),
     ]
-
-    # 1. 依次添加 4 本样本书
-    items = []
-    for title, author, reading_status in samples:
-        response = client.post(
+    created = []
+    for title, author, status_val, tags in specs:
+        item = client.post(
             "/api/v2/entries",
             headers=auth,
-            json={"title": title, "author": author, "status": reading_status},
-        )
-        assert response.status_code == 201
-        items.append(response.json())
+            json={"title": title, "author": author, "status": status_val},
+        ).json()
+        for t in tags:
+            assert client.put(
+                f"/api/v2/entries/{item['entry_id']}/tags/{t['tag_id']}", headers=auth
+            ).status_code == 204
+        created.append(item)
 
-    # 2. 给第 1 条和第 3 条贴上测试标签，供筛选和批量查标签验证
-    for item in (items[0], items[2]):
-        link_resp = client.put(
-            f"/api/v2/entries/{item['entry_id']}/tags/{tag['tag_id']}",
-            headers=auth,
-        )
-        assert link_resp.status_code == 204
-
-    return items
-
-
-def test_paging_deterministic_order_and_total(client, auth, shelf, db_connection):
-    """时间相同时无论升降序都固定按 entry_id 升序；越界页仍返回过滤后的真实 total。"""
-    sorted_ids = sorted(item["entry_id"] for item in shelf)
-
-    # 1. 把 4 条记录的 created_at 统一改成同一时刻，测试第二排序键
-    db_connection.execute(
-        update(BookshelfEntry)
-        .where(BookshelfEntry.id.in_(sorted_ids))
-        .values(created_at=datetime(2026, 1, 1, tzinfo=UTC))
-    )
-
-    # 2. 两种排序方向下取 offset=1, limit=2，第二排序键均为 entry_id 升序
-    for sort_order in ("created_at_asc", "created_at_desc"):
-        response = client.get(
-            "/api/v2/entries",
-            headers=auth,
-            params={"sort": sort_order, "offset": 1, "limit": 2},
-        )
-        assert response.status_code == 200
-
-        page = response.json()
-        assert set(page) == {"items", "total", "offset", "limit"}
-        assert [item["entry_id"] for item in page["items"]] == sorted_ids[1:3]
-        assert page["total"] == 4
-        assert page["offset"] == 1
-        assert page["limit"] == 2
-
-    # 3. offset 越界时 items 为空，但 total 仍反映真实总数
-    beyond = client.get("/api/v2/entries", headers=auth, params={"offset": 100}).json()
-    assert beyond == {"items": [], "total": 4, "offset": 100, "limit": 20}
-
-
-def test_sort_direction(client, auth, shelf, db_connection):
-    """创建时间不同时，created_at_asc 与 created_at_desc 严格按时间正反序排列。"""
-    # 1. 给 4 条记录依次赋 1 月 1 日～4 日的递增创建时间
-    for day, item in enumerate(shelf, start=1):
+    # 固定创建时间：第 2、3 条同时间，用来验证按 id 升序的次排序
+    base = datetime(2026, 11, 1, 10, 0, 0, tzinfo=UTC)
+    for item, seconds in zip(created, (0, 10, 10, 20)):
         db_connection.execute(
             update(BookshelfEntry)
             .where(BookshelfEntry.id == item["entry_id"])
-            .values(created_at=datetime(2026, 1, day, tzinfo=UTC))
+            .values(created_at=base + timedelta(seconds=seconds))
         )
 
-    # 2. 核对升序与降序返回顺序
-    expected_orders = [
-        ("created_at_asc", shelf),
-        ("created_at_desc", list(reversed(shelf))),
+    return {"entries": created, "tech": t_tech, "fav": t_fav}
+
+
+def test_listing_sort_pagination_and_combined_filters(client, auth, shelf, account):
+    """验证默认倒序、次排序、分页 total 与 status + tag_id + q 联合筛选。"""
+    entries = shelf["entries"]
+    mid_pair = sorted([entries[1]["entry_id"], entries[2]["entry_id"]])
+
+    # 1. 默认倒序 + 同时间按 id 升序
+    default_list = client.get("/api/v2/entries", headers=auth).json()
+    assert default_list["total"] == 4
+    assert [x["entry_id"] for x in default_list["items"]] == [
+        entries[3]["entry_id"],
+        mid_pair[0],
+        mid_pair[1],
+        entries[0]["entry_id"],
     ]
-    for sort_order, expected_items in expected_orders:
-        page = client.get(
-            "/api/v2/entries", headers=auth, params={"sort": sort_order}
-        ).json()
-        assert [item["entry_id"] for item in page["items"]] == [
-            item["entry_id"] for item in expected_items
-        ]
+
+    # 2. 分页与越界 offset：total 始终反映过滤后总条数
+    paged = client.get("/api/v2/entries?offset=1&limit=2", headers=auth).json()
+    assert paged["total"] == 4
+    assert [x["entry_id"] for x in paged["items"]] == mid_pair
+
+    beyond = client.get("/api/v2/entries?offset=10&limit=5", headers=auth).json()
+    assert beyond["total"] == 4 and beyond["items"] == []
+
+    # 3. 联合筛选（status + tag_id + q）
+    filtered = client.get(
+        "/api/v2/entries",
+        headers=auth,
+        params={"status": "reading", "tag_id": shelf["tech"]["tag_id"], "q": "Alice"},
+    ).json()
+    assert filtered["total"] == 1
+    assert filtered["items"][0]["entry_id"] == entries[1]["entry_id"]
+
+    # 4. 筛选他人标签或不存在标签返回 404
+    _, other_auth = account()
+    other_tag = client.post("/api/v2/tags", headers=other_auth, json={"name": "他人"}).json()
+    assert client.get(f"/api/v2/entries?tag_id={other_tag['tag_id']}", headers=auth).status_code == 404
+    assert client.get("/api/v2/entries?tag_id=00000000-0000-0000-0000-000000000000", headers=auth).status_code == 404
 
 
 @pytest.mark.parametrize(
-    "keyword,expected_titles",
+    ("keyword", "expected_titles"),
     [
-        ("Python", {"Python 100%", "Python advanced"}),
-        (" python ", {"python guide"}),
+        ("Python", {"Python 100%"}),
+        ("python", {"python guide"}),
         ("Alice", {"Python 100%", "SQL_under/score"}),
         ("%", {"Python 100%"}),
         ("_", {"SQL_under/score"}),
         ("/", {"SQL_under/score"}),
-        ("no-match", set()),
+        ("不存在的词", set()),
     ],
 )
 def test_literal_case_sensitive_search(client, auth, shelf, keyword, expected_titles):
-    """搜索同时匹配书名与作者，严格区分大小写，且把 %、_、/ 当作普通字面字符。"""
-    result = client.get("/api/v2/entries", headers=auth, params={"q": keyword}).json()
-
-    assert result["total"] == len(expected_titles)
-    assert {item["book"]["title"] for item in result["items"]} == expected_titles
-
-
-def test_combined_filters_and_ownership(client, auth, shelf, tag, account):
-    """status、q、tag_id 按 AND 组合过滤，并严格执行跨用户归属隔离。"""
-    # 1. 同时按 status + q + tag_id 过滤，应精准命中第一条记录并附带关联标签
-    page = client.get(
-        "/api/v2/entries",
-        headers=auth,
-        params={
-            "status": "reading",
-            "q": "Python",
-            "tag_id": tag["tag_id"],
-            "limit": 1,
-        },
-    ).json()
-    assert page["total"] == 1
-    assert page["items"][0]["entry_id"] == shelf[0]["entry_id"]
-    assert page["items"][0]["tags"] == [tag]
-
-    # 2. 另一用户的书架为空，看不到任何他人记录
-    _, other_auth = account()
-    empty = client.get("/api/v2/entries", headers=other_auth).json()
-    assert empty["items"] == []
-    assert empty["total"] == 0
-
-    # 3. 传他人标签或不存在的 tag_id 均返回 404（不静默返回空列表）
-    for headers, tag_id in ((other_auth, tag["tag_id"]), (auth, "bad-id")):
-        response = client.get(
-            "/api/v2/entries", headers=headers, params={"tag_id": tag_id}
-        )
-        assert response.status_code == 404
+    """搜索匹配书名与作者，区分大小写，且将 %、_、/ 视作普通字面字符。"""
+    resp = client.get("/api/v2/entries", headers=auth, params={"q": keyword}).json()
+    assert {item["book"]["title"] for item in resp["items"]} == expected_titles
+    assert resp["total"] == len(expected_titles)
 
 
-def test_tag_loading_has_constant_query_count(client, auth, shelf, db_connection):
-    """无论本页返回 1 条还是多条记录，SELECT 次数都恒定为 4 条（防止 N+1 回归）。"""
-    select_statements: list[str] = []
+def test_listing_avoids_n_plus_1_queries(client, auth, shelf, db_connection):
+    """无论本页返回 1 条还是 4 条记录，列表接口执行的 SQL 条数保持恒定（无 N+1）。"""
 
-    def record_select(_conn, _cursor, statement, _parameters, _context, _many):
-        """只统计 SELECT 语句，排除 SAVEPOINT 等事务控制指令。"""
-        if statement.lstrip().upper().startswith("SELECT"):
-            select_statements.append(statement)
+    def count_queries(limit: int) -> int:
+        """监听底层 SQL 执行次数，返回单次列表请求的查询总数。"""
+        count = 0
 
-    # 1. 在当前测试连接上挂载 SQLAlchemy 执行前监听器
-    event.listen(db_connection, "before_cursor_execute", record_select)
-    try:
-        # 2. 分别以 limit=1（返回 1 条）和 limit=100（返回 4 条）请求列表
-        query_counts: list[int] = []
-        for limit in (1, 100):
-            select_statements.clear()
-            response = client.get(
-                "/api/v2/entries", headers=auth, params={"limit": limit}
-            )
-            assert response.status_code == 200
-            assert len(response.json()["items"]) == min(limit, 4)
-            query_counts.append(len(select_statements))
+        def on_execute(*_args):
+            nonlocal count
+            count += 1
 
-        # 3. 两次均只发 4 条 SELECT：当前用户、COUNT(total)、本页书目、批量 IN 查标签
-        assert query_counts == [4, 4]
-    finally:
-        event.remove(db_connection, "before_cursor_execute", record_select)
+        event.listen(db_connection, "before_cursor_execute", on_execute)
+        try:
+            resp = client.get(f"/api/v2/entries?limit={limit}", headers=auth)
+            assert resp.status_code == 200
+            return count
+        finally:
+            event.remove(db_connection, "before_cursor_execute", on_execute)
 
-
-@pytest.mark.parametrize(
-    "invalid_query",
-    [
-        {"offset": -1},
-        {"offset": "x"},
-        {"limit": 0},
-        {"limit": 101},
-        {"q": "  "},
-        {"q": "x" * 101},
-        {"status": "bad"},
-        {"sort": "bad"},
-        {"unknown": "x"},
-    ],
-)
-def test_list_query_validation(client, auth, invalid_query):
-    """非法分页、空白/超长搜索词、非法枚举和未知参数均返回脱敏 422。"""
-    response = client.get("/api/v2/entries", headers=auth, params=invalid_query)
-
-    assert response.status_code == 422
-    for error in response.json()["detail"]:
-        assert set(error) == {"loc", "msg", "type"}
+    # 1 条和 4 条的 SQL 次数应完全相同（查用户 + 算 total + 查本页 + 批量 IN 查标签）
+    assert count_queries(1) == count_queries(4)

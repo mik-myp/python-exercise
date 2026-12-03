@@ -1,10 +1,10 @@
 # Memory v2：生产级后端与 AI 演进载体
 
-最近更新：2026-12-01
+最近更新：2026-12-03
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
 
-**当前进度：Step 1～8b 已完成，下一步为 Step 9。** Step 8a 剩余业务测试及 Step 8b 整理、联调由学习者于 2026-12-01 授权 AI 直接完成；自动化验收结果不等同于学习者独立掌握。后端当前 `112 passed`，v2 真实浏览器联调已通过。
+**当前进度：Stage 1（Step 1～9d）全部工程实现已完成。** Step 8a 剩余业务测试、Step 8b 整理联调与 Step 9d `tests/test_notes.py` 由学习者授权 AI 编写（2026-12-03 已统一按笔记 02～16 风格重写 Step 8 测试套件与笔记 17～28，且完整保留原 `main.py` 路由源码）；Step 9a～9d 的 `reading_notes` 建模、保数据增量迁移与全部 5 个接口均由学习者独立手写完成。后端当前 `93 passed`，v2 真实浏览器联调已通过。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -47,7 +47,7 @@ CORS 默认允许 `http://localhost:5173` 和 `http://127.0.0.1:5173`。需要�
 uv run pytest -q
 ```
 
-测试会在导入应用前核对 `TEST_DATABASE_URL` 并切换本进程配置。每条业务用例通过外层事务和 SAVEPOINT 回滚；整套测试结束时还会核对测试库业务内容摘要没有变化。当前 fixture 仅支持串行请求，不用于并发压测。
+测试会在导入应用前核对 `TEST_DATABASE_URL` 并切换本进程配置。每条业务用例通过外层事务和 SAVEPOINT 回滚，测试结束后测试库无脏数据残留。当前 fixture 仅支持串行请求，不用于并发压测。
 
 真实浏览器验证使用测试库临时 schema，并自动启动、关闭三服务；请先释放 8001、8002、5173 端口。在本目录执行：
 
@@ -61,7 +61,7 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 ## 当前代码入口
 
 - `app/main.py`：应用、错误适配、CORS、健康检查与路由挂载。
-- `app/routers/auth.py`、`tags.py`、`entries.py`：认证、标签与书架业务路由。
+- `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`：认证、标签、书架与读书笔记业务路由。
 - `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
 - `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
 
@@ -93,6 +93,10 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [22：业务回归测试的 4 个实战套路](笔记/22-业务回归测试的4个实战套路.md) | `@pytest.mark.parametrize`、`monkeypatch` 造并发冲突、`before_cursor_execute` 防 N+1、直测数据库约束 |
 | [23：轻量路由拆分、统一配置与 CORS 配置](笔记/23-轻量路由拆分统一配置与CORS配置.md) | `app/config.py` 分离校验、`APIRouter` 拆 3 个路由模块、`CORSMiddleware` 4 参数与两个经典 CORS 坑 |
 | [24：前端真实联调踩坑与临时 Schema 隔离](笔记/24-前端真实联调踩坑与临时Schema隔离.md) | Alembic `%` 插值转义、前端日期框回车误提交修复，以及 PostgreSQL 临时 Schema 端到端联调隔离 |
+| [25：`reading_notes` 建模与保数据增量迁移](笔记/25-reading_notes建模与保数据增量迁移.md) | 长篇笔记表设计取舍、`ondelete="SET NULL"`、`Mapped[str \| None]` 可空推导与双库保数据增量升级 |
+| [26：`reading_notes` 创建、详情与可选外键归属防守](笔记/26-reading_notes创建与详情接口.md) | `NoteCreate`/`NotePublic`、独立路由模块挂载、`entry_id` 归属校验、不加三列联合唯一的原因与 `ON DELETE SET NULL` 实测 |
+| [27：`reading_notes` 列表分页、筛选与字面搜索](笔记/27-reading_notes列表分页筛选与搜索.md) | 独立实现 `subquery` 统计 `total`、`contains(..., autoescape=True)` 字面搜索、按 `entry_id` 归属筛选与确定性排序 |
+| [28：`reading_notes` 局部更新、删除与回归验收](笔记/28-reading_notes局部更新删除与回归验收.md) | `NoteUpdate` 与 `MISSING` 三态解绑/改绑、`updated_at` 精确刷新与 `tests/test_notes.py` 29 项回归 |
 
 ## 目录入口
 

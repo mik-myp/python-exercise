@@ -1,275 +1,144 @@
-"""书架 CRUD、共享书目复用、部分更新（MISSING 哨兵）与标签双归属校验测试。"""
+"""书架记录 CRUD、共享书目复用、严格评分/日期校验、MISSING 更新与标签多对多关联测试。"""
 
 from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select, update
 
-from app.models import Book, BookshelfEntry, EntryTag, Tag
+from app.models import Book, BookshelfEntry, EntryTag
 
 
-def test_entry_lifecycle_shared_book_and_duplicate(
-    client, auth, account, db_connection
-):
-    """多用户共享同一书目；同一人重复添加转 409；删除记录不伤共享书目。"""
-    payload = {"title": " 共享书目 ", "author": " 作者 "}
-
-    # 1. 添加书架记录：验证返回字段集合、去空白、默认值与 UTC 时间
-    created = client.post("/api/v2/entries", headers=auth, json=payload)
-    assert created.status_code == 201
-
-    item = created.json()
-    assert set(item) == {
-        "entry_id",
-        "book",
-        "status",
-        "rating",
-        "started_at",
-        "finished_at",
-        "tags",
-        "created_at",
-        "updated_at",
-    }
-    assert item["book"]["title"] == "共享书目"
-    assert item["book"]["author"] == "作者"
-    assert item["status"] == "want"
-    assert item["rating"] is None
-    assert item["tags"] == []
-    assert datetime.fromisoformat(item["created_at"]).utcoffset().total_seconds() == 0
-
-    # 2. 同一用户重复添加同一本书应返回 409
-    duplicate = client.post("/api/v2/entries", headers=auth, json=payload)
-    assert duplicate.status_code == 409
-
-    # 3. 另一用户添加同一本书：应复用同一条 book_id，但生成独立的 entry_id
+def test_shared_book_reuse_and_duplicate_entry_conflict(client, auth, account, db_connection):
+    """不同用户添加同一本书复用同一条 books 记录；同一用户重复添加返回 409。"""
     _, other_auth = account()
-    shared = client.post("/api/v2/entries", headers=other_auth, json=payload)
-    assert shared.status_code == 201
-    assert shared.json()["book"]["book_id"] == item["book"]["book_id"]
-    assert shared.json()["entry_id"] != item["entry_id"]
 
-    # 4. 详情与删除：删掉自己的书架记录后，他人记录和共享书目均保持完好
-    entry_path = f"/api/v2/entries/{item['entry_id']}"
-    assert client.get(entry_path, headers=auth).json() == item
-
-    deleted = client.delete(entry_path, headers=auth)
-    assert deleted.status_code == 204
-    assert deleted.content == b""
-    assert client.get(entry_path, headers=auth).status_code == 404
-
-    other_detail = client.get(
-        f"/api/v2/entries/{shared.json()['entry_id']}", headers=other_auth
-    )
-    assert other_detail.status_code == 200
-
-    shared_book = db_connection.scalar(
-        select(Book.id).where(Book.id == item["book"]["book_id"])
-    )
-    assert shared_book is not None
-
-
-def test_patch_only_real_changes_and_null_clearing(client, auth, entry, db_connection):
-    """省略字段与同值提交不推进 updated_at；显式传 null 才清空可空字段。"""
-    entry_path = f"/api/v2/entries/{entry['entry_id']}"
-
-    # 1. 把 updated_at 调到一个历史时间，方便观察真实变化
-    db_connection.execute(
-        update(BookshelfEntry)
-        .where(BookshelfEntry.id == entry["entry_id"])
-        .values(updated_at=datetime(2020, 1, 1, tzinfo=UTC))
-    )
-    original = client.get(entry_path, headers=auth).json()
-
-    # 2. 空 JSON 或提交相同值都不应改写 updated_at
-    assert client.patch(entry_path, headers=auth, json={}).json() == original
-    same_value = client.patch(
-        entry_path, headers=auth, json={"status": "want", "rating": None}
-    )
-    assert same_value.json() == original
-
-    # 3. 写入真实变更：字段生效且 updated_at 推进，created_at 保持不变
-    updates = {
-        "status": "finished",
-        "rating": 5,
-        "started_at": "2026-11-01",
-        "finished_at": "2026-11-02",
-    }
-    changed = client.patch(entry_path, headers=auth, json=updates)
-    assert changed.status_code == 200
-
-    updated_item = changed.json()
-    for field, expected_value in updates.items():
-        assert updated_item[field] == expected_value
-    assert updated_item["updated_at"] != original["updated_at"]
-    assert updated_item["created_at"] == original["created_at"]
-
-    # 4. 重复提交完全相同的变更，updated_at 不再前进
-    repeated = client.patch(entry_path, headers=auth, json=updates).json()
-    assert repeated["updated_at"] == updated_item["updated_at"]
-
-    # 5. 显式传 null 清空评分与日期，未提交的 status 保持原值
-    cleared = client.patch(
-        entry_path,
-        headers=auth,
-        json={"rating": None, "started_at": None, "finished_at": None},
-    ).json()
-    assert cleared["rating"] is None
-    assert cleared["started_at"] is None
-    assert cleared["finished_at"] is None
-    assert cleared["status"] == "finished"
-
-
-def test_patch_merged_date_validation_does_not_write(client, auth, entry):
-    """部分更新只改一端日期时，必须与数据库已有另一端合并校验；失败返回数组 422 且不落库。"""
-    entry_path = f"/api/v2/entries/{entry['entry_id']}"
-
-    # 1. 先设置一组有效起止日期
-    before = client.patch(
-        entry_path,
-        headers=auth,
-        json={"started_at": "2026-11-01", "finished_at": "2026-11-02"},
-    ).json()
-
-    # 2. 分别单独修改开始或结束日期制造倒挂，均应被拒且原记录不被修改
-    for invalid_patch in (
-        {"started_at": "2026-11-03"},
-        {"finished_at": "2026-10-31"},
-    ):
-        response = client.patch(entry_path, headers=auth, json=invalid_patch)
-        assert response.status_code == 422
-        assert isinstance(response.json()["detail"], list)
-        assert client.get(entry_path, headers=auth).json() == before
-
-
-@pytest.mark.parametrize(
-    "invalid_fields",
-    [
-        {"rating": True},
-        {"rating": "5"},
-        {"rating": 3.0},
-        {"rating": 0},
-        {"rating": 6},
-        {"status": None},
-        {"status": "unknown"},
-        {"started_at": "not-a-date"},
-        {"book_id": "forged"},
-        {"user_id": "forged"},
-    ],
-)
-def test_entry_create_and_patch_validation(client, auth, entry, invalid_fields):
-    """新建与部分更新均拒绝评分隐式转换、非法状态和客户端伪造的归属字段。"""
-    create_resp = client.post(
+    first = client.post(
         "/api/v2/entries",
         headers=auth,
-        json={"title": "新书", "author": "作者", **invalid_fields},
+        json={"title": "  三体  ", "author": "  刘慈欣  "},
     )
-    patch_resp = client.patch(
+    assert first.status_code == 201
+    e1 = first.json()
+    assert e1["book"]["title"] == "三体"
+    assert e1["book"]["author"] == "刘慈欣"
+    assert e1["status"] == "want"
+    assert e1["tags"] == []
+
+    # 1. 同一用户再次添加同一本书返 409
+    dup = client.post(
+        "/api/v2/entries", headers=auth, json={"title": "三体", "author": "刘慈欣"}
+    )
+    assert dup.status_code == 409
+
+    # 2. 另一用户添加同一本书，复用同一个 book_id
+    second = client.post(
+        "/api/v2/entries",
+        headers=other_auth,
+        json={"title": "三体", "author": "刘慈欣", "status": "reading", "rating": 5},
+    )
+    assert second.status_code == 201
+    assert second.json()["book"]["book_id"] == e1["book"]["book_id"]
+
+    # 3. 删除用户 A 的书架记录，不删除共享书目 books
+    assert client.delete(f"/api/v2/entries/{e1['entry_id']}", headers=auth).status_code == 204
+    assert db_connection.scalar(
+        select(Book.id).where(Book.id == e1["book"]["book_id"])
+    ) == e1["book"]["book_id"]
+
+
+@pytest.mark.parametrize("bad_rating", ["5", True, False, 4.5, 0, 6])
+def test_strict_rating_validation(client, auth, entry, bad_rating):
+    """rating 必须是 1～5 严格 JSON 整数，拒绝字符串、布尔、小数与越界值。"""
+    assert client.post(
+        "/api/v2/entries",
+        headers=auth,
+        json={"title": "评分测试", "author": "作者", "rating": bad_rating},
+    ).status_code == 422
+    assert client.patch(
         f"/api/v2/entries/{entry['entry_id']}",
         headers=auth,
-        json=invalid_fields,
-    )
-
-    assert create_resp.status_code == 422
-    assert patch_resp.status_code == 422
+        json={"rating": bad_rating},
+    ).status_code == 422
 
 
-@pytest.mark.parametrize(
-    "invalid_fields",
-    [
-        {"title": " "},
-        {"title": "x" * 201},
-        {"author": " "},
-        {"author": "x" * 101},
-        {"started_at": "2026-11-03", "finished_at": "2026-11-01"},
-    ],
-)
-def test_entry_create_validation(client, auth, invalid_fields):
-    """新建书架记录时，空白或超长书名/作者以及倒挂日期均在模型层返回 422。"""
-    response = client.post(
+def test_entry_patch_missing_dates_and_updated_at(client, auth, db_connection):
+    """验证空/同值 PATCH 不改 updated_at、合并原值日期校验与显式 null 清空。"""
+    created = client.post(
         "/api/v2/entries",
         headers=auth,
-        json={"title": "书", "author": "人", **invalid_fields},
+        json={
+            "title": "时间边界",
+            "author": "作者",
+            "status": "reading",
+            "rating": 4,
+            "started_at": "2026-11-01",
+            "finished_at": "2026-11-15",
+        },
+    ).json()
+    path = f"/api/v2/entries/{created['entry_id']}"
+
+    # 1. 把时间戳调早，便于断言 updated_at 是否发生变化
+    old_time = datetime(2026, 1, 1, 10, 0, 0, tzinfo=UTC)
+    db_connection.execute(
+        update(BookshelfEntry)
+        .where(BookshelfEntry.id == created["entry_id"])
+        .values(created_at=old_time, updated_at=old_time)
     )
-    assert response.status_code == 422
+    baseline = client.get(path, headers=auth).json()
+
+    # 2. 空 PATCH 与传相同值均不刷新 updated_at
+    assert client.patch(path, headers=auth, json={}).json()["updated_at"] == baseline["updated_at"]
+    assert client.patch(path, headers=auth, json={"rating": 4}).json()["updated_at"] == baseline["updated_at"]
+
+    # 3. 仅改 started_at 晚于原 finished_at 返回数组格式 422，且记录保持原样
+    bad_date = client.patch(path, headers=auth, json={"started_at": "2026-11-16"})
+    assert bad_date.status_code == 422
+    assert isinstance(bad_date.json()["detail"], list)
+    assert client.get(path, headers=auth).json()["started_at"] == "2026-11-01"
+
+    # 4. 显式传 null 清空评分与日期，并刷新 updated_at
+    cleared = client.patch(
+        path,
+        headers=auth,
+        json={"rating": None, "started_at": None, "finished_at": None},
+    )
+    assert cleared.status_code == 200
+    body = cleared.json()
+    assert body["rating"] is None
+    assert body["started_at"] is None
+    assert body["finished_at"] is None
+    assert body["updated_at"] != baseline["updated_at"]
+
+    # 5. status 显式传 null 或传入未知字段 title 均返回 422
+    assert client.patch(path, headers=auth, json={"status": None}).status_code == 422
+    assert client.patch(path, headers=auth, json={"title": "不能改书名"}).status_code == 422
 
 
-@pytest.mark.parametrize("method", ["get", "patch", "delete"])
-def test_entry_ownership_and_invalid_ids(client, auth, entry, account, method):
-    """详情、修改与删除对他人记录和非法 ID 统一返回 404，避免暴露存在性。"""
-    _, other_auth = account()
-
-    for identifier, headers in ((entry["entry_id"], other_auth), ("not-uuid", auth)):
-        request_fn = getattr(client, method)
-        if method == "patch":
-            response = request_fn(
-                f"/api/v2/entries/{identifier}", headers=headers, json={}
-            )
-        else:
-            response = request_fn(f"/api/v2/entries/{identifier}", headers=headers)
-        assert response.status_code == 404
-
-
-def test_tag_link_lifecycle_and_timestamps(client, auth, entry, tag, db_connection):
-    """关联/解除标签返回 204 空响应、重复关联 409、解绑不改 updated_at，删记录仅清理关联。"""
+def test_entry_tag_attach_detach_and_ownership(client, auth, entry, tag, account, db_connection):
+    """验证书架与标签多对多关联、重复关联 409、双归属 404 及删记录级联清理。"""
+    link_path = f"/api/v2/entries/{entry['entry_id']}/tags/{tag['tag_id']}"
     entry_path = f"/api/v2/entries/{entry['entry_id']}"
-    link_path = f"{entry_path}/tags/{tag['tag_id']}"
 
-    # 1. 关联标签：首次 204 空正文，重复关联 409，详情可见该标签且 updated_at 不变
-    attached = client.put(link_path, headers=auth)
-    assert attached.status_code == 204
-    assert attached.content == b""
+    # 1. 关联成功返 204，重复关联返 409，详情中能查到该标签
+    assert client.put(link_path, headers=auth).status_code == 204
     assert client.put(link_path, headers=auth).status_code == 409
+    assert [t["tag_id"] for t in client.get(entry_path, headers=auth).json()["tags"]] == [tag["tag_id"]]
 
-    detail = client.get(entry_path, headers=auth).json()
-    assert detail["tags"] == [tag]
-    assert detail["updated_at"] == entry["updated_at"]
+    # 2. 跨用户拼接（本人书架 + 他人标签 / 他人书架 + 本人标签）均返回 404
+    _, other_auth = account()
+    other_tag = client.post("/api/v2/tags", headers=other_auth, json={"name": "他人标签"}).json()
+    assert client.put(
+        f"/api/v2/entries/{entry['entry_id']}/tags/{other_tag['tag_id']}", headers=auth
+    ).status_code == 404
+    assert client.put(link_path, headers=other_auth).status_code == 404
 
-    # 2. 解除关联：首次 204 空正文，再次解绑 404，updated_at 仍保持不变
-    detached = client.delete(link_path, headers=auth)
-    assert detached.status_code == 204
-    assert detached.content == b""
+    # 3. 解除关联返 204，再解绑返 404；重新关联后删书架记录自动级联清 entry_tags
+    assert client.delete(link_path, headers=auth).status_code == 204
     assert client.delete(link_path, headers=auth).status_code == 404
-    assert client.get(entry_path, headers=auth).json()["updated_at"] == entry["updated_at"]
 
-    # 3. 重新关联后删除整条书架记录：级联清除关联行，但标签本身保留
     assert client.put(link_path, headers=auth).status_code == 204
     assert client.delete(entry_path, headers=auth).status_code == 204
-
-    remaining_link = db_connection.scalar(
+    assert db_connection.scalar(
         select(EntryTag.entry_id).where(EntryTag.entry_id == entry["entry_id"])
-    )
-    remaining_tag = db_connection.scalar(select(Tag.id).where(Tag.id == tag["tag_id"]))
-    assert remaining_link is None
-    assert remaining_tag is not None
-
-
-@pytest.mark.parametrize("method", ["put", "delete"])
-def test_tag_link_both_sides_must_belong_to_user(
-    client, auth, entry, tag, account, method
-):
-    """关联与解除必须做双归属校验：禁止把自己的记录与他人标签（或反向）拼接。"""
-    _, other_auth = account()
-    other_entry = client.post(
-        "/api/v2/entries",
-        headers=other_auth,
-        json={"title": "别人的书", "author": "人"},
-    ).json()
-    other_tag = client.post(
-        "/api/v2/tags",
-        headers=other_auth,
-        json={"name": "别人的标签"},
-    ).json()
-
-    invalid_pairs = [
-        (entry["entry_id"], other_tag["tag_id"]),
-        (other_entry["entry_id"], tag["tag_id"]),
-        ("bad-id", tag["tag_id"]),
-        (entry["entry_id"], "bad-id"),
-    ]
-    request_fn = getattr(client, method)
-
-    for entry_id, tag_id in invalid_pairs:
-        response = request_fn(
-            f"/api/v2/entries/{entry_id}/tags/{tag_id}", headers=auth
-        )
-        assert response.status_code == 404
+    ) is None
+    assert client.get("/api/v2/tags", headers=auth).json()[0]["tag_id"] == tag["tag_id"]

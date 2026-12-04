@@ -97,6 +97,9 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [26：`reading_notes` 创建、详情与可选外键归属防守](笔记/26-reading_notes创建与详情接口.md) | `NoteCreate`/`NotePublic`、独立路由模块挂载、`entry_id` 归属校验、不加三列联合唯一的原因与 `ON DELETE SET NULL` 实测 |
 | [27：`reading_notes` 列表分页、筛选与字面搜索](笔记/27-reading_notes列表分页筛选与搜索.md) | 独立实现 `subquery` 统计 `total`、`contains(..., autoescape=True)` 字面搜索、按 `entry_id` 归属筛选与确定性排序 |
 | [28：`reading_notes` 局部更新、删除与回归验收](笔记/28-reading_notes局部更新删除与回归验收.md) | `NoteUpdate` 与 `MISSING` 三态解绑/改绑、`updated_at` 精确刷新与 `tests/test_notes.py` 29 项回归 |
+| [29：LLM 基础原理——Token、上下文窗口、生成机制与计费](笔记/29-LLM基础原理：Token、上下文窗口、生成机制与计费.md) | BPE 分词与对话模板开销、Prefill/Decode 两阶段、Prompt Caching、Context Window、采样参数与推理 token |
+| [30：`httpx` 与 OpenAI-compatible 协议裸调](笔记/30-httpx与OpenAI兼容协议裸调.md) | `httpx.Client` 基础、无状态 `messages` 协议、`choices` 数组原因、`finish_reason` 截断与 `usage` 拆解 |
+| [31：多轮对话状态与 SSE 流式传输原理](笔记/31-多轮对话状态与SSE流式传输原理.md) | 多轮消息梯形累加、HTTP 分块与 SSE 纯文本帧、`delta` / `include_usage` / `[DONE]` 与 `httpx.Client.stream` |
 
 ## 目录入口
 

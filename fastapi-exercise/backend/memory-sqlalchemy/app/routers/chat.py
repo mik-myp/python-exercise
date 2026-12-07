@@ -1,8 +1,8 @@
 """聊天会话、多轮对话与调用账本路由（含同步落库、异步 SSE 流式与查账接口）。"""
 
+import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-import time
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status

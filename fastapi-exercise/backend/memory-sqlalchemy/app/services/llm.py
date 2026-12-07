@@ -1,9 +1,10 @@
 """封装面向业务层的同步与异步 LLM 调用，以及 SSE 帧格式化工具。"""
 
-from collections.abc import AsyncIterator
-from dataclasses import dataclass
 import json
 import time
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from typing import Any
 
 from openai import AsyncOpenAI, OpenAI
 from openai.types.chat import ChatCompletionMessageParam
@@ -39,21 +40,29 @@ def format_sse(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
-def generate_chat_reply(messages: list[ChatCompletionMessageParam]) -> LlmReply:
+def generate_chat_reply(
+    messages: list[ChatCompletionMessageParam],
+    response_format: dict[str, Any] | None = None,
+) -> LlmReply:
     """发一次同步非流式对话请求，校验非空后返回正文与调用统计。"""
     # 1. 延迟校验 LLM 配置，避免纯数据库迁移和旧业务测试在导入期被卡住
     if not BASE_URL or not API_KEY or not MODEL:
         raise RuntimeError("请先在 .env 中配置 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL")
 
+    config = {
+        "model": MODEL,
+        "messages": messages,
+        "temperature": 0.2,
+        "max_tokens": 1000,
+    }
+
+    if response_format is not None:
+        config["response_format"] = response_format
+
     # 2. 用 with 托管客户端连接池，记录本次上游调用耗时（毫秒）
     with OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=60.0) as client:
         start = time.perf_counter()
-        resp = client.chat.completions.create(
-            model=MODEL,
-            messages=messages,
-            temperature=0.2,
-            max_tokens=1000,
-        )
+        resp = client.chat.completions.create(**config)
         latency_ms = int((time.perf_counter() - start) * 1000)
 
         # 3. 判空 choices 与正文，防止推理耗光或异常空回落库撞内容非空约束

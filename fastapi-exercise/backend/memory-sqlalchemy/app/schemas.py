@@ -345,3 +345,31 @@ class LlmCallLogListPublic(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     items: list[LlmCallLogPublic]
+
+
+KeyPoint = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
+
+SuggestedTag = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)
+]
+
+
+class NoteExtractData(ForbidBaseModel):
+    """校验模型从读书笔记提取出的结构化书摘卡片，禁止额外未声明字段。"""
+
+    summary: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    key_points: Annotated[list[KeyPoint], Field(min_length=1, max_length=5)]
+    suggested_tags: Annotated[list[SuggestedTag], Field(min_length=1, max_length=5)]
+    sentiment: Literal["positive", "neutral", "negative"]
+
+
+class NoteExtractPublic(BaseModel):
+    """读书笔记结构化提取接口响应：包含笔记 ID、校验后的结果与实际调用次数。"""
+
+    note_id: str
+    extract: NoteExtractData
+    attempts: int

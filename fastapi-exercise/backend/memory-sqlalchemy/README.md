@@ -4,7 +4,7 @@
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
 
-**当前进度：Stage 1（Step 1～9d，93 passed）已正式验收通关；Stage 2 已完成上半场 Step 1～5b（LLM 原理、裸 `httpx`/SDK 对照、聊天两表与同步/SSE 流式接口、`llm_call_logs` 调用账本与查账接口，笔记 29～37）。** Stage 1 的 Step 8 剩余测试/整理联调与 Step 9d `tests/test_notes.py` 由学习者授权 AI 补齐，Stage 2 上半场全部业务表、接口与练习脚本均由学习者独立手写完成。
+**当前进度：Stage 1（Step 1～9d，93 passed）已正式验收通关；Stage 2 已完成 Step 1～6（LLM 原理、裸 `httpx`/SDK 对照、聊天两表与同步/SSE 流式接口、`llm_call_logs` 账本与查账、结构化输出/提示注入原理、`POST /notes/{note_id}/extract` 校验重试闭环及 `app/prompts.py` 版本化与 6 样本对照，笔记 29～40）。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py` 与 Step 6c 离线对照脚本 `practice/04_prompt_compare.py` 由学习者授权 AI 补齐，其余全部业务表、接口、Prompt 模块与练习脚本均由学习者独立手写完成。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -62,9 +62,9 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 
 - `app/main.py`：应用、错误适配、CORS、健康检查与路由挂载。
 - `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`、`chat.py`：认证、标签、书架、读书笔记与聊天/账本路由。
-- `app/services/llm.py`：LLM 同步/异步流式调用封装与 SSE 帧格式化。
+- `app/services/llm.py`：LLM 同步/异步流式调用封装与 SSE 帧格式化；`app/prompts.py`：带版本号的 Prompt 构造模块。
 - `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
-- `practice/`：Stage 2 前置练习脚本（`config.py`、`01_llm_raw_http.py`、`02_llm_stream_sse.py`、`03_llm_openai_sdk.py`）。
+- `practice/`：Stage 2 前置与实验脚本（`config.py`、`01_llm_raw_http.py`、`02_llm_stream_sse.py`、`03_llm_openai_sdk.py`、`04_prompt_compare.py`）。
 - `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
 
 ## 学习笔记
@@ -108,6 +108,9 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [35：FastAPI 异步 SSE 流式聊天与连接释放原理](笔记/35-FastAPI异步SSE流式聊天与连接释放原理.md) | `AsyncOpenAI` 异步生成器、`StreamingResponse` 两头短用库、HTTP 200 锁死与 `error` 帧、`write_db` 踩坑与 `curl -N` 实测 |
 | [36：`llm_call_logs` 最小调用账本建模与增量迁移](笔记/36-llm_call_logs最小调用账本建模与增量迁移.md) | 账本与消息表分离、`req_model`/`res_model` 拆分、双 `SET NULL` 保护账单、失败可空推导与双库升级 `67dc0327e14d` |
 | [37：聊天接口接入调用账本与 `GET /llm-logs`](笔记/37-聊天接口接入调用账本与llm-logs接口.md) | `LlmReply`/`LlmStreamStats`、`db.flush()` 先取主键、成功/失败全量落账与 `GET /llm-logs` |
+| [38：结构化输出、受限解码与提示注入原理](笔记/38-结构化输出、受限解码与提示注入原理.md) | 格式翻车根因、受限解码（Token 掩码）三档约束、校验与有限次重试、提示注入纵深防御与 Prompt 版本化 |
+| [39：读书笔记结构化提取、校验重试与记账闭环](笔记/39-读书笔记结构化提取、校验重试与记账闭环.md) | `NoteExtractData`、`response_format` 扩展、`model_validate_json` 校验、有限次错误回传重试与逐次独立记账 |
+| [40：Prompt 版本化与固定样本 `v1 / v2` 量化对照](笔记/40-Prompt版本化与固定样本v1_v2量化对照.md) | `app/prompts.py` 抽离、`dedent`、`get_args(Literal)` 避坑、`-m` 运行与 6 条固定样本真实跑分对比 |
 
 ## 目录入口
 

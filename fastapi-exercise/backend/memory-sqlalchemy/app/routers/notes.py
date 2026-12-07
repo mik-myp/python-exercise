@@ -1,20 +1,32 @@
+import json
+import time
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
-from sqlalchemy import select, or_, func
+from openai import APIError
+from pydantic import ValidationError
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.config import MODEL
 from app.deps import get_current_user, get_db
-from app.models import BookshelfEntry, ReadingNote, User
+from app.models import BookshelfEntry, LlmCallLog, ReadingNote, User
+from app.prompts import build_note_extract_messages
 from app.schemas import (
     NoQuery,
     NoteCreate,
-    NotePublic,
+    NoteExtractData,
+    NoteExtractPublic,
     NoteListPublic,
     NoteListQuery,
+    NotePublic,
     NoteUpdate,
 )
+from app.services.llm import generate_chat_reply
+
+# 结构化提取最大尝试次数：1 次首次调用 + 最多 2 次错误回传重试，防止死循环烧预算
+MAX_ATTEMPTS = 3
 
 router = APIRouter(prefix="/api/v2", tags=["notes"])
 
@@ -239,3 +251,117 @@ def delete_note(
     db.delete(existing_note)
 
     db.commit()
+
+
+@router.post(
+    "/notes/{note_id}/extract",
+    response_model=NoteExtractPublic,
+    status_code=status.HTTP_200_OK,
+)
+def extract_note(
+    query: Annotated[NoQuery, Query()],
+    note_id: Annotated[str, Path()],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """从当前用户的指定读书笔记提取结构化书摘，经 Pydantic 校验并支持有限次错误回传重试。"""
+    # 1. 同时校验笔记 ID 与用户归属，避免越权读取他人笔记
+    existing_note = db.scalar(
+        select(ReadingNote).where(
+            ReadingNote.user_id == current_user.id, ReadingNote.id == note_id
+        )
+    )
+
+    if not existing_note:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="笔记不存在",
+        )
+
+    # 2. 导出 Pydantic JSON Schema 并拼装防注入初始消息：规则放 system，原始笔记用标签定界放 user
+    schema_json = json.dumps(NoteExtractData.model_json_schema(), ensure_ascii=False)
+
+    messages = build_note_extract_messages(
+        title=existing_note.title,
+        content=existing_note.content,
+        schema_json=schema_json,
+    )
+
+    # 3. 在上限内循环调用上游模型：网络/鉴权故障直接记账报 502，格式校验失败则回传报错重试
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        start = time.perf_counter()
+
+        try:
+            llm_reply = generate_chat_reply(
+                messages=messages, response_format={"type": "json_object"}
+            )
+
+        except (RuntimeError, APIError) as exc:
+            latency_ms = int((time.perf_counter() - start) * 1000)
+            error_llm_call_log = LlmCallLog(
+                user_id=current_user.id,
+                req_model=MODEL or "unconfigured",
+                status="error",
+                latency_ms=latency_ms,
+                error_message=f"{type(exc).__name__}: {exc}"[:500],
+            )
+            db.add(error_llm_call_log)
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="AI 模型失败",
+            )
+
+        # 4. 用 Pydantic 一步反序列化并严格校验；无论成败都将本次真实 token 与耗时独立落账
+        try:
+            extract_data = NoteExtractData.model_validate_json(llm_reply.content)
+
+            ok_llm_call_log = LlmCallLog(
+                user_id=current_user.id,
+                req_model=llm_reply.req_model,
+                res_model=llm_reply.res_model,
+                status="ok",
+                finish_reason=llm_reply.finish_reason,
+                prompt_tokens=llm_reply.prompt_tokens,
+                completion_tokens=llm_reply.completion_tokens,
+                latency_ms=llm_reply.latency_ms,
+            )
+
+            db.add(ok_llm_call_log)
+
+            db.commit()
+
+            return NoteExtractPublic(
+                note_id=note_id, extract=extract_data, attempts=attempt
+            )
+
+        except ValidationError as exc:
+            error_llm_call_log = LlmCallLog(
+                user_id=current_user.id,
+                req_model=llm_reply.req_model,
+                res_model=llm_reply.res_model,
+                status="error",
+                finish_reason=llm_reply.finish_reason,
+                prompt_tokens=llm_reply.prompt_tokens,
+                completion_tokens=llm_reply.completion_tokens,
+                latency_ms=llm_reply.latency_ms,
+                error_message=f"ValidationError: {exc}"[:500],
+            )
+            db.add(error_llm_call_log)
+            db.commit()
+
+            # 还有重试额度时，把模型刚才的错答与校验报错拼回上下文，让模型按报错定向修正
+            if attempt < MAX_ATTEMPTS:
+                messages.append({"role": "assistant", "content": llm_reply.content})
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": f"你刚才的输出未通过结构化校验，报错如下：\n{exc}\n请严格按报错修正，只输出符合 JSON Schema 的合法 JSON 对象。",
+                    }
+                )
+                continue
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail="模型输出未能通过结构化校验",
+                )

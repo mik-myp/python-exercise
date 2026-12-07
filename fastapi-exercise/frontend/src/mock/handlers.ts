@@ -1,108 +1,58 @@
 import { http, HttpResponse } from "msw";
-import type { EntryV1, EntryV2, Status, Tag, Version } from "../api/types";
+import type {
+  ChatMessage,
+  ChatSession,
+  EntryV1,
+  EntryV2,
+  LlmCallLog,
+  ReadingNote,
+  Status,
+} from "@/shared/api/types";
+import {
+  badKeys,
+  compareCodePoint,
+  fail,
+  getBody,
+  getStore,
+  getUser,
+  invalid,
+  now,
+  publicUser,
+  rejectUnknownQuery,
+  sortedTags,
+  tagsFor,
+  uid,
+  validDate,
+  validLongText,
+  validStatus,
+  validText,
+} from "./store";
 
-type MockUser = { id: string; username: string; password: string };
-type Store = {
-  users: MockUser[];
-  tokens: Record<string, { userId: string; expiresAt: number }>;
-  entries: Record<string, (EntryV1 | EntryV2)[]>;
-  tags: Record<string, Tag[]>;
-  books: { book_id: string; title: string; author: string }[];
-};
-const stores: Record<Version, Store> = {
-  v1: { users: [], tokens: {}, entries: {}, tags: {}, books: [] },
-  v2: { users: [], tokens: {}, entries: {}, tags: {}, books: [] },
-};
-const uid = () => crypto.randomUUID();
-const now = () => new Date().toISOString();
-const compareCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const fail = (status: number, detail: string) =>
-  HttpResponse.json(
-    { detail },
-    { status, headers: status === 401 ? { "WWW-Authenticate": "Bearer" } : undefined },
-  );
-const invalid = (
-  field: string | null,
-  msg: string,
-  location: "body" | "query" = "body",
-  type = "value_error",
-) =>
-  HttpResponse.json(
-    { detail: [{ loc: field ? [location, field] : [location], msg, type }] },
-    { status: 422 },
-  );
-const rejectUnknownQuery = (url: URL, allowed: string[] = []) => {
-  const unsupported = [...url.searchParams.keys()].find((key) => !allowed.includes(key));
-  return unsupported !== undefined
-    ? invalid(unsupported, "不支持的查询参数", "query", "extra_forbidden")
-    : undefined;
-};
-const validText = (v: unknown, max: number): v is string =>
-  typeof v === "string" && [...v.trim()].length > 0 && [...v.trim()].length <= max;
-const validStatus = (value: unknown): value is Status =>
-  value === "want" || value === "reading" || value === "finished";
-const validDate = (value: unknown) =>
-  value === null ||
-  (typeof value === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
-    new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value);
-const badKeys = (body: Record<string, unknown>, allowed: string[]) =>
-  Object.keys(body).some((key) => !allowed.includes(key));
-const getBody = async (request: Request): Promise<Record<string, unknown>> => {
-  try {
-    const body: unknown = await request.json();
-    return body && typeof body === "object" && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : { invalid: true };
-  } catch {
-    return { invalid: true };
+function buildMockReply(question: string, historyCount: number): string {
+  if (historyCount > 0) {
+    return `（Mock 演示 · 已携带 ${historyCount} 条历史上下文）收到你的追问「${question.slice(0, 24)}」。切换到「真实接口」后，将直接连接本地 FastAPI v2 后端与真实大模型进行流式推理并入账。`;
   }
-};
-const publicUser = (u: MockUser) => ({ id: u.id, username: u.username });
-const getStore = (version: string) =>
-  version === "v1" || version === "v2" ? stores[version] : undefined;
-const extractBearerToken = (request: Request) => {
-  const header = request.headers.get("Authorization") ?? "";
-  const match = header.match(/^bearer\s+(.+)$/i);
-  return match ? match[1].trim() : "";
-};
-const getUser = (store: Store, request: Request) => {
-  const token = extractBearerToken(request);
-  return store.users.find(
-    (user) =>
-      user.id === store.tokens[token]?.userId && (store.tokens[token]?.expiresAt ?? 0) > Date.now(),
-  );
-};
-const tagsFor = (store: Store, user: MockUser, entry: EntryV2) => ({
-  ...entry,
-  tags: entry.tags
-    .map((tag) => store.tags[user.id].find((t) => t.tag_id === tag.tag_id))
-    .filter((tag): tag is Tag => !!tag)
-    .sort(
-      (a, b) =>
-        compareCodePoint(a.created_at, b.created_at) || compareCodePoint(a.tag_id, b.tag_id),
-    ),
-});
-const sortedTags = (tags: Tag[]) =>
-  [...tags].sort(
-    (a, b) => compareCodePoint(a.created_at, b.created_at) || compareCodePoint(a.tag_id, b.tag_id),
-  );
+  return `（Mock 演示回复）关于「${question.slice(0, 28)}」，建议先回到读书笔记把核心观点拆成三句自己的话，再对照书架上的相关书目做横向比较。切换到「真实接口」即可体验真实 LLM 流式回复。`;
+}
 
-// State lives only in this browser page; the worker intercepts only the explicit mock path.
 export const handlers = [
   http.all("/__mock/:version/*", async ({ request, params }) => {
     const version = String(params.version);
     const store = getStore(version);
     if (!store) return fail(404, "版本不存在");
-    const path = new URL(request.url).pathname.replace(`/__mock/${version}`, "");
-    const method = request.method;
+
     const url = new URL(request.url);
+    const path = url.pathname.replace(`/__mock/${version}`, "");
+    const method = request.method;
+
+    // 1. 健康检查
     if (path === "/health" && method === "GET") {
       const badQuery = rejectUnknownQuery(url);
       if (badQuery) return badQuery;
       return HttpResponse.json({ status: "ok", version });
     }
+
+    // 2. 注册与登录
     if ((path === "/auth/register" || path === "/auth/login") && method === "POST") {
       const badQuery = rejectUnknownQuery(url);
       if (badQuery) return badQuery;
@@ -113,8 +63,9 @@ export const handlers = [
         typeof body.password !== "string" ||
         [...body.password].length < 8 ||
         [...body.password].length > 128
-      )
+      ) {
         return invalid("username", "用户名或密码格式不正确");
+      }
       const username = body.username.trim();
       const existing = store.users.find((u) => u.username === username);
       if (path.endsWith("register")) {
@@ -123,22 +74,36 @@ export const handlers = [
         store.users.push(user);
         store.entries[user.id] = [];
         store.tags[user.id] = [];
+        store.notes[user.id] = [];
+        store.chatSessions[user.id] = [];
+        store.llmLogs[user.id] = [];
         return HttpResponse.json(publicUser(user), { status: 201 });
       }
-      if (!existing || existing.password !== body.password) return fail(401, "用户名或密码错误");
+      if (!existing || existing.password !== body.password) {
+        return fail(401, "用户名或密码错误");
+      }
       const token = uid();
       store.tokens[token] = { userId: existing.id, expiresAt: Date.now() + 1800_000 };
       return HttpResponse.json({ access_token: token, token_type: "bearer", expires_in: 1800 });
     }
+
+    // 以下全部需要认证
     const user = getUser(store, request);
     if (!user) return fail(401, "登录已失效，请重新登录或注册");
+
     if (path === "/users/me" && method === "GET") {
       const badQuery = rejectUnknownQuery(url);
       if (badQuery) return badQuery;
       return HttpResponse.json(publicUser(user));
     }
+
     const entries = store.entries[user.id];
     const tags = store.tags[user.id];
+    const notes = store.notes[user.id];
+    const sessions = store.chatSessions[user.id];
+    const logs = store.llmLogs[user.id];
+
+    // 3. 书架列表与创建
     if (path === "/entries" && method === "GET") {
       if (version === "v1") {
         const badQuery = rejectUnknownQuery(url);
@@ -150,14 +115,14 @@ export const handlers = [
       const allowed = ["offset", "limit", "q", "status", "tag_id", "sort"];
       const badQuery = rejectUnknownQuery(url, allowed);
       if (badQuery) return badQuery;
-      const offsetRaw = url.searchParams.get("offset"),
-        limitRaw = url.searchParams.get("limit");
-      const offset = Number(offsetRaw ?? 0),
-        limit = Number(limitRaw ?? 20);
-      const q = url.searchParams.get("q"),
-        status = url.searchParams.get("status"),
-        tagId = url.searchParams.get("tag_id"),
-        sort = url.searchParams.get("sort") ?? "created_at_desc";
+      const offsetRaw = url.searchParams.get("offset");
+      const limitRaw = url.searchParams.get("limit");
+      const offset = Number(offsetRaw ?? 0);
+      const limit = Number(limitRaw ?? 20);
+      const q = url.searchParams.get("q");
+      const status = url.searchParams.get("status");
+      const tagId = url.searchParams.get("tag_id");
+      const sort = url.searchParams.get("sort") ?? "created_at_desc";
       if (
         (offsetRaw !== null && !/^[0-9]+$/.test(offsetRaw)) ||
         !Number.isInteger(offset) ||
@@ -178,6 +143,7 @@ export const handlers = [
       if (!["created_at_desc", "created_at_asc"].includes(sort))
         return invalid("sort", "查询参数不正确", "query");
       if (tagId !== null && !tags.some((t) => t.tag_id === tagId)) return fail(404, "标签不存在");
+
       let result = (entries as EntryV2[]).map((e) => tagsFor(store, user, e));
       if (q)
         result = result.filter(
@@ -199,6 +165,7 @@ export const handlers = [
         limit,
       });
     }
+
     if (path === "/entries" && method === "POST") {
       const badQuery = rejectUnknownQuery(url);
       if (badQuery) return badQuery;
@@ -212,8 +179,9 @@ export const handlers = [
         !validText(body.title, 200) ||
         !validText(body.author, 100) ||
         (body.status !== undefined && !validStatus(body.status))
-      )
+      ) {
         return invalid("title", "书名、作者或阅读状态不正确");
+      }
       if (version === "v2") {
         if (
           body.rating !== undefined &&
@@ -235,8 +203,8 @@ export const handlers = [
         )
           return invalid(null, "开始日期不能晚于结束日期");
       }
-      const title = body.title.trim(),
-        author = body.author.trim();
+      const title = body.title.trim();
+      const author = body.author.trim();
       if (entries.some((e) => e.book.title === title && e.book.author === author))
         return fail(409, "该书已在书架中");
       const status = (body.status ?? "want") as Status;
@@ -265,6 +233,8 @@ export const handlers = [
       entries.push(entry);
       return HttpResponse.json(entry, { status: 201 });
     }
+
+    // 4. 个人标签（v2）
     if (version === "v2" && path === "/tags") {
       const badQuery = rejectUnknownQuery(url);
       if (badQuery) return badQuery;
@@ -280,6 +250,7 @@ export const handlers = [
         return HttpResponse.json(tag, { status: 201 });
       }
     }
+
     const tagMatch = path.match(/^\/tags\/([^/]+)$/);
     if (version === "v2" && tagMatch) {
       const badQuery = rejectUnknownQuery(url);
@@ -301,22 +272,24 @@ export const handlers = [
         return HttpResponse.json(tags[index]);
       }
     }
-    const match = path.match(/^\/entries\/([^/]+)(?:\/tags\/([^/]+))?$/);
-    if (match) {
+
+    // 5. 书架记录详情、修改、删除与关联标签
+    const entryMatch = path.match(/^\/entries\/([^/]+)(?:\/tags\/([^/]+))?$/);
+    if (entryMatch) {
       const badQuery = rejectUnknownQuery(url);
       if (badQuery) return badQuery;
-      const index = entries.findIndex((e) => e.entry_id === match[1]);
+      const index = entries.findIndex((e) => e.entry_id === entryMatch[1]);
       if (index < 0) return fail(404, "书架记录不存在");
       const entry = entries[index];
-      if (match[2]) {
+      if (entryMatch[2]) {
         if (version !== "v2") return fail(404, "接口不存在");
         const rawBody = await request.text();
         if (rawBody.trim() !== "")
           return invalid(null, "该接口不接受请求体", "body", "extra_forbidden");
-        const tag = tags.find((t) => t.tag_id === match[2]);
+        const tag = tags.find((t) => t.tag_id === entryMatch[2]);
         if (!tag) return fail(404, "标签不存在");
-        const v2 = entry as EntryV2,
-          position = v2.tags.findIndex((t) => t.tag_id === tag.tag_id);
+        const v2 = entry as EntryV2;
+        const position = v2.tags.findIndex((t) => t.tag_id === tag.tag_id);
         if (method === "PUT") {
           if (position >= 0) return fail(409, "标签已关联");
           v2.tags.push(tag);
@@ -333,14 +306,18 @@ export const handlers = [
         return HttpResponse.json(version === "v2" ? tagsFor(store, user, entry as EntryV2) : entry);
       if (method === "DELETE") {
         entries.splice(index, 1);
+        // 模拟 reading_notes.entry_id ON DELETE SET NULL
+        for (const note of notes) {
+          if (note.entry_id === entry.entry_id) note.entry_id = null;
+        }
         return new HttpResponse(null, { status: 204 });
       }
       if (method === "PATCH") {
-        const body = await getBody(request),
-          allowed =
-            version === "v1"
-              ? ["title", "author", "status"]
-              : ["status", "rating", "started_at", "finished_at"];
+        const body = await getBody(request);
+        const allowed =
+          version === "v1"
+            ? ["title", "author", "status"]
+            : ["status", "rating", "started_at", "finished_at"];
         if (
           badKeys(body, allowed) ||
           ("status" in body && !validStatus(body.status)) ||
@@ -349,8 +326,8 @@ export const handlers = [
         )
           return invalid(null, "提交的字段不正确");
         if (version === "v1") {
-          const title = typeof body.title === "string" ? body.title.trim() : entry.book.title,
-            author = typeof body.author === "string" ? body.author.trim() : entry.book.author;
+          const title = typeof body.title === "string" ? body.title.trim() : entry.book.title;
+          const author = typeof body.author === "string" ? body.author.trim() : entry.book.author;
           if (
             entries.some(
               (e) =>
@@ -380,18 +357,272 @@ export const handlers = [
           return invalid("started_at", "开始日期格式不正确");
         if ("finished_at" in body && !validDate(body.finished_at))
           return invalid("finished_at", "结束日期格式不正确");
-        const started = "started_at" in body ? (body.started_at as string | null) : v2.started_at,
-          finished = "finished_at" in body ? (body.finished_at as string | null) : v2.finished_at;
+        const started = "started_at" in body ? (body.started_at as string | null) : v2.started_at;
+        const finished =
+          "finished_at" in body ? (body.finished_at as string | null) : v2.finished_at;
         if (started && finished && started > finished)
           return invalid(null, "开始日期不能晚于结束日期");
-        const changed = Object.entries(body).some(
-          ([key, value]) => v2[key as keyof EntryV2] !== value,
-        );
+        const changed = Object.entries(body).some(([k, v]) => v2[k as keyof EntryV2] !== v);
         const updated = { ...v2, ...body, updated_at: changed ? now() : v2.updated_at } as EntryV2;
         entries[index] = updated;
         return HttpResponse.json(tagsFor(store, user, updated));
       }
     }
+
+    // 6. 读书笔记（v2）
+    if (version === "v2" && path === "/notes") {
+      if (method === "GET") {
+        const allowed = ["offset", "limit", "q", "entry_id", "sort"];
+        const badQuery = rejectUnknownQuery(url, allowed);
+        if (badQuery) return badQuery;
+        const offset = Number(url.searchParams.get("offset") ?? 0);
+        const limit = Number(url.searchParams.get("limit") ?? 20);
+        const q = url.searchParams.get("q");
+        const entryId = url.searchParams.get("entry_id");
+        const sort = url.searchParams.get("sort") ?? "created_at_desc";
+        if (entryId && !entries.some((e) => e.entry_id === entryId)) {
+          return fail(404, "书架记录不存在");
+        }
+        let result = [...notes];
+        if (entryId) result = result.filter((n) => n.entry_id === entryId);
+        if (q)
+          result = result.filter((n) => n.title.includes(q.trim()) || n.content.includes(q.trim()));
+        result.sort(
+          (a, b) =>
+            (sort === "created_at_asc"
+              ? compareCodePoint(a.created_at, b.created_at)
+              : compareCodePoint(b.created_at, a.created_at)) ||
+            compareCodePoint(a.note_id, b.note_id),
+        );
+        return HttpResponse.json({
+          items: result.slice(offset, offset + limit),
+          total: result.length,
+          offset,
+          limit,
+        });
+      }
+      if (method === "POST") {
+        const badQuery = rejectUnknownQuery(url);
+        if (badQuery) return badQuery;
+        const body = await getBody(request);
+        if (
+          badKeys(body, ["title", "content", "entry_id"]) ||
+          !validText(body.title, 200) ||
+          !validLongText(body.content)
+        ) {
+          return invalid("title", "标题或正文不能为空");
+        }
+        const entryId = (body.entry_id ?? null) as string | null;
+        if (entryId !== null && !entries.some((e) => e.entry_id === entryId)) {
+          return fail(404, "书架记录不存在");
+        }
+        const time = now();
+        const note: ReadingNote = {
+          note_id: uid(),
+          entry_id: entryId,
+          title: body.title.trim(),
+          content: body.content.trim(),
+          created_at: time,
+          updated_at: time,
+        };
+        notes.push(note);
+        return HttpResponse.json(note, { status: 201 });
+      }
+    }
+
+    const noteMatch = path.match(/^\/notes\/([^/]+)$/);
+    if (version === "v2" && noteMatch) {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
+      const index = notes.findIndex((n) => n.note_id === noteMatch[1]);
+      if (index < 0) return fail(404, "笔记不存在");
+      if (method === "GET") return HttpResponse.json(notes[index]);
+      if (method === "DELETE") {
+        notes.splice(index, 1);
+        return new HttpResponse(null, { status: 204 });
+      }
+      if (method === "PATCH") {
+        const body = await getBody(request);
+        if (
+          badKeys(body, ["title", "content", "entry_id"]) ||
+          ("title" in body && !validText(body.title, 200)) ||
+          ("content" in body && !validLongText(body.content))
+        ) {
+          return invalid("title", "笔记字段格式不正确");
+        }
+        if ("entry_id" in body && body.entry_id !== null) {
+          if (!entries.some((e) => e.entry_id === body.entry_id)) {
+            return fail(404, "书架记录不存在");
+          }
+        }
+        const current = notes[index];
+        const next: ReadingNote = {
+          ...current,
+          title: typeof body.title === "string" ? body.title.trim() : current.title,
+          content: typeof body.content === "string" ? body.content.trim() : current.content,
+          entry_id: "entry_id" in body ? (body.entry_id as string | null) : current.entry_id,
+        };
+        const changed =
+          next.title !== current.title ||
+          next.content !== current.content ||
+          next.entry_id !== current.entry_id;
+        if (changed) next.updated_at = now();
+        notes[index] = next;
+        return HttpResponse.json(next);
+      }
+    }
+
+    // 7. 聊天会话（v2）
+    if (version === "v2" && path === "/chat/sessions") {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
+      if (method === "GET") {
+        const sorted = [...sessions].sort(
+          (a, b) =>
+            compareCodePoint(b.updated_at, a.updated_at) ||
+            compareCodePoint(a.session_id, b.session_id),
+        );
+        return HttpResponse.json({ items: sorted });
+      }
+      if (method === "POST") {
+        const body = await getBody(request);
+        if (badKeys(body, ["title"])) return invalid("title", "不支持的字段");
+        if (body.title !== undefined && body.title !== null && !validText(body.title, 200)) {
+          return invalid("title", "会话标题为 1～200 个字符");
+        }
+        const time = now();
+        const session: ChatSession = {
+          session_id: uid(),
+          title: typeof body.title === "string" ? body.title.trim() : "新对话",
+          created_at: time,
+          updated_at: time,
+        };
+        sessions.push(session);
+        store.chatMessages[session.session_id] = [];
+        return HttpResponse.json(session, { status: 201 });
+      }
+    }
+
+    const chatMsgMatch = path.match(/^\/chat\/sessions\/([^/]+)\/messages(\/stream)?$/);
+    if (version === "v2" && chatMsgMatch) {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
+      const sessionId = chatMsgMatch[1];
+      const isStream = Boolean(chatMsgMatch[2]);
+      const session = sessions.find((s) => s.session_id === sessionId);
+      if (!session) return fail(404, "会话不存在");
+      const history = store.chatMessages[sessionId] ?? [];
+
+      if (method === "GET" && !isStream) {
+        return HttpResponse.json({ items: [...history].sort((a, b) => a.seq - b.seq) });
+      }
+
+      if (method === "POST") {
+        const body = await getBody(request);
+        if (badKeys(body, ["content"]) || !validLongText(body.content)) {
+          return invalid("content", "请输入对话内容");
+        }
+        const question = body.content.trim();
+        const lastSeq = history.length ? history[history.length - 1].seq : 0;
+        const replyText = buildMockReply(question, history.length);
+        const promptTokens = 24 + history.length * 18 + Math.ceil(question.length * 1.1);
+        const completionTokens = Math.ceil(replyText.length * 1.1);
+
+        const persistTurn = (latencyMs: number) => {
+          const ts = now();
+          const userMessage: ChatMessage = {
+            message_id: uid(),
+            session_id: sessionId,
+            seq: lastSeq + 1,
+            role: "user",
+            content: question,
+            created_at: ts,
+          };
+          const assistantMessage: ChatMessage = {
+            message_id: uid(),
+            session_id: sessionId,
+            seq: lastSeq + 2,
+            role: "assistant",
+            content: replyText,
+            created_at: ts,
+          };
+          history.push(userMessage, assistantMessage);
+          store.chatMessages[sessionId] = history;
+          session.updated_at = ts;
+          const log: LlmCallLog = {
+            log_id: uid(),
+            session_id: sessionId,
+            assistant_message_id: assistantMessage.message_id,
+            req_model: "mock/memory-assistant",
+            res_model: "mock/memory-assistant-v1",
+            status: "ok",
+            finish_reason: "stop",
+            prompt_tokens: promptTokens,
+            completion_tokens: completionTokens,
+            latency_ms: latencyMs,
+            error_message: null,
+            created_at: ts,
+          };
+          logs.push(log);
+          return { userMessage, assistantMessage };
+        };
+
+        if (!isStream) {
+          const { userMessage, assistantMessage } = persistTurn(320);
+          return HttpResponse.json(
+            { user_message: userMessage, assistant_message: assistantMessage },
+            { status: 201 },
+          );
+        }
+
+        // 真实模拟 SSE 分片吐字
+        const encoder = new TextEncoder();
+        const started = performance.now();
+        const stream = new ReadableStream({
+          async start(controller) {
+            const chunks = replyText.match(/.{1,4}/gu) ?? [replyText];
+            for (const piece of chunks) {
+              await new Promise((resolve) => setTimeout(resolve, 25));
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ type: "delta", content: piece })}\n\n`),
+              );
+            }
+            const { userMessage, assistantMessage } = persistTurn(
+              Math.max(50, Math.round(performance.now() - started)),
+            );
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({
+                  type: "done",
+                  user_message_id: userMessage.message_id,
+                  assistant_message_id: assistantMessage.message_id,
+                })}\n\n`,
+              ),
+            );
+            controller.close();
+          },
+        });
+        return new HttpResponse(stream, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache",
+          },
+        });
+      }
+    }
+
+    // 8. LLM 调用账本（v2）
+    if (version === "v2" && path === "/llm-logs" && method === "GET") {
+      const badQuery = rejectUnknownQuery(url);
+      if (badQuery) return badQuery;
+      const sorted = [...logs].sort(
+        (a, b) =>
+          compareCodePoint(b.created_at, a.created_at) || compareCodePoint(a.log_id, b.log_id),
+      );
+      return HttpResponse.json({ items: sorted });
+    }
+
     return fail(404, "接口不存在");
   }),
 ];

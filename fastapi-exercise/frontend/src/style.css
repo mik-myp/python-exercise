@@ -1,3 +1,157 @@
-/* Keep Ant Design above Tailwind's reset; layout utilities remain opt-in. */
-@layer theme, base, antd, components, utilities;
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans:
+    "Geist Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  --font-heading: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-folio: var(--folio);
+  --color-folio-foreground: var(--folio-foreground);
+  --color-folio-muted: var(--folio-muted);
+  --color-folio-border: var(--folio-border);
+
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-pine-soft: var(--pine-soft);
+  --color-slate-soft: var(--slate-soft);
+  --color-danger-soft: var(--danger-soft);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.85);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.75);
+}
+
+:root {
+  /* 静默书斋 · Quiet Archival Study (Light) */
+  --background: #faf9f6;
+  --foreground: #1c2421;
+  --card: #ffffff;
+  --card-foreground: #1c2421;
+  --popover: #ffffff;
+  --popover-foreground: #1c2421;
+  --primary: #1f5e4b;
+  --primary-foreground: #f6faf8;
+  --secondary: #f1efe9;
+  --secondary-foreground: #24302c;
+  --muted: #f2f0ea;
+  --muted-foreground: #5b6560;
+  --accent: #eaf2ee;
+  --accent-foreground: #164839;
+  --destructive: #b9382c;
+  --border: #e5e2d9;
+  --input: #dcd8cd;
+  --ring: #1f5e4b;
+
+  --sidebar: #f3f1eb;
+  --sidebar-foreground: #1c2421;
+  --sidebar-primary: #1f5e4b;
+  --sidebar-primary-foreground: #f6faf8;
+  --sidebar-accent: #e7ece8;
+  --sidebar-accent-foreground: #154537;
+  --sidebar-border: #e4e1d7;
+  --sidebar-ring: #1f5e4b;
+
+  --folio: #173a2f;
+  --folio-foreground: #f3f5f1;
+  --folio-muted: #a6bdb4;
+  --folio-border: rgba(243, 245, 241, 0.14);
+
+  --brass: #b87d2a;
+  --brass-soft: #fbf4e7;
+  --pine-soft: #e8f3ee;
+  --slate-soft: #eef1f4;
+  --danger-soft: #fbeeed;
+
+  --radius: 0.45rem;
+}
+
+.dark {
+  /* 静默书斋 · Evening Study Lamp (Dark) */
+  --background: #131816;
+  --foreground: #eff1ec;
+  --card: #1a211e;
+  --card-foreground: #eff1ec;
+  --popover: #1d2522;
+  --popover-foreground: #eff1ec;
+  --primary: #4ca989;
+  --primary-foreground: #0d1915;
+  --secondary: #222b27;
+  --secondary-foreground: #e4e8e2;
+  --muted: #1f2824;
+  --muted-foreground: #96a39c;
+  --accent: #20322b;
+  --accent-foreground: #d7ede4;
+  --destructive: #e06154;
+  --border: #28322e;
+  --input: #33403b;
+  --ring: #4ca989;
+
+  --sidebar: #161c1a;
+  --sidebar-foreground: #eff1ec;
+  --sidebar-primary: #4ca989;
+  --sidebar-primary-foreground: #0d1915;
+  --sidebar-accent: #1f2f28;
+  --sidebar-accent-foreground: #d7ede4;
+  --sidebar-border: #252f2b;
+  --sidebar-ring: #4ca989;
+
+  --folio: #0e1e18;
+  --folio-foreground: #edf2ee;
+  --folio-muted: #8ea99f;
+  --folio-border: rgba(237, 242, 238, 0.12);
+
+  --brass: #d8a24a;
+  --brass-soft: #2e2415;
+  --pine-soft: #172d25;
+  --slate-soft: #1e262c;
+  --danger-soft: #311d1b;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

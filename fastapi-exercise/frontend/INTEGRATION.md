@@ -1,6 +1,6 @@
 # 前端集成与版本切换
 
-最近更新：2026-11-17
+最近更新：2026-12-07
 
 ## 1. 版本与接口边界
 
@@ -15,24 +15,24 @@
 
 | 部分 | 选型 | 用途 |
 |---|---|---|
-| 构建与工具链 | [Vite+](https://viteplus.dev/) | 项目构建、开发、格式与 lint 等工具入口 |
-| 组件与图标 | [Ant Design](https://ant.design/) + Ant Design Icons | 优先使用组件库的布局、表单、数据展示、弹窗与反馈组件 |
-| 样式 | [Tailwind CSS](https://tailwindcss.com/) | 布局、间距和响应式样式 |
-| 界面与语言 | [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) | 构建界面、约束 v1/v2 请求与响应类型 |
+| 构建与工具链 | [Vite+](https://viteplus.dev/) | 项目构建、开发、格式与 lint 统一入口（`vp check` / `vp build`） |
+| 组件与图标 | [shadcn/ui](https://ui.shadcn.com/)（Base UI `@base-ui/react`）+ [Lucide](https://lucide.dev/) | 可控源码的无样式可访问原语与树摇图标；弹窗、抽屉、选择器、Toast 统一收口在 `src/components/ui/` |
+| 样式 | [Tailwind CSS v4](https://tailwindcss.com/) | 通过 `src/style.css` 的 `@theme inline` 定义「静默书斋」浅/暗双色 Token 与排版 |
+| 界面与语言 | [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) | 构建界面、严格约束 v1/v2 与 Stage 2 契约类型 |
 | 包管理 | [pnpm](https://pnpm.io/) | 管理依赖；配合 Vite+ 使用 |
-| 路由 | [React Router](https://reactrouter.com/) | 登录、书架、详情等页面导航 |
-| HTTP 请求 | [Axios](https://axios-http.com/) | 请求地址、Bearer token、错误及请求取消 |
-| 服务端数据 | [TanStack Query](https://tanstack.com/query/latest) | 管理书架和标签的加载、缓存与刷新 |
-| 客户端状态 | React Context + Hooks | 管理当前版本、数据来源和登录状态 |
-| 表单 | Ant Design Form | 注册、登录、书本和标签表单 |
-| 接口模拟 | [MSW](https://mswjs.io/) | 本地模拟 v1/v2 接口 |
+| 路由 | [React Router v7](https://reactrouter.com/) | 书架、读书笔记、AI 阅读助手、调用账本页面导航与按页懒加载 |
+| HTTP 与流式 | 统一封装的 `fetch` + `ReadableStream` SSE 客户端 | 同时处理 JSON CRUD、204、422 数组解析、`AbortSignal` 与 Stage 2 `POST` SSE 流式响应 |
+| 服务端数据 | [TanStack Query](https://tanstack.com/query/latest) | 管理书架、标签、笔记、会话与调用账本的加载、缓存隔离与刷新 |
+| 客户端状态 | [Zustand](https://zustand.docs.pmnd.rs/) | 管理 `v1/v2 × mock/real` 四象限会话、401 失效回调与明暗主题（无 `window` 字符串事件） |
+| 表单与校验 | [React Hook Form](https://react-hook-form.com/) + [Zod](https://zod.dev/) | 声明式校验并映射 FastAPI 422 `detail[].loc` 错误；日期使用原生 ISO 输入 |
+| 接口模拟 | [MSW v2](https://mswjs.io/) | 本地模拟 v1/v2 全部接口（含 `text/event-stream` 流式分片） |
 | Node.js | [Node.js 26 LTS](https://nodejs.org/en/about/previous-releases) | 开发运行环境 |
 
 具体依赖版本以 `package.json` 和 `pnpm-lock.yaml` 为准；运行环境与启动步骤见[README](README.md)。
 
-优先组合 Ant Design 组件；Tailwind CSS 用于页面布局、间距与响应式，避免用全局选择器覆盖组件内部结构。主题集中在 `src/theme.ts`，通过 `ConfigProvider` 的 Design Token 配置；样式层按 [Ant Design 官方兼容说明](https://ant.design/docs/react/compatible-style-cn)配置，主题调整遵循[官方主题文档](https://ant.design/docs/react/customize-theme-cn)。仅在组件库无法满足需求时单独封装。当前不单独引入 Zustand、Redux 或 React Hook Form。
+样式 token 集中在 `src/style.css`（浅色纸白与夜间书灯双色模式），组件优先组合 `src/components/ui/` 下的 Base UI shadcn 原语。后续进入 Stage 2 Step 7（Tool Calling）或 Stage 3～4（RAG 来源引用与 Agent 审批卡片）时，可在现有 `fetch` SSE 客户端之上评估按需接入 `@assistant-ui/react` 原语（通过 `ExternalStoreRuntime` 对接），避免过早引入重型聊天状态层。
 
-TanStack Query 的缓存键必须区分 `v1/v2`、`mock/real` 和相关用户身份；切换及退出时正确处理对应缓存，避免跨用户或跨版本展示。请求取消使用查询函数提供的 `AbortSignal` 并传给 Axios；完成切换后仍须防止过期响应覆盖当前界面。TanStack Query 的查询重试应结合错误类型配置：认证与输入错误不能盲目重试；登录、创建和删除等写操作不要配置无条件自动重试。参见[查询取消](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation)、[默认行为](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults)与 [Axios 取消](https://axios-http.com/docs/cancellation)。
+TanStack Query 的缓存键必须区分 `v1/v2`、`mock/real` 和相关用户身份；切换及退出时正确处理对应缓存，避免跨用户或跨版本展示。请求取消使用查询函数提供的 `AbortSignal` 并透传给 `fetch`；完成切换后仍须通过 `epoch` 防止过期响应覆盖当前界面。TanStack Query 的查询重试结合 `ApiError.status` 配置：4xx 认证与输入错误不重试；写操作不配置自动重试。
 
 ## 2. 两个独立维度：版本与数据来源
 
@@ -65,6 +65,9 @@ v2: http://127.0.0.1:8002/api/v2
 | 标签创建、列表、重命名、删除与关联 | 不展示或明确提示该版不提供 | 支持全部接口 |
 | 搜索、状态筛选 | 对已加载的 v1 全量列表本地处理 | 发送 v2 服务端查询参数 |
 | 标签筛选、分页、服务器排序 | 不提供 | 支持 |
+| 读书笔记 CRUD、书架关联与搜索 | 不提供 | 支持（`/notes`） |
+| AI 阅读助手（多轮落库 + SSE 流式） | 不提供 | 支持（`/chat`，可切换 SSE 流式或同步落库） |
+| LLM 调用账本流水 | 不提供 | 支持（`/logs`） |
 
 切换版本后显示新版本的账号、书架、筛选条件和加载/错误状态；不把上一个版本的书本列表残留在当前页面。不同版使用相同用户名时也不意味着是同一个账号；数据不自动复制。
 

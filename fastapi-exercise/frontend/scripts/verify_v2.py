@@ -92,7 +92,7 @@ def services(output):
                     ),
                     {"schema": schema},
                 )
-                == 6
+                >= 10
             )
         commands = [
             (
@@ -204,9 +204,11 @@ def button_name(label):
 
 
 def choose(page, control, option):
-    """打开当前可见的 Ant Design 选择器并选择选项。"""
+    """打开当前可见的 Base UI 选择器并选择选项。"""
     control.click()
-    page.locator(".ant-select-dropdown:visible").get_by_text(option, exact=True).click()
+    page.locator('[data-slot="select-content"]').get_by_role(
+        "option", name=option, exact=True
+    ).click()
 
 
 def sign_in(page, username, password):
@@ -275,6 +277,7 @@ def verify_browser(output, isolated_engine):
             page.goto(FRONT_URL)
             page.wait_for_load_state("networkidle")
             expect(page.get_by_text("已连接", exact=True)).to_be_visible()
+            page.screenshot(path=str(output / "v2-auth-desktop.png"), full_page=True)
             page.get_by_text("v2 数据库版", exact=True).click()
             page.get_by_text("真实接口", exact=True).click()
             page.wait_for_load_state("networkidle")
@@ -345,14 +348,9 @@ def verify_browser(output, isolated_engine):
             expect(edit).not_to_be_visible()
             expect(drawer.get_by_text("2026-11-02", exact=True)).to_be_visible()
             drawer.get_by_role("button", name=button_name("编辑"), exact=False).click()
-            edit.get_by_label("评分", exact=True).locator(
-                "xpath=ancestor::div[contains(@class,'ant-select')] [1]"
-            ).hover()
-            edit.locator(".ant-select-clear").click()
+            choose(page, edit.get_by_label("评分", exact=True), "暂不评分")
             for label in ("开始日期", "结束日期"):
-                picker = edit.get_by_label(label, exact=True).locator("..")
-                picker.hover()
-                picker.get_by_role("button", name="清除", exact=True).click()
+                edit.get_by_role("button", name=f"清除{label}", exact=True).click()
             with page.expect_response(
                 lambda r: r.request.method == "PATCH" and "/entries/" in r.url
             ) as cleared:
@@ -366,7 +364,7 @@ def verify_browser(output, isolated_engine):
             }
             expect(edit).not_to_be_visible()
             expect(drawer.get_by_text("未评分", exact=True)).to_be_visible()
-            drawer.locator("button.ant-drawer-close").click()
+            drawer.get_by_role("button", name="关闭", exact=True).click()
             expect(drawer).not_to_be_visible()
 
             # 3. 标签创建、重命名、关联、解除、删除，含 204 空响应。
@@ -386,17 +384,15 @@ def verify_browser(output, isolated_engine):
             ).click()
             choose(page, drawer.get_by_label("关联标签", exact=True), "已重命名标签")
             expect(
-                drawer.locator(".ant-tag").filter(has_text="已重命名标签")
+                drawer.locator('[data-tag-name="已重命名标签"]')
             ).to_be_visible()
-            drawer.locator(".ant-tag").filter(has_text="已重命名标签").locator(
-                ".ant-tag-close-icon"
-            ).click()
+            drawer.get_by_role("button", name="移除标签已重命名标签", exact=True).click()
             expect(drawer.get_by_text("还没有关联标签", exact=True)).to_be_visible()
             choose(page, drawer.get_by_label("关联标签", exact=True), "已重命名标签")
             expect(
-                drawer.locator(".ant-tag").filter(has_text="已重命名标签")
+                drawer.locator('[data-tag-name="已重命名标签"]')
             ).to_be_visible()
-            drawer.locator("button.ant-drawer-close").click()
+            drawer.get_by_role("button", name="关闭", exact=True).click()
             expect(drawer).not_to_be_visible()
 
             # 4. 用真实 API 准备额外样本，再通过 UI 翻页和组合筛选。
@@ -411,13 +407,15 @@ def verify_browser(output, isolated_engine):
                     },
                 )
                 assert seeded.status == 201
-            page.get_by_label("排序方式").click()
-            page.locator(".ant-select-dropdown:visible").get_by_text(
-                "最早添加", exact=True
-            ).click()
-            expect(page.get_by_text("共 9 本", exact=True)).to_be_visible()
+            choose(page, page.get_by_label("排序方式"), "最早添加")
+            expect(
+                page.get_by_role("navigation", name="书架分页").get_by_text(
+                    "共 9 本", exact=True
+                )
+            ).to_be_visible()
+            page.screenshot(path=str(output / "v2-real-desktop.png"), full_page=True)
             page.get_by_title("2", exact=True).click()
-            expect(page.locator(".ant-card-actions button")).to_have_count(1)
+            expect(page.locator("[data-book-card]")).to_have_count(1)
             search = page.get_by_label("搜索书名或作者")
             search.fill("%_SQL")
             search.press("Enter")
@@ -437,12 +435,11 @@ def verify_browser(output, isolated_engine):
                     exact=False,
                 )
             ).to_be_visible()
-            page.screenshot(path=str(output / "v2-real-desktop.png"), full_page=True)
             page.get_by_role(
                 "button", name=button_name("管理标签"), exact=False
             ).click()
             manager.get_by_role("button", name=button_name("删除已重命名标签")).click()
-            page.get_by_role("tooltip").get_by_role(
+            page.get_by_role("alertdialog").get_by_role(
                 "button", name=button_name("删除"), exact=False
             ).click()
             expect(
@@ -454,7 +451,7 @@ def verify_browser(output, isolated_engine):
             ).click()
             expect(drawer.get_by_text("还没有关联标签", exact=True)).to_be_visible()
             drawer.get_by_role("button", name=button_name("删除"), exact=False).click()
-            page.get_by_role("tooltip").get_by_role(
+            page.get_by_role("alertdialog").get_by_role(
                 "button", name=button_name("删除"), exact=False
             ).click()
             expect(drawer).not_to_be_visible()
@@ -462,6 +459,39 @@ def verify_browser(output, isolated_engine):
             page.get_by_role(
                 "button", name=button_name("清除筛选"), exact=False
             ).click()
+
+            # 4.5 验证 v2 新增工作区（双栏手稿台新建笔记、无框伴读台建会话、精算流水簿可读）。
+            page.get_by_role("link", name="读书笔记", exact=True).click()
+            expect(page.get_by_role("heading", name="读书笔记", exact=True)).to_be_visible()
+            page.get_by_role("button", name=button_name("新建笔记"), exact=False).first.click()
+            page.get_by_label("标题", exact=True).fill("联调书摘")
+            page.get_by_label("正文与书摘", exact=True).fill("这是一段真实接口联调读书笔记。")
+            with page.expect_response(
+                lambda r: r.url == f"{API}/notes" and r.request.method == "POST"
+            ) as created_note:
+                page.get_by_role("button", name=button_name("保存"), exact=False).click()
+            assert created_note.value.status == 201
+            expect(page.get_by_role("heading", name="联调书摘", exact=True)).to_be_visible()
+            page.screenshot(path=str(output / "v2-notes-desktop.png"), full_page=True)
+
+            page.get_by_role("link", name="AI 阅读助手", exact=True).click()
+            expect(page.get_by_role("heading", name="AI 阅读助手", exact=True)).to_be_visible()
+            page.get_by_label("新会话标题", exact=True).fill("联调测试会话")
+            with page.expect_response(
+                lambda r: r.url == f"{API}/chat/sessions" and r.request.method == "POST"
+            ) as created_chat:
+                page.get_by_role("button", name="新建会话", exact=True).click()
+            assert created_chat.value.status == 201
+            expect(page.get_by_text("联调测试会话", exact=True).first).to_be_visible()
+            page.screenshot(path=str(output / "v2-chat-desktop.png"), full_page=True)
+
+            page.get_by_role("link", name="调用账本", exact=True).click()
+            expect(page.get_by_role("heading", name="调用账本", exact=True)).to_be_visible()
+            expect(page.get_by_text("还没有模型调用记录", exact=True)).to_be_visible()
+            page.screenshot(path=str(output / "v2-logs-desktop.png"), full_page=True)
+
+            page.get_by_role("link", name="我的书架", exact=True).click()
+            expect(page.get_by_role("heading", name="我的书架", exact=True)).to_be_visible()
 
             # 5. 四种会话独立保存；退出、刷新不会误用另一数据源的令牌。
             page.get_by_text("Mock 演示", exact=True).click()
@@ -500,14 +530,23 @@ def verify_browser(output, isolated_engine):
             )
             page.get_by_text("v2 数据库版", exact=True).click()
             page.get_by_text("真实接口", exact=True).click()
-            expect(page.get_by_text(f"你好，{username}", exact=True)).to_be_visible()
+            expect(page.get_by_text(username, exact=True)).to_be_visible()
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_load_state("networkidle")
             assert page.evaluate(
                 "document.documentElement.scrollWidth <= window.innerWidth"
             )
             page.screenshot(path=str(output / "v2-real-mobile.png"), full_page=True)
-            page.get_by_role("button", name=button_name("退出当前账号")).click()
+            # 移动端可正常打开抽屉导航菜单，随后恢复桌面视口继续验证退出与 401
+            page.get_by_role("button", name="打开导航菜单", exact=True).click()
+            mobile_sheet = page.get_by_role("dialog", name="书斋导航与环境设置")
+            expect(mobile_sheet).to_be_visible()
+            mobile_sheet.get_by_role("button", name="关闭", exact=True).click()
+            expect(mobile_sheet).not_to_be_visible()
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.get_by_role("complementary", name="书斋侧边栏").get_by_role(
+                "button", name=button_name("退出当前账号")
+            ).click()
             expect(
                 page.get_by_role("button", name=button_name("登录书架"), exact=False)
             ).to_be_visible()
@@ -519,14 +558,20 @@ def verify_browser(output, isolated_engine):
             sign_in(page, username, password)
 
             # 6. 在已确认的临时 schema 删除本次用户，让下一条真实请求返回 401。
-            expect(page.locator(".ant-card-actions button")).to_have_count(8)
+            expect(page.locator("[data-book-card]")).to_have_count(8)
             with isolated_engine.begin() as connection:
                 user_id = connection.scalar(
                     text("SELECT id FROM users WHERE username = :username"),
                     {"username": username},
                 )
                 assert user_id is not None
-                for table in ("bookshelf_entries", "tags"):
+                for table in (
+                    "llm_call_logs",
+                    "chat_sessions",
+                    "reading_notes",
+                    "bookshelf_entries",
+                    "tags",
+                ):
                     connection.execute(
                         text(f'DELETE FROM "{table}" WHERE user_id = :id'),
                         {"id": user_id},
@@ -534,7 +579,7 @@ def verify_browser(output, isolated_engine):
                 connection.execute(
                     text("DELETE FROM users WHERE id = :id"), {"id": user_id}
                 )
-            page.locator(".ant-card-actions button").first.click()
+            page.locator("[data-book-card] button").first.click()
             expect(
                 page.get_by_text("登录已失效，请重新登录。", exact=True)
             ).to_be_visible()

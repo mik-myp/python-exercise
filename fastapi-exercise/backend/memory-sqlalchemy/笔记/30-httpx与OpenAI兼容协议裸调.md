@@ -1,6 +1,6 @@
 # Memory v2 · 30：`httpx` 与 OpenAI-compatible 协议裸调
 
-最近更新：2026-12-03
+最近更新：2026-12-07
 
 搞清了 Token、自回归生成、上下文窗口和采样参数的底层机制后，现在正式动手发出第一条调模型请求。先不急着安装 `openai` 官方 SDK，也不急着改数据库和路由。
 
@@ -141,9 +141,11 @@
 
 ---
 
-## 5. 最小可运行脚本（`practice/01_llm_raw_http.py`）
+## 5. 最小可运行脚本（[practice/01_llm_raw_http.py](../practice/01_llm_raw_http.py)）
 
-先用一段独立脚本把 `GET /models` 和 `POST /chat/completions` 跑通，不碰数据库和 FastAPI：
+先用一段独立脚本把 `GET /models` 和 `POST /chat/completions` 跑通，不碰数据库和 FastAPI。
+
+> **演进提示**：下面保留的是本步独立运行版（脚本顶部自己调用 `load_dotenv`）。到[笔记 32](32-openai官方SDK对照与异常类型边界.md)完成 3 个练习脚本后，我们把共用的 `.env` 读取抽到了 [practice/config.py](../practice/config.py)，因此磁盘上最新的 `01_llm_raw_http.py` 顶部已精简为 `from config import API_KEY, BASE_URL, MODEL`。
 
 ```python
 """用 httpx 裸调 OpenAI-compatible HTTP 接口，观察原始请求与响应。"""

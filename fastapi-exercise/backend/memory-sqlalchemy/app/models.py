@@ -164,3 +164,109 @@ class ReadingNote(Base):
         CheckConstraint("char_length(title) >= 1", name="title_not_empty"),
         CheckConstraint("char_length(content) >= 1", name="content_not_empty"),
     )
+
+
+class ChatSession(Base):
+    """聊天会话表：归属单个用户，保存会话标题与活跃时间。"""
+
+    __tablename__ = "chat_sessions"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(
+        String(200), nullable=False, server_default="新对话"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    __table_args__ = (
+        CheckConstraint("char_length(title) >= 1", name="title_not_empty"),
+    )
+
+
+class ChatMessage(Base):
+    """聊天消息表：按会话内 seq 顺序保存每条对话记录，删会话时级联清理。"""
+
+    __tablename__ = "chat_messages"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    session_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False
+    )
+    # 用于防止同一次请求里两条消息的顺序不乱：
+    # 1. PostgreSQL 里的 now()（即 func.now()）返回的是当前事务的开始时间，而不是语句执行瞬间的时间
+    # 2. 如果你在同一个事务里先后插入一条 user 消息和一条 assistant 消息，它们的 created_at 会一模一样，
+    #    查询排序时数据库不保证谁在前谁在后，刷新页面可能出现“AI 回复跑到提问前面”的怪事
+    # 3. 最省心的办法是给 chat_messages 加一个 seq（整数字段，同一会话里 1、2、3 递增），再加 UniqueConstraint("session_id", "seq") 防止撞号
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    __table_args__ = (
+        CheckConstraint("seq >= 1", name="seq_positive"),
+        CheckConstraint("char_length(content) >= 1", name="content_not_empty"),
+        CheckConstraint(
+            "role IN ('system', 'user', 'assistant', 'tool')", name="role_valid"
+        ),
+        UniqueConstraint("session_id", "seq"),
+    )
+
+
+class LlmCallLog(Base):
+    """LLM 调用流水账本表：记录每次真实模型调用的耗时、token 与成败，删会话不删账单。"""
+
+    __tablename__ = "llm_call_logs"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    # 归属用户始终非空，确保按用户统计调用量与配额时数据不丢失
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=False
+    )
+    # 关联会话与助手消息均可空且 SET NULL：支持非会话场景与失败留底，删会话级联删消息时不伤账本
+    session_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("chat_sessions.id", ondelete="SET NULL")
+    )
+    assistant_message_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("chat_messages.id", ondelete="SET NULL")
+    )
+    # 区分请求模型（如网关路由组 auto/...）与实际响应模型（失败时为空）
+    req_model: Mapped[str] = mapped_column(String(100), nullable=False)
+    res_model: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    # 停止原因与 token 消耗在拿不到完整响应时允许留空
+    finish_reason: Mapped[str | None] = mapped_column(String(32))
+    prompt_tokens: Mapped[int | None] = mapped_column(Integer)
+    completion_tokens: Mapped[int | None] = mapped_column(Integer)
+    # 整次调用耗时（毫秒），无论成功或超时失败都能计算出来
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("char_length(req_model) >= 1", name="req_model_not_empty"),
+        CheckConstraint("status IN ('ok', 'error')", name="status_valid"),
+        CheckConstraint(
+            "prompt_tokens IS NULL OR prompt_tokens >= 0", name="prompt_tokens_valid"
+        ),
+        CheckConstraint(
+            "completion_tokens IS NULL OR completion_tokens >= 0",
+            name="completion_tokens_valid",
+        ),
+        # 约束语义为耗时非负（沿用首版迁移中的约束名，不触发重建约束）
+        CheckConstraint("latency_ms >= 0", name="latency_ms_not_empty"),
+    )

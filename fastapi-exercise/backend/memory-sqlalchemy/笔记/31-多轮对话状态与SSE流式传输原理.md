@@ -1,6 +1,6 @@
 # Memory v2 · 31：多轮对话状态与 SSE 流式传输原理
 
-最近更新：2026-12-03
+最近更新：2026-12-07
 
 上一篇已经跑通单轮非流式请求，但真实聊天应用马上会遇到两个绕不开的问题：怎么让模型“记住”刚才聊过什么，以及怎么让回答像打字机一样逐字蹦出来，而不是盯着空白干等十几秒？
 
@@ -18,7 +18,7 @@ LLM HTTP 接口本身不存会话状态。所谓“多轮记忆”，其实是�
 
 如果第 2 轮忘记把 `user_1` 和 `assistant_1` 拼回去，模型就会彻底失忆。
 
-> **多轮对话的隐性账单规律**：每多聊一轮，前面所有旧对话都要再当一次 `prompt_tokens` 重发一遍。聊 10 轮的总输入消耗不是 10 倍，而是近似 $1+2+\dots+10$ 的**平方级累加**。这也是为什么前缀缓存（Prompt Caching）和后续的上下文裁剪如此重要。
+> **多轮对话的隐性账单规律**：每多聊一轮，前面所有旧对话都要再当一次 `prompt_tokens` 重发一遍。聊 10 轮的总输入消耗不是 10 倍，而是近似 `1 + 2 + ... + 10` 的**平方级累加**。这也是为什么前缀缓存（Prompt Caching）和后续的上下文裁剪如此重要。
 
 ---
 
@@ -105,7 +105,9 @@ with client.stream("POST", f"{BASE_URL}/chat/completions", json=payload) as resp
 
 ## 5. 最终版脚本（[practice/02_llm_stream_sse.py](../practice/02_llm_stream_sse.py)）
 
-演进到最终的终端多轮交互版本，既能看到实时流式输出与上下文记忆，也能测量每轮的 **TTFT（首字延迟）**、**总耗时** 与 **Token 累加**，并在单轮请求失败时用 `messages.pop()` 保护对话配对：
+演进到最终的终端多轮交互版本，既能看到实时流式输出与上下文记忆，也能测量每轮的 **TTFT（首字延迟）**、**总耗时** 与 **Token 累加**，并在单轮请求失败时用 `messages.pop()` 保护对话配对。
+
+> **演进提示**：下面保留本步独立脚本写法；到[笔记 32](32-openai官方SDK对照与异常类型边界.md)抽离 [practice/config.py](../practice/config.py) 后，磁盘上最新的 `02_llm_stream_sse.py` 已改为 `from config import API_KEY, BASE_URL, MODEL`。
 
 ```python
 """用 httpx 裸读 OpenAI-compatible 流式 SSE，实现终端多轮对话并记录 TTFT 与 token。"""

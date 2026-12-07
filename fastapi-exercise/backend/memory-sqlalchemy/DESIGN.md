@@ -1,18 +1,26 @@
-# 04 · v2 数据库版接口与模型设计
+# Memory v2 · 领域模型与接口设计
 
-状态：**已确认的目标设计**；实际实现进度见[学习背景](../../../学习背景.md)
+状态：**持续演进设计（Stage 1～Stage 2 上半场已落地，后续按路线增量生长）**；真实进度见[学习背景](../../../学习背景.md)
 
-最近更新：2026-11-23
+最近更新：2026-12-07
 
-配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`。本设计以 v1 的业务经验为基础扩展，不要求数据库版复用或修改 v1 的内部代码。
+配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`，与 v1（[memory/DESIGN.md](../memory/DESIGN.md)）在数据库、配置与 JWT 密钥上完全隔离。
+
+> **编写口径**：已落地模块（当前 9 张表与 26 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 2 下半场～Stage 4）只在第 8 节划定演进边界，不提前画死未实现阶段的字段细节。
+
+---
 
 ## 1. 目标与业务范围
 
-用户可以拥有个人书架、阅读状态、评分、阅读日期和个人标签。同一本共享书目可以出现在多个用户的书架中，但每个人的阅读记录、评分和标签各自独立。使用 PostgreSQL 与同步 SQLAlchemy 保存数据，服务重启后已提交的数据保留。
+Memory v2 是贯穿[学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战载体——从 PostgreSQL 个人书架后端起步，逐步生长为带长篇读书笔记、多轮 LLM 对话、调用账本、RAG 知识检索与审批型 Agent 的个人阅读助手。
 
-首版不包含书目编辑或管理后台、作者表、ISBN、封面上传、长文本笔记、标签合并、用户删除、数据迁移、账户共享、refresh token 或社交功能。此处的“首版”指数据库版 v2 的本次设计范围。
+- **Stage 1（已验收通关）**：用户认证、共享书目、个人书架记录、个人标签与多对多关联、长篇读书笔记（`reading_notes`），全部使用 PostgreSQL + SQLAlchemy + Alembic + `pytest`。
+- **Stage 2 上半场（已完成 Step 1～5b）**：多轮聊天会话与消息持久化（`chat_sessions` / `chat_messages`）、同步与异步 SSE 流式对话、独立 LLM 调用账本（`llm_call_logs`）与查账接口。
+- **仍不纳入范围**：管理后台、作者独立表、ISBN、封面上传、标签合并、账号共享、refresh token 或社交功能。
 
-## 2. 实体关系与数据库模型
+---
+
+## 2. 已落地实体关系与数据库模型（9 张表）
 
 ```mermaid
 erDiagram
@@ -21,235 +29,229 @@ erDiagram
     USER ||--o{ TAG : owns
     BOOKSHELF_ENTRY ||--o{ ENTRY_TAG : has
     TAG ||--o{ ENTRY_TAG : classifies
+    USER ||--o{ READING_NOTE : writes
+    BOOKSHELF_ENTRY ||--o{ READING_NOTE : links
+    USER ||--o{ CHAT_SESSION : owns
+    CHAT_SESSION ||--o{ CHAT_MESSAGE : contains
+    USER ||--o{ LLM_CALL_LOG : incurs
+    CHAT_SESSION ||--o{ LLM_CALL_LOG : references
+    CHAT_MESSAGE ||--o{ LLM_CALL_LOG : links
 ```
 
-用户与书架记录、用户与标签均为一对多；书架记录与标签通过关联表多对多。以下是数据库业务约束，不是可直接复制的 ORM 代码。字段的数据库长度和请求模型校验需一致；约束从首版设置稳定名称。
+全库主键统一采用服务端生成的字符串 UUID（`String(36)`），约束统一通过 `MetaData(naming_convention=...)` 稳定命名，并由 Alembic 增量迁移管理（`9dfa25c224fa` → `b199249b3480` → `7b411c337dff` → `67dc0327e14d`）。
 
-### `users`
+### 2.1 Stage 1 首期 5 表：`users`、`books`、`bookshelf_entries`、`tags`、`entry_tags`
 
-| 字段 | 数据类型与约束 | 说明 |
-|---|---|---|
-| `id` | 字符串 UUID，主键 | 服务端生成 |
-| `username` | 1～50 字符，非空，唯一 | 按共同契约去除两端空白后保存 |
-| `password_hash` | 字符串，非空 | 密码哈希，只供内部认证 |
-
-### `books`
+#### `users`
 
 | 字段 | 数据类型与约束 | 说明 |
 |---|---|---|
-| `id` | 字符串 UUID，主键 | 书目 ID |
-| `title` | 1～200 字符，非空 | 清理后书名 |
-| `author` | 1～100 字符，非空 | 清理后作者显示名 |
+| `id` | `String(36)`，主键 | 服务端生成 UUID |
+| `username` | `String(50)`，非空，唯一，`C` 排序规则 | 按共同契约去两端空白后保存 |
+| `password_hash` | `String`，非空 | Argon2 密码哈希，只供内部认证 |
 
-`UNIQUE (title, author)`；相同清理后书名和作者视为同一本共享书目。输入校验与数据库约束均需拒绝空字符串；数据库实际长度与唯一约束为最终保护。数据库插入必须使用服务端已清理的值。去除两端空白的全部 Unicode 规则由应用层负责；不要假设数据库默认的 `trim` 与 Python 清理规则完全相同。唯一性采用精确、区分大小写且不合并 Unicode 形式的确定性比较（PostgreSQL 可为唯一性列采用 `C` 排序规则）；不能依赖部署环境中的默认排序规则。首版不提供修改或直接删除共享书目的接口。
-
-### `bookshelf_entries`
+#### `books`
 
 | 字段 | 数据类型与约束 | 说明 |
 |---|---|---|
-| `id` | 字符串 UUID，主键 | 个人书架记录 ID |
+| `id` | `String(36)`，主键 | 共享书目 ID |
+| `title` | `String(200)`，非空，`C` 排序规则 | 清理后书名 |
+| `author` | `String(100)`，非空，`C` 排序规则 | 清理后作者显示名 |
+
+- `UNIQUE (title, author)`：采用 `C` 排序规则做区分大小写、确定性的精确比较，不依赖部署环境默认排序规则；
+- 输入清理（Unicode 去两端空白）由应用层负责，数据库 `CHECK` 与唯一约束做最终兜底；不提供修改或删除共享书目接口。
+
+#### `bookshelf_entries`
+
+| 字段 | 数据类型与约束 | 说明 |
+|---|---|---|
+| `id` | `String(36)`，主键 | 个人书架记录 ID |
 | `user_id` | 外键 → `users.id`，非空 | 用户归属 |
 | `book_id` | 外键 → `books.id`，非空 | 对应共享书目 |
-| `status` | 非空，默认 `want`，CHECK 限定三个状态 | 个人阅读状态 |
-| `rating` | 可空整数，CHECK 为 NULL 或 1～5 | 个人评分 |
+| `status` | 非空，默认 `want`，`CHECK` 限定三态 | `want` / `reading` / `finished` |
+| `rating` | 可空整数，`CHECK` 为 `NULL` 或 `1～5` | 个人评分 |
 | `started_at` | 可空日期 | 开始阅读日期 |
 | `finished_at` | 可空日期 | 结束阅读日期 |
-| `created_at` | 非空带时区时间，服务端生成 | 记录创建时间 |
-| `updated_at` | 非空带时区时间，服务端维护 | 上次修改个人记录字段的时间 |
+| `created_at` | 非空带时区时间，服务端生成 | 创建时间 |
+| `updated_at` | 非空带时区时间，服务端维护 | 仅个人记录字段变化时更新 |
 
-必须有 `UNIQUE (user_id, book_id)`；评分和状态约束由数据库与请求校验共同保护。日期独立填写：允许只填一个，两个都填写时 `started_at` 不得晚于 `finished_at`；该规则同时由请求后的完整候选数据校验及数据库 CHECK 保护。日期不自动随 `status` 填充或清除，评分不因状态改变而改变。
+- `UNIQUE (user_id, book_id)`；两个日期同时非空时须满足 `started_at <= finished_at`（应用层合并原值校验 + 数据库 `CHECK` 双保护）；
+- 空 PATCH、同值 PATCH 以及标签增删改关联均不刷新 `updated_at`。
 
-`updated_at` 初始等于 `created_at`；仅个人记录字段真正变化时更新。空 PATCH 或相同值 PATCH 不改变它。关联/解除/重命名/删除标签不改变它。
-
-### `tags` 与 `entry_tags`
+#### `tags` 与 `entry_tags`
 
 | 表和字段 | 数据类型与约束 | 说明 |
 |---|---|---|
-| `tags.id` | 字符串 UUID，主键 | 标签 ID |
+| `tags.id` | `String(36)`，主键 | 标签 ID |
 | `tags.user_id` | 外键 → `users.id`，非空 | 标签归属 |
-| `tags.name` | 1～50 字符，非空 | 清理后的标签名称 |
+| `tags.name` | `String(50)`，非空，`C` 排序规则 | 清理后的标签名称 |
 | `tags.created_at` | 非空带时区时间，服务端生成 | 创建时间 |
-| `entry_tags.entry_id` | 外键 → `bookshelf_entries.id` | 记录 ID |
-| `entry_tags.tag_id` | 外键 → `tags.id` | 标签 ID |
+| `entry_tags.entry_id` | 外键 → `bookshelf_entries.id`，`CASCADE` | 书架记录 ID |
+| `entry_tags.tag_id` | 外键 → `tags.id`，`CASCADE` | 标签 ID |
 
-- `tags` 有 `UNIQUE (user_id, name)`；不同用户可以有同名标签。同一用户中按共同契约的精确比较规则判重，数据库唯一约束使用与书目相同的确定性比较；`users.username` 也采用该比较规则。
-- `entry_tags` 以 `(entry_id, tag_id)` 作为复合主键，避免重复关联。
-- 删除书架记录时删除其关联，不删除书目或标签；删除标签时删除其关联，不删除记录或书目。
-- 给记录关联标签时，服务端必须分别确认记录和标签都属于当前用户；外键能证明目标存在，但单靠外键不能证明两者同属当前用户。
+- `tags` 设 `UNIQUE (user_id, name)`；不同用户可有同名标签；
+- `entry_tags` 以 `(entry_id, tag_id)` 为复合主键；删书架或删标签仅级联清关联，不伤对方和共享书目；
+- 关联标签前服务端必须同时确认记录与标签都归属当前用户。
 
-## 3. 请求和响应模型
+### 2.2 Stage 1 增量表：`reading_notes`（长篇读书笔记）
 
-### `EntryCreate`
-
-| 字段 | 类型 | 规则 |
+| 字段 | 数据类型与约束 | 说明 |
 |---|---|---|
-| `title` | string | 必填，清理后 1～200 字符 |
-| `author` | string | 必填，清理后 1～100 字符 |
-| `status` | string | 可省略；默认 `want`；三种状态之一，不接受 `null` |
-| `rating` | integer 或 null | 可省略，默认 `null`；整数 1～5 |
-| `started_at` | `YYYY-MM-DD` 或 null | 可省略，默认 `null` |
-| `finished_at` | `YYYY-MM-DD` 或 null | 可省略，默认 `null` |
+| `id` | `String(36)`，主键 | 笔记 ID |
+| `user_id` | 外键 → `users.id`，非空 | 笔记归属 |
+| `entry_id` | 可空外键 → `bookshelf_entries.id`，`SET NULL` | 可选关联的个人书架记录 |
+| `title` | `String(200)`，非空，`char_length >= 1` | 笔记标题 |
+| `content` | `Text`，非空，`char_length >= 1` | 长篇正文 / 书摘（Stage 3 RAG 语料来源） |
+| `created_at` / `updated_at` | 非空带时区时间 | 仅字段实际变更时刷新 `updated_at` |
 
-`rating` 必须是 JSON 整数，不接受字符串、布尔值或小数。日期必须是实际存在的 ISO 日期，两个非空时开始日期不晚于结束日期。创建时不接受标签；先创建记录和标签，再通过关联接口添加。未知字段拒绝。仅同时提供两个非空日期且先后顺序无效时，创建请求返回 422，并按共同契约的校验错误数组格式描述；不创建书目或记录。
+- 删除书架记录时通过 `ondelete="SET NULL"` 保留长篇笔记本身，只解除关联；
+- 同一用户对同一本书可写多篇笔记，因此不对 `(user_id, entry_id, title)` 设唯一约束。
 
-### `EntryUpdate`
+### 2.3 Stage 2 上半场增量表：`chat_sessions`、`chat_messages`、`llm_call_logs`
 
-| 字段 | 可省略 | 显式 `null` | 规则 |
-|---|---|---|---|
-| `status` | 是 | 拒绝 | 三种状态之一 |
-| `rating` | 是 | 清空评分 | JSON 整数 1～5 或 null |
-| `started_at` | 是 | 清空日期 | 有效日期或 null |
-| `finished_at` | 是 | 清空日期 | 有效日期或 null |
+#### `chat_sessions` 与 `chat_messages`
 
-只允许这些字段。`title`、`author`、`book_id`、`user_id`、`tags` 均为未知字段，返回 422。`{}` 合法且不更改记录。用输入合并原有字段后，对完整候选结果校验日期顺序；无效时返回 422，记录保持原样。比如原结束日期是 `2026-11-15`，仅把开始日期改为 `2026-11-16` 也不合法；可在同一个 PATCH 同时调整结束日期或将其清空。
+| 表和字段 | 数据类型与约束 | 说明 |
+|---|---|---|
+| `chat_sessions.id` | `String(36)`，主键 | 会话 ID |
+| `chat_sessions.user_id` | 外键 → `users.id`，非空 | 会话归属 |
+| `chat_sessions.title` | `String(200)`，非空，默认 `"新对话"`，`char_length >= 1` | 会话标题 |
+| `chat_sessions.created_at` / `updated_at` | 非空带时区时间 | 每轮落库后刷新 `updated_at` |
+| `chat_messages.id` | `String(36)`，主键 | 消息 ID |
+| `chat_messages.session_id` | 外键 → `chat_sessions.id`，非空，`CASCADE` | 所属会话（删会话级联清消息） |
+| `chat_messages.seq` | `Integer`，非空，`seq >= 1` | 会话内严格递增序号，配合 `UNIQUE(session_id, seq)` |
+| `chat_messages.role` | `String(20)`，非空，`IN ('system','user','assistant','tool')` | 预留 `'tool'` 供 Step 7 Tool Calling 使用 |
+| `chat_messages.content` | `Text`，非空，`char_length >= 1` | 消息正文 |
+| `chat_messages.created_at` | 非空带时区时间 | 创建时间 |
 
-### `TagCreate` 与 `TagUpdate`
+- PostgreSQL 中 `func.now()` 返回事务开始时间，同事务插入的 `user` 和 `assistant` 消息时间戳完全相同，因此消息排序统一以 `seq ASC` 为准。
 
-两个模型均只允许 `name` 一个字段；它均为必填的 string，清理后 1～50 字符，不接受 `null`。`TagUpdate` 使用 PATCH，但本次只有一个可修改字段，因此 `{}` 返回 422。重复名称返回 409，修改成自己原来的名称是成功的无变化操作。
+#### `llm_call_logs`
 
-### `TagPublic`
+| 字段 | 数据类型与约束 | 说明 |
+|---|---|---|
+| `id` | `String(36)`，主键 | 调用流水 ID |
+| `user_id` | 外键 → `users.id`，非空 | 消费归属用户，始终保留 |
+| `session_id` | 可空外键 → `chat_sessions.id`，`SET NULL` | 关联会话（非聊天或删会话后置 `NULL`） |
+| `assistant_message_id` | 可空外键 → `chat_messages.id`，`SET NULL` | 关联助手回复（失败或删会话后置 `NULL`） |
+| `req_model` | `String(100)`，非空，`char_length >= 1` | 请求指定的模型名或网关路由组 |
+| `res_model` | `String(100)`，可空 | 响应实际承接的上游模型名 |
+| `status` | `String(20)`，非空，`IN ('ok', 'error')` | 本次调用成败 |
+| `finish_reason` | `String(32)`，可空 | 如 `"stop"` / `"length"` |
+| `prompt_tokens` / `completion_tokens` | 可空整数，`NULL` 或 `>= 0` | 未知填 `NULL`，不与真实 `0` 混淆 |
+| `latency_ms` | `Integer`，非空，`>= 0` | 整次上游调用耗时（毫秒） |
+| `error_message` | `Text`，可空 | 失败时截断保存简短异常信息（≤ 500 字） |
+| `created_at` | 非空带时区时间 | 记录时间 |
 
-```json
-{
-  "tag_id":"33333333-3333-4333-8333-333333333333",
-  "name":"Python",
-  "created_at":"2026-11-16T08:30:00Z"
-}
-```
+---
 
-### `EntryPublic`
+## 3. 书架与标签契约（Stage 1 已验收）
 
-```json
-{
-  "entry_id":"22222222-2222-4222-8222-222222222222",
-  "book":{
-    "book_id":"44444444-4444-4444-8444-444444444444",
-    "title":"Python 入门",
-    "author":"示例作者"
-  },
-  "status":"reading",
-  "rating":4,
-  "started_at":"2026-11-01",
-  "finished_at":null,
-  "tags":[
-    {"tag_id":"33333333-3333-4333-8333-333333333333","name":"Python","created_at":"2026-11-16T08:30:00Z"}
-  ],
-  "created_at":"2026-11-16T08:30:00Z",
-  "updated_at":"2026-11-16T08:30:00Z"
-}
-```
+公共健康检查、注册、登录、当前用户接口见[共同接口契约](../API.md)。以下全部接口均需认证，拒绝额外字段与未知查询参数。
 
-完整响应总包含示例中的所有字段；未评分、未设置日期时使用 `null`，无标签时 `tags: []`。`tags` 按标签 `created_at` 升序，时间相同时按 `tag_id` 字符串升序。公开响应不包含 `user_id`、密码哈希或 ORM 内部字段。
+### 3.1 书架接口
 
-## 4. 书架接口
-
-公共的健康、注册、登录、当前用户接口见[共同契约](../API.md)。以下接口全部需要认证。
-
-| 方法与路径 | 请求 | 成功 | 其他状态 |
+| 方法与路径 | 请求体 / 查询参数 | 成功响应 | 其他状态 |
 |---|---|---|---|
 | `POST /entries` | `EntryCreate` | 201，`EntryPublic` | 401、409、422 |
-| `GET /entries` | 可选查询参数 | 200，分页对象 | 401、404、422 |
+| `GET /entries` | `offset` / `limit` / `q` / `status` / `tag_id` / `sort` | 200，分页对象 | 401、404、422 |
 | `GET /entries/{entry_id}` | 无 | 200，`EntryPublic` | 401、404 |
-| `PATCH /entries/{entry_id}` | `EntryUpdate` | 200，`EntryPublic` | 401、404、422 |
+| `PATCH /entries/{entry_id}` | `EntryUpdate`（`MISSING` 区分省略与显式 `null`） | 200，`EntryPublic` | 401、404、422 |
 | `DELETE /entries/{entry_id}` | 无 | 204，空响应 | 401、404 |
 
-### 创建：`POST /entries`
+核心规则速览：
 
-```json
-{
-  "title":"Python 入门",
-  "author":"示例作者",
-  "status":"reading",
-  "rating":4,
-  "started_at":"2026-11-01"
-}
-```
+- **创建并发安全**：先 `INSERT ... ON CONFLICT DO NOTHING` 再查共享书目，同一事务内创建个人记录；重复收藏返回 `409`；
+- **校验细节**：`rating` 为严格 JSON 整数 `1～5`；`PATCH` 省略保留原值、显式 `null` 清空可空字段、`{}` 合法无变化；合并原值后校验日期顺序，冲突返回数组形 `422`；
+- **查询与排序**：`q` 为区分大小写字面子串（转义 `%`、`_`、`\`）；`tag_id` 不存在或非本人返回 `404`；固定按 `created_at` + `entry_id ASC` 确定性排序，批量 `IN` 防 N+1；
+- **公开响应**：隐藏 `user_id`；`tags` 按 `created_at ASC, tag_id ASC` 排序。
 
-服务端根据清理后的 `title + author` 查找共享书目：存在则复用，不存在则创建；然后为当前用户创建记录。成功返回 201 和完整 `EntryPublic`，其中 `finished_at` 为 `null`、`tags` 为 `[]`。同一用户重复添加同一书目返回 409 `{"detail":"该书已在书架中"}`；其他用户可添加同一书目并各自保存个人状态和标签。
+### 3.2 标签接口
 
-书目与书架记录写入属于同一业务事务；任何步骤失败均整体回滚。并发时由数据库 `UNIQUE` 保证书目唯一以及个人收藏唯一；仅先查再插不足以提供这一保证。数据库版学习中须处理两个用户同时创建同一新书目的唯一冲突：可使用 PostgreSQL 的 `INSERT ... ON CONFLICT DO NOTHING` 后再查询，或使用明确可恢复的事务方案；唯一冲突导致的 Session 回滚和异常转换需实际讲解。这里规定行为，不预写 ORM 答案。
-
-### 列表：`GET /entries`
-
-| 查询参数 | 规则 | 默认 |
-|---|---|---|
-| `offset` | 非负整数，从第 0 条开始跳过 | `0` |
-| `limit` | 整数，1～100 | `20` |
-| `q` | 可选字符串，去两端空白后 1～100 字符 | 不过滤 |
-| `status` | 可选，`want`、`reading`、`finished` | 不过滤 |
-| `tag_id` | 可选，当前用户拥有的标签 ID | 不过滤 |
-| `sort` | `created_at_desc` 或 `created_at_asc` | `created_at_desc` |
-
-所有过滤条件同时生效。`q` 为**区分大小写的字面子串**：匹配书名或作者，不将 `%`、`_` 或反斜杠解释为通配符或转义；不做分词、大小写或拼音转换。`q=` 或只有空白视为无效，返回 422；前端清空搜索时省略该参数。`tag_id` 不存在或不属于当前用户返回 404 `{"detail":"标签不存在"}`，不泄露其他用户标签。无效 `offset`、`limit`、状态、排序或未知查询参数返回 422。
-
-排序先按 `created_at` 指定方向，时间相同时固定按 `entry_id` 字符串升序。`total` 是过滤后、分页前的条数；`items` 仅包含本页。`offset` 超出总数时 `items` 为空，`total` 仍为实际总数；增删记录时 offset 分页不保证跨请求快照一致。
-
-```json
-{
-  "items":[
-    {
-      "entry_id":"22222222-2222-4222-8222-222222222222",
-      "book":{"book_id":"44444444-4444-4444-8444-444444444444","title":"Python 入门","author":"示例作者"},
-      "status":"reading",
-      "rating":4,
-      "started_at":"2026-11-01",
-      "finished_at":null,
-      "tags":[],
-      "created_at":"2026-11-16T08:30:00Z",
-      "updated_at":"2026-11-16T08:30:00Z"
-    }
-  ],
-  "total":1,
-  "offset":0,
-  "limit":20
-}
-```
-
-空书架：`{"items":[],"total":0,"offset":0,"limit":20}`。查询从数据库只读取当前用户的记录，不能先分页全站数据再按用户过滤。
-
-### 详情、更新和删除
-
-- 目标不存在或不属于当前用户：404 `{"detail":"书架记录不存在"}`。
-- PATCH 成功返回完整 `EntryPublic`；如果输入或合并后日期顺序无效，返回 422，原记录和 `updated_at` 不变。只要是校验错误，其 `detail` 都采用共同契约的数组形状；跨字段日期冲突可把 `loc` 标为 `["body"]`。
-- DELETE 删除个人记录及其标签关联，返回 204 空响应；不删除共享书目或标签。再次删除返回 404。
-
-## 5. 标签接口
-
-所有标签接口都需要认证，均操作当前用户自己的资源。
-
-| 方法与路径 | 请求 | 成功 | 其他状态 |
+| 方法与路径 | 请求 | 成功响应 | 其他状态 |
 |---|---|---|---|
 | `POST /tags` | `{"name":"Python"}` | 201，`TagPublic` | 401、409、422 |
 | `GET /tags` | 无查询参数 | 200，`TagPublic[]` | 401、422 |
 | `PATCH /tags/{tag_id}` | `{"name":"后端"}` | 200，`TagPublic` | 401、404、409、422 |
 | `DELETE /tags/{tag_id}` | 无 | 204，空响应 | 401、404 |
-| `PUT /entries/{entry_id}/tags/{tag_id}` | **无请求体** | 204，空响应 | 401、404、409 |
+| `PUT /entries/{entry_id}/tags/{tag_id}` | 无请求体 | 204，空响应 | 401、404、409 |
 | `DELETE /entries/{entry_id}/tags/{tag_id}` | 无请求体 | 204，空响应 | 401、404 |
 
-- `GET /tags` 按 `created_at` 升序、相同时按 `tag_id` 字符串升序；没有标签返回 `[]`。
-- 同一用户创建或重命名为已有的其他标签名返回 409 `{"detail":"标签名称已存在"}`；不同用户可用同名标签。重命名后，关联该标签的所有个人记录在下一次读取时显示新名称。
-- 删除标签连同关联一起删除，记录保留；再次删除为 404 `{"detail":"标签不存在"}`。
-- 关联时，记录不存在或不属于当前用户返回 404 `{"detail":"书架记录不存在"}`；标签不存在或不属于当前用户返回 404 `{"detail":"标签不存在"}`。重复关联返回 409 `{"detail":"标签已关联"}`。
-- 解除关联时，记录、标签不存在或不归属均按上述 404；两者都存在但未关联时返回 404 `{"detail":"标签关联不存在"}`。成功为 204 空响应。
-- 仅一项资源有问题时按上述文案区分；多个条件同时失败时客户端不能依赖哪项先判断。每次关联或解除作为一个事务完成。
+- 同用户重名返回 `409`；改回原名为无变化成功；关联前双归属校验，重复关联 `409`，未关联解除返回 `404`。
 
-## 6. 值得重点观察的场景
+---
 
-这些是待学习和验收的目标，不代表已经实现：
+## 4. 读书笔记接口（Stage 1 增量，已验收）
 
-1. 两人加入相同书名和作者，共享一个 `book_id`，各自拥有不同 `entry_id`、状态、评分和标签。
-2. 同一用户重复添加得到 409，数据库只保留一条个人记录；两个用户可并发创建相同新书目而不形成重复书目。
-3. 用户 A 无法读取、修改、删除 B 的记录或标签，也无法把 B 的标签关联到 A 的记录。
-4. PATCH 省略评分保留原值，显式 `null` 清空评分；非法状态、评分、日期和额外字段拒绝，失败不更改数据。
-5. 两个日期的先后顺序通过完整候选数据校验；状态独立于日期和评分。
-6. 标签重命名影响关联展示；删除标签只清关联；删除书架记录不删除书目和标签。
-7. 查询的 `total`、分页、排序及联合过滤符合定义，`q` 中 `%`、`_` 只是字面字符。
-8. 服务重启后已提交数据仍在；约束失败后事务回滚，不留下半成品；重新请求仍能正常使用数据库。
+| 方法与路径 | 请求体 / 查询参数 | 成功响应 | 其他状态 |
+|---|---|---|---|
+| `POST /notes` | `NoteCreate`（`title`、`content`、可选 `entry_id`） | 201，`NotePublic` | 401、404、422 |
+| `GET /notes` | `offset` / `limit` / `q` / `entry_id` / `sort` | 200，`NoteListPublic` | 401、404、422 |
+| `GET /notes/{note_id}` | 无 | 200，`NotePublic` | 401、404 |
+| `PATCH /notes/{note_id}` | `NoteUpdate`（`MISSING` 三态支持改绑/解绑 `entry_id`） | 200，`NotePublic` | 401、404、422 |
+| `DELETE /notes/{note_id}` | 无 | 204，空响应 | 401、404 |
 
-## 7. 学习与技术边界
+- 传入 `entry_id` 创建、筛选或改绑时，均校验该书架记录归属当前用户，非本人或不存在统一返回 `404`；
+- `GET /notes` 的 `q` 在 `title` 与 `content` 上执行字面包含匹配（`autoescape=True`），`total` 为过滤后、分页前总数。
 
-本设计对应 [学习路线](../../../学习路线.md#stage-1--生产级后端底座memory-v2) Stage 1 的首期核心后端底座（随后在同一工程内通过 Alembic 增量扩展 `reading_notes` 与 Stage 2～4 的 LLM、RAG、Agent 能力）。
+---
 
-启动业务路由前先补齐生成器、`yield` 每请求 Session 生命周期，以及 `def`（线程池）与 `async def`（事件循环）的运行边界；Session 严禁跨请求共享。从 Stage 1 起使用 Docker Compose 管理 PostgreSQL（内置 `pgvector`）、使用 Alembic 管理迁移，并用 `pytest` 覆盖认证、归属隔离、约束与事务回滚。
+## 5. 聊天与调用账本接口（Stage 2 上半场，已完成 Step 1～5b）
 
-资料：[SQLAlchemy：Session 与事务](https://docs.sqlalchemy.org/en/21/orm/session_transaction.html)、[PostgreSQL：唯一约束](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS)、[Pydantic：序列化与 exclude_unset](https://docs.pydantic.dev/latest/concepts/serialization/#excluding-and-including-fields-based-on-their-value)。
+| 方法与路径 | 请求 | 成功响应 | 其他状态 |
+|---|---|---|---|
+| `POST /chat/sessions` | `ChatSessionCreate`（`title` 可省或 `null`，回退 `"新对话"`） | 201，`ChatSessionPublic` | 401、422 |
+| `GET /chat/sessions` | 无查询参数 | 200，`ChatSessionListPublic` | 401、422 |
+| `GET /chat/sessions/{session_id}/messages` | 无查询参数 | 200，`ChatMessageListPublic` | 401、404、422 |
+| `POST /chat/sessions/{session_id}/messages` | `ChatMessageCreate`（非空 `content`） | 201，`ChatTurnPublic` | 401、404、422、502 |
+| `POST /chat/sessions/{session_id}/messages/stream` | `ChatMessageCreate` | 200，`text/event-stream` | 401、404、422（推流前） |
+| `GET /llm-logs` | 无查询参数 | 200，`LlmCallLogListPublic` | 401、422 |
+
+### 核心工程边界
+
+- **调用外部 LLM 不占写事务**：先读库拼上下文 → 内存调模型 → 成功后单次短事务 `flush()` 拿主键并同事务落消息与 `ok` 账单；失败先落 `error` 账单再返回 `502`，消息表零脏数据。
+- **SSE 流式“两头短用库，中间零占连接”**：推流前校验归属并提取纯 Python 基础值，绝不把外层 `db` 或 ORM 对象带入 `event_generator()`；推流中全程零数据库连接；结束或失败后新开独立短事务落库/留账并先退出 `with` 释放连接，再发尾帧。
+- **SSE 统一帧契约**（响应头附带 `Cache-Control: no-cache` 与 `X-Accel-Buffering: no`）：
+  - `data: {"type": "delta", "content": "..."}\n\n`（增量正文）
+  - `data: {"type": "done", "user_message_id": "...", "assistant_message_id": "..."}\n\n`（落库成功收尾）
+  - `data: {"type": "error", "detail": "..."}\n\n`（推流中异常、空正文或会话已删除；先写完 `error` 账单再发帧）
+- **查账隔离**：`GET /llm-logs` 仅返回当前用户流水，按 `created_at DESC, id ASC` 稳定排序；删除会话触发 `SET NULL`，账单仍完整保留。
+
+---
+
+## 6. 核心验收场景
+
+### 已验收基线（Stage 1：`93 passed` + 浏览器 v2 联调）
+
+1. 共享书目并发创建（`ON CONFLICT DO NOTHING`）不重复建书，同用户重复收藏返回 `409`；
+2. 全接口跨用户隔离（读写改删、关联标签、绑定笔记全部按不存在返回 `404`）；
+3. `PATCH` 三态（省略 / 显式 `null` / 新值）、跨字段日期校验、字面搜索 `%`/`_`/`\` 与批量 `IN` 防 N+1；
+4. 删书架不伤共享书目与标签、`reading_notes` 通过 `SET NULL` 保留，约束失败事务自动回滚。
+
+### 当前已完成实测（Stage 2 上半场，待 Step 8 补齐 `pytest` 自动化回归）
+
+1. 多轮对话按 `seq ASC` 持久化与续聊，同事务不乱序；
+2. 同步与流式成功/失败/空正文/推流中途删会话均准确写入 `llm_call_logs`，失败路径消息表零脏数据；
+3. 流式接口 `curl -N` 逐帧吐字、跨用户查账隔离、删会话后账本通过 `SET NULL` 完整保留。
+
+---
+
+## 7. 技术边界与运行基线
+
+- 基础设施：Docker Compose 运行 PostgreSQL 17（内置 `pgvector` 扩展），开发库与测试库严格分离；
+- 运行模型：普通同步 ORM 路由保持 `def`（走 FastAPI 线程池），流式上游调用采用 `AsyncOpenAI` + 异步生成器（外层路由保持 `def` 让前段查库进线程池）；
+- 配置校验：`app/config.py` 对 `SECRET_KEY` 与 `LLM_*` 采用延迟校验，避免纯迁移或旧业务测试在模块导入期被阻塞。
+
+---
+
+## 8. 后续演进蓝图（Stage 2 下半场～Stage 4，按需生长）
+
+以下模块按[学习路线](../../../学习路线.md)逐阶段增量扩展，进入对应 Step 时再按最小实现设计具体表结构与接口，**不在当前文档提前定死字段**：
+
+| 阶段 | 拟增量能力 | 核心数据与工程边界 |
+|---|---|---|
+| **Stage 2 下半场**（Step 6～8） | 书摘结构化提取、Prompt 版本对照、多轮 Tool Calling、错误退避与 `Context Budget` | JSON Schema + Pydantic 校验与有限次重试；确定性逻辑归代码；补齐聊天与账本 `pytest` 回归 |
+| **Stage 3**（RAG 知识检索） | 基于 `reading_notes` + 导入 MD/PDF 的 `documents` / `document_chunks`（`pgvector`） | `checksum` + `version` 增量更新防新旧混杂；SQL 层 `WHERE user_id` 权限下推；只吐 `chunk_id` 服务端回绑原文；离线 Eval + 安全一票否决门禁 |
+| **Stage 4**（Agent、Memory 与 MCP） | `user_memories`、`reading_tasks`、`action_approvals`、极简 `trace`/`spans`、MCP Server 与部署 | 长期记忆隔离与显式遗忘；Agentic RAG；应用层 Runtime 熔断与父子 Trace；PG 行锁原子抢占 + 参数快照防篡改 + 业务事实/审计/Checkpoint 三态分离；LangGraph 对照与轻量 Skills/Subagent 专题 |
+
+参考资料：[SQLAlchemy：Session 与事务](https://docs.sqlalchemy.org/en/21/orm/session_transaction.html)、[PostgreSQL：唯一约束](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS)、[Pydantic：序列化与 exclude_unset](https://docs.pydantic.dev/latest/concepts/serialization/#excluding-and-including-fields-based-on-their-value)。

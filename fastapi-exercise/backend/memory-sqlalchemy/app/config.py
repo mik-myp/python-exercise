@@ -26,3 +26,9 @@ raw_cors_origins = os.getenv(
 CORS_ORIGINS = [
     origin.strip() for origin in raw_cors_origins.split(",") if origin.strip()
 ]
+
+# 6. LLM 网关配置（与 SECRET_KEY 同理：仅读取不在此处强校验，避免阻塞纯迁移和旧 CRUD 测试；
+#    真正调用模型前再由 app/services/llm.py 检查非空）
+BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
+API_KEY = os.getenv("LLM_API_KEY", "")
+MODEL = os.getenv("LLM_MODEL", "")

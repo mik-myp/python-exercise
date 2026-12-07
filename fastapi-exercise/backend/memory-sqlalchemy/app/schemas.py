@@ -252,3 +252,96 @@ class NoteUpdate(ForbidBaseModel):
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | MISSING
     ) = MISSING
     entry_id: str | None | MISSING = MISSING
+
+
+class ChatSessionCreate(ForbidBaseModel):
+    """校验新建会话请求体：title 可省略或传 null，传入时去空白且长度 1~200。"""
+
+    title: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+        ]
+        | None
+    ) = None
+
+
+class ChatSessionPublic(BaseModel):
+    """对外公开的会话信息，将 ORM 的 id 映射为 session_id 并隐藏 user_id。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    session_id: str = Field(validation_alias="id")
+    title: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChatSessionListPublic(BaseModel):
+    """当前用户的会话列表响应。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[ChatSessionPublic]
+
+
+class ChatMessageCreate(ForbidBaseModel):
+    """校验发送聊天消息请求体：去首尾空白后至少包含 1 个字符。"""
+
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class ChatMessagePublic(BaseModel):
+    """对外公开的单条聊天消息，将 ORM 的 id 映射为 message_id。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    message_id: str = Field(validation_alias="id")
+    session_id: str
+    seq: int
+    role: str
+    content: str
+    created_at: datetime
+
+
+class ChatMessageListPublic(BaseModel):
+    """指定会话的历史消息列表响应。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[ChatMessagePublic]
+
+
+class ChatTurnPublic(BaseModel):
+    """单轮非流式对话响应：一次同时返回刚落库的用户提问与助手回复。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_message: ChatMessagePublic
+    assistant_message: ChatMessagePublic
+
+
+class LlmCallLogPublic(BaseModel):
+    """对外公开的单条 LLM 调用账本记录，映射 log_id 并隐藏 user_id。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    log_id: str = Field(validation_alias="id")
+    session_id: str | None = None
+    assistant_message_id: str | None = None
+    req_model: str
+    res_model: str | None = None
+    status: str
+    finish_reason: str | None
+    prompt_tokens: int | None
+    completion_tokens: int | None
+    latency_ms: int
+    error_message: str | None
+    created_at: datetime
+
+
+class LlmCallLogListPublic(BaseModel):
+    """当前用户的 LLM 调用流水列表响应。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[LlmCallLogPublic]

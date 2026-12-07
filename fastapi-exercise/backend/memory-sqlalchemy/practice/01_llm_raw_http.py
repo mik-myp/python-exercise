@@ -1,14 +1,9 @@
+"""用 httpx 裸调 OpenAI-compatible HTTP 接口，观察原始请求与响应。"""
+
 import json
-import os
-from pathlib import Path
 
 import httpx
-from dotenv import load_dotenv
-
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
-BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
-API_KEY = os.getenv("LLM_API_KEY", "")
-MODEL = os.getenv("LLM_MODEL", "")
+from config import API_KEY, BASE_URL, MODEL
 
 
 def list_models(client: httpx.Client) -> list[str]:
@@ -38,19 +33,12 @@ def chat_once(client: httpx.Client, prompt: str, max_tokens: int = 200) -> dict:
 
 
 def main() -> None:
-    if not BASE_URL or not API_KEY:
-        raise RuntimeError("请先在 .env 中配置 LLM_BASE_URL 和 LLM_API_KEY")
-
+    """查一次可用模型列表，并发起一次裸 HTTP 对话请求。"""
     headers = {"Authorization": f"Bearer {API_KEY}"}
 
     with httpx.Client(headers=headers, timeout=60.0) as client:
         models = list_models(client)
-
         print(f"可用模型数量：{len(models)}，前 10 个：{models[:10]}")
-
-        if not MODEL:
-            print("尚未配置 LLM_MODEL，请从上面挑一个填进 .env 后重跑")
-            return
 
         data = chat_once(client, "用两句话解释什么是 HTTP 无状态协议。")
 

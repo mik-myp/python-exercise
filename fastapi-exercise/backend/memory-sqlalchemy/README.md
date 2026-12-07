@@ -1,10 +1,10 @@
 # Memory v2：生产级后端与 AI 演进载体
 
-最近更新：2026-12-03
+最近更新：2026-12-07
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
 
-**当前进度：Stage 1（Step 1～9d）全部工程实现已完成。** Step 8a 剩余业务测试、Step 8b 整理联调与 Step 9d `tests/test_notes.py` 由学习者授权 AI 编写（2026-12-03 已统一按笔记 02～16 风格重写 Step 8 测试套件与笔记 17～28，且完整保留原 `main.py` 路由源码）；Step 9a～9d 的 `reading_notes` 建模、保数据增量迁移与全部 5 个接口均由学习者独立手写完成。后端当前 `93 passed`，v2 真实浏览器联调已通过。
+**当前进度：Stage 1（Step 1～9d，93 passed）已正式验收通关；Stage 2 已完成上半场 Step 1～5b（LLM 原理、裸 `httpx`/SDK 对照、聊天两表与同步/SSE 流式接口、`llm_call_logs` 调用账本与查账接口，笔记 29～37）。** Stage 1 的 Step 8 剩余测试/整理联调与 Step 9d `tests/test_notes.py` 由学习者授权 AI 补齐，Stage 2 上半场全部业务表、接口与练习脚本均由学习者独立手写完成。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -61,8 +61,10 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 ## 当前代码入口
 
 - `app/main.py`：应用、错误适配、CORS、健康检查与路由挂载。
-- `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`：认证、标签、书架与读书笔记业务路由。
+- `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`、`chat.py`：认证、标签、书架、读书笔记与聊天/账本路由。
+- `app/services/llm.py`：LLM 同步/异步流式调用封装与 SSE 帧格式化。
 - `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
+- `practice/`：Stage 2 前置练习脚本（`config.py`、`01_llm_raw_http.py`、`02_llm_stream_sse.py`、`03_llm_openai_sdk.py`）。
 - `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
 
 ## 学习笔记
@@ -100,6 +102,12 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [29：LLM 基础原理——Token、上下文窗口、生成机制与计费](笔记/29-LLM基础原理：Token、上下文窗口、生成机制与计费.md) | BPE 分词与对话模板开销、Prefill/Decode 两阶段、Prompt Caching、Context Window、采样参数与推理 token |
 | [30：`httpx` 与 OpenAI-compatible 协议裸调](笔记/30-httpx与OpenAI兼容协议裸调.md) | `httpx.Client` 基础、无状态 `messages` 协议、`choices` 数组原因、`finish_reason` 截断与 `usage` 拆解 |
 | [31：多轮对话状态与 SSE 流式传输原理](笔记/31-多轮对话状态与SSE流式传输原理.md) | 多轮消息梯形累加、HTTP 分块与 SSE 纯文本帧、`delta` / `include_usage` / `[DONE]` 与 `httpx.Client.stream` |
+| [32：`openai` 官方 SDK 对照与异常/类型边界](笔记/32-openai官方SDK对照与异常类型边界.md) | SDK 5 项封装对照、`APIError`/`APIStatusError` 分层、`ChatCompletionMessageParam` 重载推导与流式边界 |
+| [33：`chat_sessions` 与 `chat_messages` 最小建模与增量迁移](笔记/33-chat_sessions与chat_messages最小建模与增量迁移.md) | 最小两表设计、PostgreSQL `now()` 同事务时间戳坑与 `(session_id, seq)`、`CASCADE` 级联与双库保数据升级 |
+| [34：最小会话接口与多轮对话落库闭环](笔记/34-最小会话接口与多轮对话落库闭环.md) | 配置延迟校验、`app/services/llm.py` 解耦、调外部 LLM 的短事务切分、4 个聊天接口与 6 个实战高频坑 |
+| [35：FastAPI 异步 SSE 流式聊天与连接释放原理](笔记/35-FastAPI异步SSE流式聊天与连接释放原理.md) | `AsyncOpenAI` 异步生成器、`StreamingResponse` 两头短用库、HTTP 200 锁死与 `error` 帧、`write_db` 踩坑与 `curl -N` 实测 |
+| [36：`llm_call_logs` 最小调用账本建模与增量迁移](笔记/36-llm_call_logs最小调用账本建模与增量迁移.md) | 账本与消息表分离、`req_model`/`res_model` 拆分、双 `SET NULL` 保护账单、失败可空推导与双库升级 `67dc0327e14d` |
+| [37：聊天接口接入调用账本与 `GET /llm-logs`](笔记/37-聊天接口接入调用账本与llm-logs接口.md) | `LlmReply`/`LlmStreamStats`、`db.flush()` 先取主键、成功/失败全量落账与 `GET /llm-logs` |
 
 ## 目录入口
 

@@ -38,6 +38,18 @@ _Avoid_: 全局标签、共享分类
 归属单个用户、可关联到书架记录的长篇个人笔记或书摘，也是 Stage 3 RAG 检索的核心自有语料来源。
 _Avoid_: 书目简介、单行备注字段
 
+**聊天会话与消息（ChatSession / ChatMessage）**:
+归属单个用户的多轮对话容器及其按会话内 `seq` 严格递增排列的消息记录；删除会话时消息级联清理。
+_Avoid_: 仅靠 `created_at` 排序的聊天记录、混存调用账单的消息表
+
+**调用账本（LlmCallLog）**:
+只增不改的 LLM 外部调用流水表，独立记录请求/响应模型、token、耗时与成败；关联会话与消息采用 `SET NULL`，删会话不丢账单。
+_Avoid_: 挂在 `chat_messages` 上的统计字段、仅记录成功调用的日志
+
+**长期记忆（UserMemory）**:
+按 `user_id` 与 `namespace` 隔离持久化的跨会话用户阅读偏好与关注主题（Stage 4 扩展），支持去重、冲突覆盖与显式遗忘删除。
+_Avoid_: 无限增长的聊天历史 `messages`、覆盖权威笔记原文的事实源
+
 **阅读计划（ReadingTask）**:
 归属单个用户的可执行阅读待办项，用于在 Stage 4 承载多工具 Agent 的规划与带审批写操作。
 _Avoid_: 阅读状态、书架记录
@@ -55,3 +67,11 @@ _Avoid_: pytest 单元测试、肉眼抽查几条对话
 **业务事实、审计记录与 Checkpoint**:
 三类职责独立的持久化数据——业务事实表存对象当前状态，审计记录表存人工审批动作与责任快照，Checkpoint 存 Agent 工作流的图执行中断状态，三者不得混存替代。
 _Avoid_: 把审批日志或图状态塞进业务主表、把 Checkpoint 当审计依据
+
+**上下文四层边界（Messages / State / Runtime Context / Memory）**:
+`Messages` 仅存发给模型的对话历史；`State` 存流程运行期中间状态；`Runtime Context` 由服务端注入用户/租户身份与权限（绝不塞进 `Messages`）；`Memory` 存跨会话长期偏好。
+_Avoid_: 把 `user_id` 或鉴权信息塞进提示词消息、把所有运行状态全堆进聊天记录
+
+**调用链追踪（Trace）与调用账本**:
+调用账本记录单次 LLM API 往返的 token、耗时与成败；`Trace`（含 `trace_id` 与父子 `spans`）将一次业务请求内的多次模型调用、RAG 检索与工具执行串成完整链路，用于失败归因。
+_Avoid_: 把单次调用日志当完整排障链路、无 `trace_id` 靠猜定位 Agent 错误

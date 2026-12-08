@@ -160,21 +160,3 @@ app.include_router(tags.router)
 app.include_router(entries.router)
 app.include_router(notes.router)
 ```
-
----
-
-## 4. 关键边界实测清单
-
-在测试库回滚隔离下，本步实测验证了以下 9 项核心场景，并确认原有 `112 passed` 回归测试全绿：
-
-| 验证场景 | 预期结果 |
-|---|---|
-| 未携带 Bearer Token 请求创建或详情 | `401` |
-| 创建不关联书架的独立笔记（含首尾空格） | `201`，自动去首尾空白、`entry_id` 为 `null`、响应不含 `user_id` |
-| 创建关联自己书架记录的笔记 | `201`，返回对应 `entry_id` |
-| 同用户同书架下创建同名笔记 | `201` 正常允许，不误报冲突 |
-| 传入他人的 `entry_id` 或不存在的 `entry_id` | 统一返回 `404`（书架记录不存在） |
-| 纯空白标题/正文、未知请求字段、多余查询参数 | `422` |
-| `GET /notes/{note_id}` 查自己的笔记 | `200` 返回详情 |
-| `GET /notes/{note_id}` 查他人或不存在的笔记 | 统一返回 `404`（笔记不存在） |
-| 删除关联的书架记录后再查该笔记详情 | 笔记仍在（`200`），且 `entry_id` 已由数据库 `ON DELETE SET NULL` 自动置为 `null` |

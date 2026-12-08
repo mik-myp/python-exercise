@@ -255,11 +255,88 @@ if __name__ == "__main__":
 3. **TTFT 占了大头，后续流式极快**：实测首字延迟约 `1.60s～2.10s`，但整段回复流式吐完只多花约 `0.4s`，直观体现了 Prefill 等待与 Decode 逐字输出的体感差距。
 4. **为什么前缀相同但 `cached_tokens` 仍是 `0`？**：绝大多数推理服务对 Prompt Caching 有**最小前缀长度门槛**（常见 64～1024 tokens 起步，视供应商而定），几十个 token 的超短对话不会触发缓存。
 
-### 常见踩坑清单
+### 坑 1：直接对 `data: [DONE]` 做 `json.loads()`
 
-1. **直接对 `data: [DONE]` 做 `json.loads()`**：`[DONE]` 是纯文本哨兵不是 JSON，必须先判断 `if raw_data == "[DONE]": break`。
-2. **忘记判空 `choices` 数组或把 `usage` 放得太靠后**：加了 `stream_options.include_usage` 后，最后专门报 `usage` 的那帧常常是 `"choices": []`；必须先收 `usage`，再判空 `choices`。
-3. **流式报错时直接读 `resp.text`**：在 `client.stream()` 上下文里，响应体是按需读取的，遇到 4xx/5xx 必须先调 `resp.read()` 再访问 `resp.text`，否则会抛 `httpx.ResponseNotRead`。
-4. **终端看着像“卡住然后一次性蹦出来”**：多半是 `print(piece, end="")` 忘了加 `flush=True`，Python 遇到换行符前一直把文字憋在标准输出缓冲区里。
-5. **多异常捕获写成 `except A or B:`**：Python 里 `A or B` 是布尔短路表达式，永远只捕获到 `A`，`B` 会被静默丢弃；必须写成元组 `except (httpx.HTTPError, RuntimeError) as exc:`。
-6. **把 `try` 块包得过宽导致 `messages.pop()` 误删**：`try` 只包住 `stream_chat(...)` 外部 I/O 调用，失败弹回当条 `user` 消息并 `continue`，确保不破坏 `user`/`assistant` 交替配对。
+SSE 结束标志 `data: [DONE]` 是纯文本哨兵，不是合法 JSON。必须先判断再反序列化，否则每轮流式结束都会在最后一行炸 `JSONDecodeError`：
+
+```python
+# ❌ 直接反序列化导致流尾必炸 JSONDecodeError
+chunk = json.loads(raw_data)
+
+# ✅ 先识别结束哨兵再解析 JSON
+if raw_data == "[DONE]":
+    break
+chunk = json.loads(raw_data)
+```
+
+### 坑 2：忘记判空 `choices` 或把 `usage` 收得太靠后
+
+开启 `stream_options={"include_usage": True}` 后，上游往往在最后多推一帧专门汇报 `usage` 的统计帧，而且这一帧里的 `"choices"` 是空列表 `[]`。
+
+```python
+# ❌ 先判空 choices 再收 usage，流尾统计帧会被 continue 直接跳过，usage 永远为 None
+if not chunk.get("choices"):
+    continue
+if chunk.get("usage"):
+    usage = chunk["usage"]
+
+# ✅ 先收 usage，再判空 choices
+if chunk.get("usage"):
+    usage = chunk["usage"]
+choices = chunk.get("choices") or []
+if not choices:
+    continue
+```
+
+### 坑 3：流式报错时直接读 `resp.text` 触发 `ResponseNotRead`
+
+在 `client.stream()` 上下文里，响应体是按需逐块读取的。如果上游直接返回 `400` / `401` / `429`，还没读体就直接访问 `resp.text` 会抛出 `httpx.ResponseNotRead`：
+
+```python
+# ❌ 流式响应未读取前直接访问 .text 会抛 httpx.ResponseNotRead
+if resp.status_code >= 400:
+    raise RuntimeError(resp.text)
+
+# ✅ 先 resp.read() 把错误正文读入内存，再访问 resp.text
+if resp.status_code >= 400:
+    resp.read()
+    raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
+```
+
+### 坑 4：终端看着像“卡住然后一次性蹦出来”
+
+`print(piece, end="")` 默认带行缓冲——在遇到换行符 `\n` 之前，Python 会一直把增量文字憋在标准输出缓冲区里，直到最后 `print()` 才整段吐出来。实时打字机效果必须加 `flush=True`：
+
+```python
+# ❌ 缺 flush=True，看不出逐字流式效果
+print(piece, end="")
+
+# ✅ 每次收到片段立刻刷新终端缓冲区
+print(piece, end="", flush=True)
+```
+
+### 坑 5：多异常捕获写成 `except A or B:`
+
+Python 里 `A or B` 是布尔短路表达式，计算结果永远是第一个真值类 `A`，后面的 `B` 会被静默忽略、根本捕获不到：
+
+```python
+# ❌ 错误：or 短路求值等价于只捕获 httpx.HTTPError，RuntimeError 直接漏掉崩溃
+except httpx.HTTPError or RuntimeError as exc:
+
+# ✅ 正确：多异常必须写成元组
+except (httpx.HTTPError, RuntimeError) as exc:
+```
+
+### 坑 6：`try` 包得过宽导致 `messages.pop()` 误删历史消息
+
+失败回滚 `messages.pop()` 的前提是“刚刚 `append` 进去的那条 `user` 消息调用失败了”。如果把读取用户输入或非调用逻辑也包进同一个 `try` 块，异常发生时可能会把上一轮已经成功的 `assistant` 消息错弹出去，破坏 `user` / `assistant` 交替配对：
+
+```python
+# ✅ 先追入本轮 user 消息，try 只精准包住外部流式调用
+messages.append({"role": "user", "content": user_input})
+try:
+    reply, ... = stream_chat(client, messages)
+except (httpx.HTTPError, RuntimeError) as exc:
+    messages.pop()  # 仅弹出刚才失败的这条 user 消息
+    continue
+```

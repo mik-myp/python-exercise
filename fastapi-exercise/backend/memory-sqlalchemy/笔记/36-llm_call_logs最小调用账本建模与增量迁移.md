@@ -120,7 +120,7 @@ uv run alembic revision --autogenerate -m "add llm_call_logs table"
 - `session_id`、`assistant_message_id` 外键均带 `ondelete='SET NULL'` 且为 `nullable=True`；
 - `created_at` 虽未显式写 `nullable=False`，SQLAlchemy 2.x 已从 `Mapped[datetime]` 自动推导为 `nullable=False`。
 
-依次升级开发库、测试库并跑全量回归：
+依次升级开发库与测试库：
 
 ```bash
 # 1. 升级开发库 memory_v2
@@ -129,7 +129,4 @@ uv run alembic current
 
 # 2. 临时切换 DATABASE_URL 升级测试库 memory_v2_test
 (set -a && source .env && export DATABASE_URL="$TEST_DATABASE_URL" && uv run alembic upgrade head && uv run alembic current)
-
-# 3. 跑全量测试确认原有业务无回归（93 passed）
-uv run pytest -q
 ```

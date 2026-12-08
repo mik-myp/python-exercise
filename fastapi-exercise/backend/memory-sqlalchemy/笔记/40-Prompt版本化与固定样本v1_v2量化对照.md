@@ -164,18 +164,3 @@ uv run python -m practice.04_prompt_compare
    在样本 5（全英文书摘）上，`v1` 没规定中文输出，直接吐了超长英文摘要，当场撞上 Pydantic 的 `summary <= 200` 校验失败（触发第 2 次错误回传重试，单条飙到 `864/229` tokens、`4565ms`），且最终仍是全英文；`v2` 一次输出精炼中文（`446/104` tokens、`2109ms`），最终 6 条总耗时 `v2` 反而比 `v1` **快了近 4 秒**、总输出 Token 还少 80 个。
 3. **评测集必须持续针对真实边界“加难”**：
    当两个版本在评估集上都考满分时，不是优化到头了，而是考题出现了天花板效应；只有把隐蔽注入、跨语言、边界长度这些硬骨头放进固定样本集，评估指标才能真正指导迭代。
-
----
-
-## 5. 实测验证清单
-
-- `uv run pytest -q`：原有 **`93 passed`**；
-- `uv run python -m practice.04_prompt_compare`：`v1` 与 `v2` 跑完 6 条固定样本（共 13 次真实调用，含 `v1` 在样本 5 触发的 1 次真实 `ValidationError` 重试），输出 Schema、请求消息样例、每条原始 JSON 与清洗后字典，以及最终量化汇总表；
-- 隔离测试库冒烟验证 `POST /api/v2/notes/{note_id}/extract`：接入 `app/prompts.py`（默认 `v2`）后返回 `200`、`attempts: 1`、`sentiment: "neutral"`，账本正常记录 1 笔 `ok`（`425 / 116` tokens，`2795ms`），测完已清理临时数据。
-
----
-
-## 已知边界与升级路径
-
-- **6 条样本仅用于轻量对比**：本步先建立“改 Prompt 必须拿固定样本量化对比”的工程习惯；更完整的 30～50 条离线评估集（Eval Harness，覆盖召回、忠实度与安全一票否决门禁）会在 Stage 3 RAG 阶段展开。
-- **暂不在账本表新增 `prompt_version` 列**：当前线上路由统一走 `DEFAULT_NOTE_EXTRACT_PROMPT_VERSION = "v2"`，为保持轻装不额外发一次迁移；后续做线上多版本灰度实验时，再在 `llm_call_logs` 或 Trace 中记录生效版本号。

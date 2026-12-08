@@ -212,13 +212,3 @@ def update_entry(
         updated_at=book_shelf_entry.updated_at,
     )
 ```
-
----
-
-## 5. 验证清单
-
-1. **空 PATCH `{}` 与相同值 PATCH**：均返回 `200`，且 **`updated_at` 保持原值不变**，终端日志无 `UPDATE`。
-2. **省略 vs 显式 `null`**：仅传 `{"status": "reading"}` 保留原有 `rating` 和日期且 `updated_at` 变新；传 `{"rating": null, "finished_at": null}` 成功清空对应字段。
-3. **跨原值日期冲突**：原 `finished_at` 为 `2026-11-15`，单传 `{"started_at": "2026-11-16"}` → `422`（`detail` 为数组且 `loc: ["body"]`），原记录与 `updated_at` 不变；同一次 PATCH 同时传 `{"started_at": "2026-11-16", "finished_at": null}` → `200` 成功。
-4. **非法字段与类型**：`{"status": null}`、`{"rating": "4"}`、`{"rating": true}`、`{"title": "新书名"}`、`?foo=1` → 全部 `422`。
-5. **跨用户与不存在**：用户 B `PATCH` 用户 A 的记录或传 `not-a-uuid` → `404` `{"detail": "书架记录不存在"}`。

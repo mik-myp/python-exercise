@@ -334,9 +334,9 @@ if not chunk.choices:
 
 ---
 
-## 6. 用 `curl -N` 实测 SSE 打字机效果
+## 6. 用 `curl -N` 调试 SSE 打字机效果
 
-Swagger UI 会等整个 HTTP 响应结束才渲染结果框，看不出实时吐字效果。测试流式接口要用 `curl -N`（`--no-buffer`，禁用输出缓冲）：
+Swagger UI 会等整个 HTTP 响应结束才渲染结果框，看不出实时吐字效果。调试流式接口要用 `curl -N`（`--no-buffer`，禁用输出缓冲）：
 
 ```bash
 curl -N -X POST "http://127.0.0.1:8002/api/v2/chat/sessions/<你的SESSION_ID>/messages/stream" \
@@ -345,7 +345,7 @@ curl -N -X POST "http://127.0.0.1:8002/api/v2/chat/sessions/<你的SESSION_ID>/m
   -d '{"content": "请用两句话说明什么是异步生成器。"}'
 ```
 
-预期终端逐行实时蹦出：
+正常情况下终端会逐行实时蹦出：
 
 ```text
 data: {"type": "delta", "content": "异步"}
@@ -356,8 +356,3 @@ data: {"type": "delta", "content": "生成器"}
 
 data: {"type": "done", "user_message_id": "...", "assistant_message_id": "..."}
 ```
-
-流结束后再调 `GET /api/v2/chat/sessions` 和 `GET /api/v2/chat/sessions/<SESSION_ID>/messages`，核对三件事：
-1. 两条新消息已按 `seq` 递增落库；
-2. 该会话的 `updated_at` 已同步刷新；
-3. 继续发下一轮请求时，模型能记住刚才流式聊过的内容。

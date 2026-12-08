@@ -122,27 +122,3 @@ def delete_note(
 
 > **为什么 `if "entry_id" in updates and updates["entry_id"] is not None:` 两半条件缺一不可？**
 > 只写 `updates.get("entry_id") is not None` 也能达到相同效果；把两半显式拆开更直观——只有客户端明确传了非空的 `entry_id`（打算改绑）时才去查 `bookshelf_entries`，传 `null`（解绑）或压根没传时都不做多余查询。
-
----
-
-## 3. 回归测试验收（[tests/test_notes.py](../tests/test_notes.py)）
-
-本步补充了 29 项自动化回归用例，直接复用 [tests/conftest.py](../tests/conftest.py) 的外层事务 + `SAVEPOINT` 回滚机制，确保每次运行结束测试库零脏数据残留。
-
-| 测试组 | 覆盖重点 |
-|---|---|
-| 认证守卫（5 项） | 5 个 `/notes` 接口未登录均返回 `401` 且带 `WWW-Authenticate: Bearer` |
-| 创建与详情（1 项综合） | 独立/关联创建、去空白、同名允许、跨用户/不存在 `entry_id` 返 `404`、详情隔离 |
-| 局部更新（1 项综合） | 空 `{}` / 同值不改 `updated_at`、`entry_id: null` 解绑、改绑自己/他人书架、越权 `404` |
-| 删除与外键联动（1 项综合） | 删笔记返 `204` 且不伤书架记录；删书架记录触发 `ON DELETE SET NULL` 保留笔记 |
-| 列表分页与搜索（1 项综合） | 空列表、跨用户隔离、倒序/升序与 `id` 次排序、分页 `total`、`entry_id` 筛选、`%` / `_` 字面搜索 |
-| 参数校验（18 项） | 创建、局部更新与列表查询的各类 `422` 非法输入边界 |
-| 数据库兜底（2 项） | 绕过接口直写空标题/空正文触发 PostgreSQL `CHECK` 约束 `IntegrityError` |
-
-运行全量回归验证：
-
-```bash
-cd fastapi-exercise/backend/memory-sqlalchemy
-uv run pytest -q
-# 93 passed
-```

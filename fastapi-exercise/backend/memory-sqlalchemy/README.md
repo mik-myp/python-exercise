@@ -1,10 +1,10 @@
 # Memory v2：生产级后端与 AI 演进载体
 
-最近更新：2026-12-07
+最近更新：2026-12-08
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
 
-**当前进度：Stage 1（Step 1～9d，93 passed）已正式验收通关；Stage 2 已完成 Step 1～6（LLM 原理、裸 `httpx`/SDK 对照、聊天两表与同步/SSE 流式接口、`llm_call_logs` 账本与查账、结构化输出/提示注入原理、`POST /notes/{note_id}/extract` 校验重试闭环及 `app/prompts.py` 版本化与 6 样本对照，笔记 29～40）。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py` 与 Step 6c 离线对照脚本 `practice/04_prompt_compare.py` 由学习者授权 AI 补齐，其余全部业务表、接口、Prompt 模块与练习脚本均由学习者独立手写完成。
+**当前进度：Stage 1（Step 1～9d，93 passed）已正式验收通关；Stage 2 已完成 Step 1～7（LLM 原理、裸 `httpx`/SDK 对照、聊天两表与同步/SSE 流式接口、`llm_call_logs` 账本与查账、结构化输出/提示注入原理、`POST /notes/{note_id}/extract` 校验重试闭环、`app/prompts.py` 版本化与 6 样本对照，以及多轮 Tool Calling 循环与 3 个强隔离只读查库工具接入，笔记 29～43）。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py` 与 Step 6c 离线对照脚本 `practice/04_prompt_compare.py` 由学习者授权 AI 补齐，其余全部业务表、接口、Prompt/工具模块与练习脚本均由学习者独立手写完成。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -62,9 +62,9 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 
 - `app/main.py`：应用、错误适配、CORS、健康检查与路由挂载。
 - `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`、`chat.py`：认证、标签、书架、读书笔记与聊天/账本路由。
-- `app/services/llm.py`：LLM 同步/异步流式调用封装与 SSE 帧格式化；`app/prompts.py`：带版本号的 Prompt 构造模块。
+- `app/services/llm.py`：LLM 同步/异步流式调用封装与 SSE 帧格式化；`app/services/tools.py`：面向聊天助手的 3 个强隔离只读查库工具与执行器；`app/prompts.py`：聊天系统提示词与带版本号的提取 Prompt 构造模块。
 - `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
-- `practice/`：Stage 2 前置与实验脚本（`config.py`、`01_llm_raw_http.py`、`02_llm_stream_sse.py`、`03_llm_openai_sdk.py`、`04_prompt_compare.py`）。
+- `practice/`：Stage 2 前置与实验脚本（`config.py`、`01_llm_raw_http.py`、`02_llm_stream_sse.py`、`03_llm_openai_sdk.py`、`04_prompt_compare.py`、`05_tool_calling_loop.py`）。
 - `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
 
 ## 学习笔记
@@ -111,6 +111,9 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [38：结构化输出、受限解码与提示注入原理](笔记/38-结构化输出、受限解码与提示注入原理.md) | 格式翻车根因、受限解码（Token 掩码）三档约束、校验与有限次重试、提示注入纵深防御与 Prompt 版本化 |
 | [39：读书笔记结构化提取、校验重试与记账闭环](笔记/39-读书笔记结构化提取、校验重试与记账闭环.md) | `NoteExtractData`、`response_format` 扩展、`model_validate_json` 校验、有限次错误回传重试与逐次独立记账 |
 | [40：Prompt 版本化与固定样本 `v1 / v2` 量化对照](笔记/40-Prompt版本化与固定样本v1_v2量化对照.md) | `app/prompts.py` 抽离、`dedent`、`get_args(Literal)` 避坑、`-m` 运行与 6 条固定样本真实跑分对比 |
+| [41：Tool Calling 底层原理、协议字段与工程红线](笔记/41-Tool_Calling底层原理、协议字段与工程红线.md) | “菜单派单”本质、`tools` 与 JSON Schema 字段逐项拆解、多轮消息配对铁律、推理字段回传与 5 条工程红线 |
+| [42：独立多轮 Tool Calling 循环最小实验](笔记/42-独立多轮Tool_Calling循环最小实验.md) | `practice/05_tool_calling_loop.py` 完整闭环、并行工具与 token 增长观察、`status=None` 死代码与平均分分母踩坑 |
+| [43：强隔离只读工具与聊天接口多轮 Tool Calling 接入](笔记/43-Memory_v2强隔离只读工具与聊天接口多轮Tool_Calling接入.md) | `LlmReply` 解耦、3 个 `user_id` 位置参数强隔离只读工具、7 个高频真坑详析、表设计权衡与 Pydantic 演进示范 |
 
 ## 目录入口
 

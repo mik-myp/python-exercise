@@ -271,14 +271,3 @@ UPDATE approvals SET status = 'executing' WHERE id = :id AND status = 'pending';
 ```
 
 > **心法**：Python 层的 `if` 永远挡不住跨请求并发；凡涉及唯一性、扣减或状态流转，必须把最终裁决权下沉到数据库原子机制。
-
----
-
-## 4. 验证清单
-
-1. **最简创建（只传书名和作者）**：提交 `{"title": "  Python 入门  ", "author": " 示例作者 "}` → `201`，自动去空格、`status: "want"`、`rating: null`、`started_at: null`、`finished_at: null`、`tags: []`、`created_at == updated_at`。
-2. **多用户共享书目**：用户 B 用同样 `title` 和 `author` 添加 → `201`，返回的 `book.book_id` 与用户 A **完全相同**，但 `entry_id` 不同。
-3. **双线程并发新建同一书目**：用户 A 与用户 B 同时添加全新书目 → 双双 `201`，返回同一个 `book_id`，数据库 `books` 表仅生成 1 条记录。
-4. **同用户重复添加**：用户 A 再次添加同一本书 → `409` `{"detail": "该书已在书架中"}`，日志可见 `ROLLBACK`。
-5. **严格 `rating` 拦截**：传 `"4"`、`true`、`4.0`、`0`、`6` → 全部返回 `422`；传整数 `4` 或 `null` → `201`。
-6. **跨字段日期与非法输入**：`started_at > finished_at` → `422`（`loc: ["body"]`）；`status: null`、未知键 `tags: []` 或 `?foo=1` → 全部返回 `422`。

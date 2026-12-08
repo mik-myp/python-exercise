@@ -3,11 +3,11 @@
 import json
 import time
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from openai import AsyncOpenAI, OpenAI
-from openai.types.chat import ChatCompletionMessageParam
+from openai.types.chat import ChatCompletion, ChatCompletionMessageParam
 
 from app.config import API_KEY, BASE_URL, MODEL
 
@@ -23,6 +23,8 @@ class LlmReply:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     latency_ms: int = 0
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
+    assistant_message: dict[str, Any] | None = None
 
 
 @dataclass
@@ -43,6 +45,8 @@ def format_sse(payload: dict) -> str:
 def generate_chat_reply(
     messages: list[ChatCompletionMessageParam],
     response_format: dict[str, Any] | None = None,
+    tools: list[dict[str, Any]] | None = None,
+    tool_choice: str | dict[str, Any] | None = None,
 ) -> LlmReply:
     """发一次同步非流式对话请求，校验非空后返回正文与调用统计。"""
     # 1. 延迟校验 LLM 配置，避免纯数据库迁移和旧业务测试在导入期被卡住
@@ -59,21 +63,32 @@ def generate_chat_reply(
     if response_format is not None:
         config["response_format"] = response_format
 
+    if tools is not None:
+        config["tools"] = tools
+
+    if tool_choice is not None:
+        config["tool_choice"] = tool_choice
+
     # 2. 用 with 托管客户端连接池，记录本次上游调用耗时（毫秒）
     with OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=60.0) as client:
         start = time.perf_counter()
-        resp = client.chat.completions.create(**config)
+        resp: ChatCompletion = client.chat.completions.create(**config)
         latency_ms = int((time.perf_counter() - start) * 1000)
 
-        # 3. 判空 choices 与正文，防止推理耗光或异常空回落库撞内容非空约束
+        # 3. 判空 choices 与返回体：仅在既无正文又无 tool_calls 时视为空回复报错
         if not resp.choices:
             raise RuntimeError("模型返回正文为空")
 
-        content = resp.choices[0].message.content or ""
-        if content == "":
+        msg = resp.choices[0].message
+
+        content = msg.content or ""
+
+        raw_tool_calls = msg.tool_calls or []
+
+        if content == "" and not raw_tool_calls:
             raise RuntimeError("模型返回正文为空")
 
-        # 4. 未返回 usage 时填 None 而不是 0，明确区分“未知”与“真消耗 0 token”
+        # 4. 提取纯字典结构解耦 SDK 类，并保留 exclude_none 后的完整 assistant 消息供多轮回传
         return LlmReply(
             content=content,
             req_model=MODEL,
@@ -82,6 +97,15 @@ def generate_chat_reply(
             prompt_tokens=resp.usage.prompt_tokens if resp.usage else None,
             completion_tokens=resp.usage.completion_tokens if resp.usage else None,
             latency_ms=latency_ms,
+            tool_calls=[
+                {
+                    "id": tc.id,
+                    "name": tc.function.name,
+                    "arguments": tc.function.arguments,
+                }
+                for tc in raw_tool_calls
+            ],
+            assistant_message=msg.model_dump(exclude_none=True),
         )
 
 

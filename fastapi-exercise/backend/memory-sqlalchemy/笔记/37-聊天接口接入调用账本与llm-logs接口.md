@@ -488,18 +488,3 @@ if session_missing:
     yield format_sse({"type": "error", "detail": "会话不存在"})
     return
 ```
-
----
-
-## 5. 端到端验证清单
-
-在隔离测试库上完成以下 8 项核对（不污染开发库数据）：
-
-1. **同步成功落账**：调 `POST /api/v2/chat/sessions/{id}/messages`，确认 `GET /api/v2/llm-logs` 新增 1 条 `status="ok"` 记录，且 `assistant_message_id`、`res_model`、`prompt_tokens`、`completion_tokens`、`latency_ms` 全部有值；
-2. **流式成功落账**：调 `POST /api/v2/chat/sessions/{id}/messages/stream`，流结束后确认账本精准新增 1 条 `status="ok"`，且流尾 token 与 `res_model` 完整入账；
-3. **同步上游失败留账**：模拟模型异常，确认返回 `502`、`chat_messages` 零脏写入，但账本留存 1 条 `status="error"` + 截断后的 `error_message`；
-4. **流式上游失败留账**：模拟流式中断，确认收到 `error` 帧、消息不落库，账本留存 `status="error"`；
-5. **流式空正文留账**：模拟流式吐出空正文，确认账本先落 `status="error"`（`error_message="模型返回正文为空"`）再收到 `error` 帧；
-6. **跨用户查账隔离**：换另一个用户账号调 `GET /api/v2/llm-logs`，确认返回空列表、看不到他人流水，访问他人会话仍返回 `404`；
-7. **删会话保账单（`SET NULL`）**：删除带账单的 `chat_sessions` 行，确认关联 `chat_messages` 级联清空，但 `llm_call_logs` 行完整保留且 `session_id` / `assistant_message_id` 自动变为 `NULL`；
-8. **全量回归**：运行 `uv run pytest -q`，确认原有业务测试 `93 passed` 无回归。

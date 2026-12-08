@@ -16,6 +16,7 @@ from app.config import MODEL
 from app.db import SessionLocal
 from app.deps import get_current_user, get_db
 from app.models import ChatMessage, ChatSession, LlmCallLog, User
+from app.prompts import CHAT_SYSTEM_PROMPT
 from app.schemas import (
     ChatMessageCreate,
     ChatMessageListPublic,
@@ -32,6 +33,9 @@ from app.services.llm import (
     generate_chat_reply,
     stream_chat_reply,
 )
+from app.services.tools import CHAT_TOOLS, execute_user_tool
+
+MAX_TOOL_ROUNDS = 4
 
 router = APIRouter(prefix="/api/v2", tags=["chat"])
 
@@ -154,7 +158,7 @@ def create_messages(
         {"role": item.role, "content": item.content} for item in history
     ]
     messages: list[ChatCompletionMessageParam] = [
-        {"role": "system", "content": "你是一个简洁的阅读助手，用中文回答。"},
+        {"role": "system", "content": CHAT_SYSTEM_PROMPT},
         *history_messages,
         {"role": "user", "content": data.content},
     ]
@@ -164,62 +168,103 @@ def create_messages(
     user_seq = last_seq + 1
     assistant_seq = user_seq + 1
 
-    # 4. 先调外部模型再写库；失败时先 commit 一条 error 账单，再返回 502（消息表零脏数据）
-    start = time.perf_counter()
-    try:
-        llm_reply = generate_chat_reply(messages=messages)
-    except (RuntimeError, APIError) as exc:
-        latency_ms = int((time.perf_counter() - start) * 1000)
-        error_llm_call_log = LlmCallLog(
-            user_id=current_user.id,
-            session_id=session_id,
-            req_model=MODEL or "unconfigured",
-            status="error",
-            latency_ms=latency_ms,
-            error_message=f"{type(exc).__name__}: {exc}"[:500],
-        )
-        db.add(error_llm_call_log)
-        db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="AI 模型失败",
-        )
+    # 4. 进入多轮 Tool Calling 循环（最多 MAX_TOOL_ROUNDS 轮），每轮真实调用独立记账
+    for _ in range(MAX_TOOL_ROUNDS):
+        start = time.perf_counter()
+        try:
+            llm_reply = generate_chat_reply(
+                messages=messages, tools=CHAT_TOOLS, tool_choice="auto"
+            )
+        except (RuntimeError, APIError) as exc:
+            latency_ms = int((time.perf_counter() - start) * 1000)
+            error_llm_call_log = LlmCallLog(
+                user_id=current_user.id,
+                session_id=session_id,
+                req_model=MODEL or "unconfigured",
+                status="error",
+                latency_ms=latency_ms,
+                error_message=f"{type(exc).__name__}: {exc}"[:500],
+            )
+            db.add(error_llm_call_log)
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="AI 模型失败",
+            )
 
-    # 5. 先 flush 生成 assistant_message.id，再同事务写入 ok 账单并刷新会话活跃时间
-    user_message = ChatMessage(
-        session_id=session_id,
-        seq=user_seq,
-        role="user",
-        content=data.content,
+        if llm_reply.tool_calls:
+            # 4a. 工具轮先独立落账并提交，再配对回填 assistant 申请单与本地只读工具结果
+            ok_llm_call_log = LlmCallLog(
+                user_id=current_user.id,
+                session_id=session_id,
+                req_model=llm_reply.req_model,
+                res_model=llm_reply.res_model,
+                status="ok",
+                finish_reason=llm_reply.finish_reason,
+                prompt_tokens=llm_reply.prompt_tokens,
+                completion_tokens=llm_reply.completion_tokens,
+                latency_ms=llm_reply.latency_ms,
+            )
+            db.add(ok_llm_call_log)
+            db.commit()
+            messages.append(llm_reply.assistant_message)
+            for tc in llm_reply.tool_calls:
+                result_str = execute_user_tool(
+                    db=db,
+                    user_id=current_user.id,
+                    name=tc["name"],
+                    raw_arguments=tc["arguments"],
+                )
+                messages.append(
+                    {"role": "tool", "tool_call_id": tc["id"], "content": result_str}
+                )
+            # 结束本轮只读工具查询开启的隐式读事务，避免下一轮调外部模型时连接处于 idle in transaction
+            db.rollback()
+        else:
+            # 5. 拿到最终正文：先 flush 生成 assistant_message.id，再同事务写入最终账单并刷新活跃时间
+            user_message = ChatMessage(
+                session_id=session_id,
+                seq=user_seq,
+                role="user",
+                content=data.content,
+            )
+            assistant_message = ChatMessage(
+                session_id=session_id,
+                seq=assistant_seq,
+                role="assistant",
+                content=llm_reply.content,
+            )
+
+            db.add_all([user_message, assistant_message])
+            db.flush()
+
+            ok_llm_call_log = LlmCallLog(
+                user_id=current_user.id,
+                session_id=session_id,
+                assistant_message_id=assistant_message.id,
+                req_model=llm_reply.req_model,
+                res_model=llm_reply.res_model,
+                status="ok",
+                finish_reason=llm_reply.finish_reason,
+                prompt_tokens=llm_reply.prompt_tokens,
+                completion_tokens=llm_reply.completion_tokens,
+                latency_ms=llm_reply.latency_ms,
+            )
+
+            db.add(ok_llm_call_log)
+            session.updated_at = datetime.now(UTC)
+            db.commit()
+
+            return {
+                "user_message": user_message,
+                "assistant_message": assistant_message,
+            }
+
+    # 6. 跑满最大轮数仍未收敛：由后端强制熔断，前面各轮真实账单已留底、消息表零脏数据
+    raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail="AI 工具调用超过最大轮数上限",
     )
-    assistant_message = ChatMessage(
-        session_id=session_id,
-        seq=assistant_seq,
-        role="assistant",
-        content=llm_reply.content,
-    )
-
-    db.add_all([user_message, assistant_message])
-    db.flush()
-
-    ok_llm_call_log = LlmCallLog(
-        user_id=current_user.id,
-        session_id=session_id,
-        assistant_message_id=assistant_message.id,
-        req_model=llm_reply.req_model,
-        res_model=llm_reply.res_model,
-        status="ok",
-        finish_reason=llm_reply.finish_reason,
-        prompt_tokens=llm_reply.prompt_tokens,
-        completion_tokens=llm_reply.completion_tokens,
-        latency_ms=llm_reply.latency_ms,
-    )
-
-    db.add(ok_llm_call_log)
-    session.updated_at = datetime.now(UTC)
-    db.commit()
-
-    return {"user_message": user_message, "assistant_message": assistant_message}
 
 
 @router.post("/chat/sessions/{session_id}/messages/stream")

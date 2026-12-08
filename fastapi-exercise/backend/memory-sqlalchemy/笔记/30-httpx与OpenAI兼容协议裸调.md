@@ -226,6 +226,45 @@ if __name__ == "__main__":
 
 ## 6. 本步最容易踩的 3 个坑
 
-1. **`BASE_URL` 尾部斜杠导致拼出双斜杠**：如果 `.env` 写成 `http://127.0.0.1:3425/v1/`，直接字符串拼接会变成 `.../v1//chat/completions`，有些网关直接返回 `404`。养成习惯先 `.rstrip("/")`。
-2. **忘记调 `resp.raise_for_status()`**：服务端返回 `400` / `401` / `404` / `429` 时响应体也是 JSON（`{"error": {...}}`）。不检查状态码就往下取 `data["choices"]`，会误报成 `KeyError: 'choices'`，掩盖真正的接口报错。
-3. **排错时顺手把错误响应正文打出来**：如果触发 `httpx.HTTPStatusError`，真正有用的原因往往在 `exc.response.text` 里（例如模型名写错、配额不足、参数不支持）。
+### 坑 1：`BASE_URL` 尾部斜杠拼出双斜杠 `//`
+
+在 `.env` 里写 `LLM_BASE_URL=http://127.0.0.1:3425/v1/` 时，如果直接做字符串拼接，请求路径会变成 `.../v1//chat/completions`，部分网关和反向代理会直接返回 `404`。
+
+```python
+# ❌ 保留末尾斜杠，拼出 .../v1//chat/completions
+BASE_URL = os.getenv("LLM_BASE_URL", "")
+url = f"{BASE_URL}/chat/completions"
+
+# ✅ 读取配置时统一去掉尾部斜杠
+BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
+url = f"{BASE_URL}/chat/completions"
+```
+
+### 坑 2：忘记调 `resp.raise_for_status()`，真实报错被 `KeyError` 掩盖
+
+上游返回 `400` / `401` / `404` / `429` 时，响应体通常也是合法 JSON（`{"error": {"message": "..."}}`）。如果不先检查 HTTP 状态码就直接取 `data["choices"]`，终端只会报 `KeyError: 'choices'`，把真正的鉴权失败或限流原因彻底藏起来。
+
+```python
+# ❌ 跳过状态码检查，401/429 也被误报成 KeyError: 'choices'
+resp = client.post(url, headers=headers, json=payload)
+data = resp.json()
+content = data["choices"][0]["message"]["content"]
+
+# ✅ 先检状态码再解析正文
+resp = client.post(url, headers=headers, json=payload)
+resp.raise_for_status()
+data = resp.json()
+```
+
+### 坑 3：捕获 `HTTPStatusError` 时没打印 `exc.response.text`
+
+`httpx.HTTPStatusError` 默认的 `str(exc)` 只包含状态码和 URL，不包含网关返回的具体错误 JSON。排错时直接打印 `exc.response.text`，一眼就能看到是模型名写错、配额不足还是参数不支持：
+
+```python
+# ✅ 捕获状态码异常时一并输出上游错误正文
+try:
+    resp.raise_for_status()
+except httpx.HTTPStatusError as exc:
+    print(f"HTTP {exc.response.status_code}: {exc.response.text}")
+    raise
+```

@@ -139,18 +139,3 @@ items = [NotePublic.model_validate(item) for item in rows]
 ### 2. 为什么不能省略 `id.asc()` 次排序键
 
 如果同一秒内连续创建多篇笔记，仅按 `created_at DESC` 排序时，PostgreSQL 对时间相同的行不保证稳定顺序，翻页（`offset=0, limit=2` → `offset=2, limit=2`）可能出现重复或漏条。加上 `ReadingNote.id.asc()` 后，任意时刻的排序结果都完全确定。
-
----
-
-## 4. 关键边界实测清单
-
-| 验证场景 | 预期结果 |
-|---|---|
-| 未携带 Token 请求列表 | `401` |
-| 空笔记列表 | `200`，`items=[]`、`total=0` |
-| 默认排序（`created_at_desc`）+ 同时间戳次排序 `id ASC` + 跨用户隔离 | 仅返回当前用户笔记，同时间两篇严格按 `id` 升序 |
-| `sort=created_at_asc` 与 `offset=1&limit=2` 分页 | `total` 保持过滤后总数 `4`，`items` 精确截取 2 条 |
-| 按自己的 `entry_id` 筛选 | 仅返回挂在该书架记录下的笔记 |
-| 按他人或不存在的 `entry_id` 筛选 | 统一返回 `404` |
-| 搜索 `q=100%`、`q=%`、`q=_`、正文关键词以及 `entry_id + q` 组合 | 精确字面命中，不把 `%` / `_` 当通配符乱匹配 |
-| 非法 `offset / limit / sort / 空白 q / 未知查询参数` | `422` |

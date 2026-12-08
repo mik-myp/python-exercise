@@ -184,7 +184,7 @@ uv run alembic check
 - `alembic current`：`b199249b3480 (head)`
 - `alembic check`：`No new upgrade operations detected.`
 
-### 同步升级测试库并跑通回归
+### 同步升级测试库
 
 测试库沿用[笔记 19](19-为测试库应用现有Alembic迁移.md)的做法，只在单条命令里临时覆盖 `DATABASE_URL`，不修改 `.env`：
 
@@ -192,16 +192,12 @@ uv run alembic check
 set -a && source .env && set +a
 DATABASE_URL="$TEST_DATABASE_URL" uv run alembic upgrade head
 DATABASE_URL="$TEST_DATABASE_URL" uv run alembic current
-
-# 验证原有 112 项业务回归未受任何破坏
-uv run pytest -q
 ```
 
 ### 直查数据库核对最终落地结构
 
-在 PostgreSQL 开发库与测试库分别执行 `\d reading_notes`，确认最终建表结果完全符合预期：
+在 PostgreSQL 开发库与测试库分别执行 `\d reading_notes`，确认最终建表结果符合预期：
 
 - `entry_id` 的 `Nullable` 为空（允许 `NULL`）；
 - 主键 `"pk_reading_notes"`、非空检查 `"ck_reading_notes_title_not_empty"` / `"ck_reading_notes_content_not_empty"` 均已按统一命名约定生效；
-- 外键 `"fk_reading_notes_entry_id_bookshelf_entries"` 明确带上了 `ON DELETE SET NULL`；
-- 开发库里原本已有的 2 条 `users` 记录完整保留，没有因为新增表而丢失任何旧数据；原有 `112 passed` 回归测试全绿。
+- 外键 `"fk_reading_notes_entry_id_bookshelf_entries"` 明确带上了 `ON DELETE SET NULL`。

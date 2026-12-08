@@ -118,7 +118,7 @@ uv run alembic revision --autogenerate -m "add chat sessions and messages tables
 - `upgrade()` 先建父表 `chat_sessions`，再建子表 `chat_messages`，`ondelete='CASCADE'`、`server_default='新对话'`、3 条 `CheckConstraint` 与唯一约束齐全；
 - `downgrade()` 反向先删 `chat_messages`，再删 `chat_sessions`，避免外键约束拦截。
 
-确认无误后依次升级开发库、测试库并跑全量回归：
+确认无误后依次升级开发库与测试库：
 
 ```bash
 # 1. 升级开发库 memory_v2
@@ -127,15 +127,36 @@ uv run alembic current
 
 # 2. 不改 .env，在子 shell 临时切换 DATABASE_URL 升级测试库 memory_v2_test
 (set -a && source .env && export DATABASE_URL="$TEST_DATABASE_URL" && uv run alembic upgrade head && uv run alembic current)
-
-# 3. 验证原有业务测试全部通过（93 passed）
-uv run pytest -q
 ```
 
 ---
 
 ## 4. 这一步亲眼踩到的 3 个坑
 
-1. **Docker PostgreSQL 容器未启动就跑 `--autogenerate`**：Alembic 需要先连上开发库读取现有 schema 再对比模型差异，容器没起来直接连接失败。每次迁移前先 `docker compose ps` 确认。
-2. **必填列误写成 `nullable=True`**：写模型时手顺很容易把非空列写成 `nullable=True`，如果没在生成迁移前自查，数据库层就会放任 `user_id`、`role`、`content` 写入 `NULL`。
-3. **字符串检查约束里的拼写错误（`'systeam'`）**：`CheckConstraint` 里的 SQL 是纯字符串，Python 语法检查不会报错，一旦进了数据库表，之后每次插入 `'system'` 消息都会直接撞约束炸掉。生成迁移后必须逐行肉眼审阅约束原文。
+### 坑 1：Docker PostgreSQL 容器未启动就跑 `--autogenerate`
+
+Alembic 的 `--autogenerate` 不是纯离线读 Python 文件，它必须先连上开发库读取现有真实 schema，再与 `Base.metadata` 对比算差异。容器没启动时会直接报连接拒绝错误，每次生成迁移前先确认 `docker compose ps` 中 `postgres` 处于 `Up` 状态。
+
+### 坑 2：必填列误写成 `nullable=True`
+
+手顺复制可空字段时，容易把本该必填的外键或内容列标成 `nullable=True`：
+
+```python
+# ❌ 放任数据库写入 user_id / role / content 为 NULL 的脏记录
+user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+
+# ✅ 与非空类型注解 Mapped[str] 对齐，由数据库约束兜底
+user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False)
+```
+
+### 坑 3：`CheckConstraint` 字符串里的拼写错误（`'systeam'`）
+
+`CheckConstraint` 里的 SQL 条件是普通字符串，Python 解释器和类型检查器都不会校验里面的英文拼写。一旦 `'systeam'` 写进了迁移脚本并升级到数据库，后续每次插入正常的 `role='system'` 都会撞约束炸 `IntegrityError`：
+
+```python
+# ❌ 字符串拼写错误不会在写代码时报错，直到写入数据库才暴雷
+CheckConstraint("role IN ('systeam', 'user', 'assistant', 'tool')", name="role_valid")
+
+# ✅ 生成迁移脚本后，必须逐行肉眼核对所有 CheckConstraint 原文
+CheckConstraint("role IN ('system', 'user', 'assistant', 'tool')", name="role_valid")
+```

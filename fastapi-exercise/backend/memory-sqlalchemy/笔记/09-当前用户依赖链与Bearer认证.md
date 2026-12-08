@@ -280,13 +280,3 @@ FastAPI 通过 `UserPublic`（已配 `from_attributes=True`）自动序列化 `c
 1. **它是路由通用的 `Depends` 依赖吗？**：是就放 `deps.py`（如 `get_db`、`get_current_user`）。
 2. **它描述“数据库表”还是“接口 JSON”？**：数据库表放 `models.py`，接口请求/响应/查询参数放 `schemas.py`。
 3. **依赖箭头有没有逆行？**：只要下层（如 `security.py` 或 `models.py`）试图 `import` 上层（如 `deps.py` 或 `main.py`），就说明位置放反了。
-
----
-
-## 5. 验证清单
-
-1. **合法 token**：带 `Authorization: Bearer <token>` 请求 `GET /api/v2/users/me` → `200` `{"id": "...", "username": "..."}`。
-2. **缺请求头**：不带 `Authorization` → `401` + `WWW-Authenticate: Bearer`。
-3. **篡改 token**：改掉末尾一个字符 → `401` + `WWW-Authenticate: Bearer`。
-4. **幽灵用户**：用正确 `SECRET_KEY` 签一个不存在 `sub` 的 token → `401`（验证 `db.get()` 生效）。
-5. **未知查询参数**：`GET /api/v2/users/me?foo=1` → `422`。

@@ -186,13 +186,47 @@ def load_book_by_sql(session: Session, book_id: int) -> Book | None:
 
 ## 5. 常见坑点
 
-| 误用 | 修正 |
-|---|---|
-| 只展示两列却加载整张表 ORM 实体 | 改用 `select(Book.id, Book.title)` + `.mappings()` |
-| 以为 Core 只能读不能写 | Core 支持完整 `insert`/`update`/`delete`，只是不维护 ORM 对象状态 |
-| 对 `select(Book.id, Book.title)` 调 `.scalars()` | 只会拿到第 1 列 `id`；多列查询用 `.all()` 或 `.mappings().all()` |
-| 用 f-string 拼用户输入进 `text()` | 固定 SQL 结构 + `:param` 绑定参数 |
-| 盲目认为 ORM 永远比 Core/SQL “高级” | 按对象生命周期需求与 SQL 复杂度务实选择 |
+### 坑 1：只展示两列却加载整张表的 ORM 实体
+
+列表页只需要 `id` 和 `title`，如果写 `select(Book)`，SQLAlchemy 会把大文本列全查回来，再把每一行封装成受 Session 追踪的 ORM 实体，既占内存又多耗 CPU。轻量展示应改用部分列查询：
+
+```python
+# ❌ 拉回整行大字段并创建完整 ORM 实体
+books = session.scalars(select(Book)).all()
+
+# ✅ 只查需要的两列，返回轻量只读字典视图
+rows = session.execute(select(Book.id, Book.title)).mappings().all()
+```
+
+### 坑 2：误以为 Core 只能读不能写
+
+Core 同样提供完整的 `insert()`、`update()`、`delete()` DML 语句，而且非常适合批量写、以及像 PostgreSQL `ON CONFLICT DO NOTHING` 这类方言特性——它和 ORM 的区别只在于**不维护 Python 层的对象身份映射与脏检查**。
+
+### 坑 3：对多列查询误调 `.scalars()`，后面的列静默消失
+
+`.scalars()` 只提取每一行的**第 1 列**！对多列查询调 `.scalars()` 不会报错，但第 2 列之后的字段全丢了：
+
+```python
+# ❌ 只拿到一串 Book.id，title 被静默丢弃
+session.scalars(select(Book.id, Book.title)).all()
+
+# ✅ 多列查询用 .all()（拿 Row 元组）或 .mappings().all()（拿类字典视图）
+session.execute(select(Book.id, Book.title)).mappings().all()
+```
+
+### 坑 4：在 `text()` 里用 f-string 拼用户输入
+
+```python
+# ❌ 严重 SQL 注入漏洞
+session.execute(text(f"SELECT * FROM books WHERE title = '{user_input}'"))
+
+# ✅ 固定 SQL 骨架 + :param 参数化绑定
+session.execute(text("SELECT * FROM books WHERE title = :title"), {"title": user_input})
+```
+
+### 坑 5：盲目认为 ORM 永远比 Core 或原生 SQL “高级”
+
+三层入口是同一套工具箱里的不同扳手，不是高低等级之分：需要对象追踪和关系导航用 ORM；需要批量 DML、精准部分列或方言特性用 Core；需要复杂窗口函数、CTE 或数据库特有诊断语句就直写参数化 `text()`。
 
 ---
 

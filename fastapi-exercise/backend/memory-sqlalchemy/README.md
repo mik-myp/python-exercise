@@ -4,7 +4,7 @@
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
 
-**当前进度：Stage 1 与 Stage 2（Step 1～8）已全部正式验收通关，后端自动化回归 `124 passed`，笔记 01～47 全部按大白话防遗忘注释与宽松排版标准定稿。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py`、Stage 2 Step 6c `practice/04_prompt_compare.py` 与 Step 8d `tests/test_llm_services.py` / `tests/test_chat_and_extract.py` 由学习者授权 AI 补齐，其余全部业务表、接口、服务模块与练习脚本均由学习者独立手写完成。
+**当前进度：Stage 1 与 Stage 2 已全部正式验收通关（后端自动化回归 `124 passed`），Stage 3（RAG 知识检索系统）已完成 Step 1，笔记 01～49 全部定稿。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py`、Stage 2 Step 6c `practice/04_prompt_compare.py`、Step 8d `tests/test_llm_services.py` / `tests/test_chat_and_extract.py` 及 Stage 3 Step 1 `practice/07_text_chunking.py` 由学习者授权 AI 补齐，其余全部业务表、接口、服务模块与练习脚本均由学习者独立手写完成。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -64,7 +64,7 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 - `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`、`chat.py`：认证、标签、书架、读书笔记与聊天/账本路由。
 - `app/services/llm.py`：LLM 同步/异步流式调用封装（含永久/瞬时故障分类、`max_retries=0` 显式指数退避加抖动与首帧前流式重试）及 SSE 帧格式化；`app/services/context.py`：显式 Context Budget 估算、倒序历史裁剪与孤儿保护；`app/services/quota.py`：复用账本的按用户每日调用配额守卫；`app/services/tools.py`：3 个强隔离只读查库工具与执行器；`app/prompts.py`：同步/流式聊天系统提示词与带版本号的提取 Prompt 构造模块。
 - `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
-- `practice/`：Stage 2 前置与实验脚本（`config.py`、`01_llm_raw_http.py`、`02_llm_stream_sse.py`、`03_llm_openai_sdk.py`、`04_prompt_compare.py`、`05_tool_calling_loop.py`）。
+- `practice/`：Stage 2～3 前置与实验脚本（`config.py`、`01_llm_raw_http.py`～`05_tool_calling_loop.py`、`06_embedding_basics.py`、`07_text_chunking.py`）。
 - `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
 
 ## 学习笔记
@@ -118,6 +118,8 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [45：显式 Context Budget 与长对话历史裁剪](笔记/45-显式Context_Budget与长对话历史裁剪.md) | 预算五段切分、保守估算、倒序保最新与 `pop(0)` 防孤儿、`422` 门口拦截、双提示词分离与 KV Cache 前缀稳定 |
 | [46：上游故障分类与指数退避重试](笔记/46-上游故障分类与指数退避重试.md) | 永久/瞬时错二分、`max_retries=0`、`Retry-After` 封顶与 Jitter、裸 `raise` 与流式首帧前异步退避边界 |
 | [47：按用户每日配额守卫与 Stage 2 流式测试隔离](笔记/47-按用户每日配额守卫与Stage2流式测试隔离.md) | 复用账本的 `429` 日配额守卫、FastAPI `StreamingResponse` 下 `get_db` 延迟关闭真坑与 `db.close()`、流式 `SessionLocal` 测试隔离 |
+| [48：RAG 基础原理：切块、Embedding 与相似度度量](笔记/48-RAG基础原理：切块、Embedding与相似度度量.md) | RAG 开卷考试两阶段、切块与重叠推演、滑动窗口防碎尾巴与死循环、三种相似度尺子 2 维手算、模型锁死与阈值避坑 |
+| [49：最小 Embedding 语义检索与固定窗口切块实验](笔记/49-最小Embedding语义检索与固定窗口切块实验.md) | `/v1/embeddings` 批量协议、`bge-m3` 归一化与跨字面语义检索实测、零联网切块脚本及 6 个真实踩坑详析 |
 
 ## 目录入口
 

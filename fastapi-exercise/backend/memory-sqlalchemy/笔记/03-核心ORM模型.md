@@ -8,7 +8,7 @@
 
 ---
 
-## 全局关系速览
+## 1. 五张核心表的关系
 
 一句话概括 5 张表：**用户拥有个人书架记录和私有标签；多用户共享同一份书目；书架记录与标签通过关联表多对多。**
 
@@ -31,9 +31,11 @@ users ──< bookshelf_entries >── books
 
 ---
 
-## 1. `User`（`users` 表）
+## 2. `User`（`users` 表）
 
 保存用户账号与密码哈希，并在数据库层兜底拒绝空字符串和重复用户名。
+
+> **演进提示**：下面 5 张表保留的是初版未加 `collation="C"` 与未接入 `NAMING_CONVENTION` 的写法；第 05 篇会统一升级。
 
 ```python
 from uuid import uuid4
@@ -49,12 +51,17 @@ class User(Base):
 
     __tablename__ = "users"
 
+    # 1. 主键用 36 位 UUID 字符串，必须传 lambda 工厂函数（等价于 JS 的 () => crypto.randomUUID()）
+    #    如果直接写 default=str(uuid4())，定义类时会立刻算死一个值，后续每个新用户都会撞主键！
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid4())
     )
+    # 2. 用户名长度限制 50，单列唯一（初版故意直接写 unique=True，第 04 篇会看到它生成“无名约束”）
     username: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    # 3. 密码哈希长度随算法变化（如 Argon2 较长），用不限长的 Text 防止被静默截断
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
 
+    # 4. 表级 CHECK 约束：NOT NULL 只能拦 None，拦不住空字符串 ""，靠 char_length 按字符数兜底
     __table_args__ = (
         CheckConstraint("char_length(username) >= 1", name="username_not_empty"),
         CheckConstraint(
@@ -77,11 +84,14 @@ CREATE TABLE users (
 )
 ```
 
-### 为什么 `default` 必须写 `lambda: str(uuid4())`？
+### 2.1 为什么 `default` 必须写 `lambda: str(uuid4())`？
 
-如果写成 `default=str(uuid4())`，Python 在**定义类时**就立刻执行了一次 `uuid4()`，所有新用户都会拿到同一个固定 UUID。传 `lambda` 函数进去，SQLAlchemy 才会每次插入时重新生成。
+拿 2 条数据模拟一下翻车现场：
 
-### 常见误区：`default` vs `server_default` 的触发时机
+- **错误写法 `default=str(uuid4())`**：Python 导入模块定义 `User` 类时就执行了一次 `uuid4()`（假设算出 `"a1b2..."`）。插用户 A 得到 `"a1b2..."`，插用户 B 还是 `"a1b2..."`，直接撞主键报错。
+- **正确写法 `default=lambda: str(uuid4())`**：传进去的是一个无参函数，每次执行 `INSERT` 时 SQLAlchemy 才现调一次，确保每条记录拿到全新 UUID。
+
+### 2.2 常见误区：`default` vs `server_default` 的触发时机
 
 刚执行完 `u = User(username="alice", password_hash="hash")` 时，`u.id` 是 **`None`**，不是 UUID。
 
@@ -90,14 +100,17 @@ CREATE TABLE users (
 | `default=lambda: str(uuid4())` | Python / SQLAlchemy | `INSERT`（`flush` / `commit`）时 | `None` |
 | `server_default=func.now()` | PostgreSQL（写入 DDL） | 数据库执行 `INSERT` 时 | `None` |
 
-### 另两个细节
+### 2.3 `Text` 存哈希与 `char_length` 拦空串
 
-- **`Text` + `char_length(...) >= 1`**：Argon2 等密码哈希长度不固定，用 `Text` 防止截断；`NOT NULL` 管不住空串 `""`，靠 `char_length`（按字符数算）兜底。
-- **留个伏笔**：留意上面 DDL 最后一行的 `UNIQUE (username)`——它**没有约束名**。PostgreSQL 会临场起名 `users_username_key`，第 04 篇生成 Alembic 迁移时我们会直接撞见这个坑。
+Argon2 等密码哈希长度不固定，用 `Text` 可避免长度超限被截断或报错。
+
+`NOT NULL` 只能挡住 `NULL`，挡不住空字符串 `""`，所以配合 `char_length(...) >= 1`（按字符数统计，中英文一致）在数据库层最后兜底。
+
+> **伏笔提醒**：留意上面 DDL 最后一行的 `UNIQUE (username)`——它**没有约束名**。PostgreSQL 会临场起名 `users_username_key`，第 04 篇生成 Alembic 迁移时就会直接撞见这个坑。
 
 ---
 
-## 2. `Book`（`books` 表）
+## 3. `Book`（`books` 表）
 
 不同作者可以写同名书，同一作者也能写多本书，所以 `title` 和 `author` **都不能**单独 `unique=True`；只有 `(title, author)` 组合完全相同时才算同一本共享书目。
 
@@ -113,6 +126,8 @@ class Book(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     author: Mapped[str] = mapped_column(String(100), nullable=False)
 
+    # 1. 跨列唯一不能写在单列 unique=True 上，必须放进 __table_args__ 用 UniqueConstraint
+    # 2. PostgreSQL 会自动建联合唯一索引，后面两个用户并发添加同一本新书时，由数据库兜底防重
     __table_args__ = (
         UniqueConstraint("title", "author", name="uq_books_title_author"),
         CheckConstraint("char_length(title) >= 1", name="title_not_empty"),
@@ -139,7 +154,7 @@ CREATE TABLE books (
 
 ---
 
-## 3. `Tag`（`tags` 表）
+## 4. `Tag`（`tags` 表）
 
 标签归属到具体用户：不同用户可以有同名标签，同一用户下不能重复，并记录带时区的创建时间。
 
@@ -152,14 +167,18 @@ class Tag(Base):
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid4())
     )
+    # 1. ForeignKey 里必须写“数据库表名.列名”（"users.id"），不是 Python 类名 "User.id"
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(50), nullable=False)
+    # 2. timezone=True 编译为 PG 的 timestamptz，统一存 UTC 绝对时间点，避开跨机器时区错乱
+    #    server_default=func.now() 让数据库统一授时（注意：PG 里 now() 返回当前事务开始时间）
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
+    # 3. (user_id, name) 联合唯一：Alice 和 Bob 可以各自建一个 "科幻"，但 Alice 不能建两个 "科幻"
     __table_args__ = (
         UniqueConstraint("user_id", "name", name="uq_tags_user_id_name"),
         CheckConstraint("char_length(name) >= 1", name="name_not_empty"),
@@ -189,7 +208,7 @@ CREATE TABLE tags (
 
 ---
 
-## 4. `BookshelfEntry`（`bookshelf_entries` 表）
+## 5. `BookshelfEntry`（`bookshelf_entries` 表）
 
 整套模型里业务规则最密集的表：记录某用户书架上某本书的阅读状态、评分与起止日期，一人一书最多一条。
 
@@ -208,12 +227,17 @@ class BookshelfEntry(Base):
     book_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("books.id"), nullable=False
     )
+    # 1. 状态用 VARCHAR + CHECK 而不是 PG 原生 ENUM，方便以后加减枚举值时平滑迁移
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, server_default="want"
     )
+    # 2. Mapped[int | None] 等价于 TS 的 number | null，对应数据库 nullable=True
     rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 3. 起止阅读日期是纯日历日期 YYYY-MM-DD（无时区概念），用 Date 而不是 DateTime
     started_at: Mapped[date | None] = mapped_column(Date, nullable=True)
     finished_at: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # 4. created_at / updated_at 共用 server_default=func.now()，新建时两者严格相等
+    #    updated_at 故意不加 onupdate，后续仅在 PATCH 字段真正改变时由业务代码显式刷新
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -221,6 +245,7 @@ class BookshelfEntry(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
+    # 5. 一人一书最多一条 + 三条业务兜底 CHECK（显式写 IS NULL OR ...，让“可留空、填了必须合法”一目了然）
     __table_args__ = (
         UniqueConstraint(
             "user_id", "book_id", name="uq_bookshelf_entries_user_id_book_id"
@@ -259,16 +284,27 @@ CREATE TABLE bookshelf_entries (
 )
 ```
 
-### 四个设计取舍
+### 5.1 状态为什么用 `String(16)` + `CHECK`，不用 PG 原生 `ENUM`？
 
-- **状态用 `String(16)` + `CHECK`，不用 PG 原生 `ENUM`**：原生 `ENUM` 后续改值迁移很折腾，`VARCHAR + CHECK` 演进成本低得多。
-- **`Date` vs `DateTime(timezone=True)`**：`started_at` / `finished_at` 是纯日历日期 `YYYY-MM-DD`（Python `date`），不涉及时区；时间点一律用 `DateTime(timezone=True)`。
-- **显式写出 `IS NULL OR ...`**：SQL 的 `CHECK` 只在求值为 `FALSE` 时拒写，遇到 `NULL`（`UNKNOWN`）也会放行；显式写出来让“允许留空、填了必须合法”一目了然。
-- **`updated_at` 故意不加 `onupdate`**：两列共用 `server_default=func.now()`，保证同一条 `INSERT` 里 `updated_at == created_at`；后续仅在 PATCH 字段真正变化时由代码显式更新（空 PATCH 或改标签不动它）。
+PostgreSQL 原生 `ENUM` 后续要重命名或删除枚举值时迁移非常折腾；`VARCHAR + CHECK` 演进成本低得多，也更直观。
+
+### 5.2 `Date` 和 `DateTime(timezone=True)` 怎么选？
+
+`started_at` / `finished_at` 是纯日历日期 `YYYY-MM-DD`（Python `date`），不存在时区换算问题。
+
+而 `created_at` / `updated_at` 是具体时刻，一律用 `DateTime(timezone=True)` 存 UTC 时间点。
+
+### 5.3 `CHECK` 里为什么要显式写 `IS NULL OR ...`？
+
+SQL 的 `CHECK` 只在表达式求值为 `FALSE` 时拒写，遇到 `NULL`（三值逻辑 `UNKNOWN`）默认也会放行。显式写出 `IS NULL OR ...` 是为了让读代码的人一眼明白“允许留空，但填了就必须合法”。
+
+### 5.4 `updated_at` 为什么故意不加 `onupdate`？
+
+两列共用 `server_default=func.now()`，保证同一条 `INSERT` 里 `updated_at == created_at`。后续仅在 PATCH 字段真正变化时由代码显式更新（空 PATCH 或改标签不动它）。
 
 ---
 
-## 5. `EntryTag`（`entry_tags` 关联表）
+## 6. `EntryTag`（`entry_tags` 关联表）
 
 表达书架记录与标签的多对多关系。不需要独立的 `id` 列，也不需要再写 `UniqueConstraint`：
 
@@ -278,6 +314,8 @@ class EntryTag(Base):
 
     __tablename__ = "entry_tags"
 
+    # 1. 两列同时标 primary_key=True → 自动合成复合主键 (entry_id, tag_id)，自带非空和联合唯一
+    # 2. ondelete="CASCADE"：删书架记录或删标签时，PG 自动清理这里的关联行，不动另一侧主表和共享 books
     entry_id: Mapped[str] = mapped_column(
         String(36),
         ForeignKey("bookshelf_entries.id", ondelete="CASCADE"),
@@ -300,11 +338,24 @@ CREATE TABLE entry_tags (
 )
 ```
 
-- **复合主键**：两列同时标 `primary_key=True`，自动合并为 `PRIMARY KEY (entry_id, tag_id)`，自带非空且联合唯一。
-- **级联删除 `ondelete="CASCADE"`**：删书架记录或删标签时，PostgreSQL 自动清理关联行，不动另一侧实体和共享书目 `books`。
-
 > **外键的能力边界**：外键只保证 `entry_id` 和 `tag_id` 各自存在，**保证不了它们属于同一个用户**。写关联接口时，服务层必须显式校验两者的 `user_id == current_user.id`。
 
 ---
 
-至此 5 张表的初版 ORM 写完，但数据库里目前还是空的。接下来在 [第 04 篇](04-Alembic原理与首版迁移.md) 用 Alembic 把表落库，并直面初版模型暴露出来的无名约束问题。
+## 7. 30 秒速查 Q&A
+
+### Q1：为什么 `default=str(uuid4())` 是严重 Bug，必须套一层 `lambda`？
+
+不套 `lambda` 会在定义类时就把 `uuid4()` 算死成一个常量字符串，导致所有新插入的行共用同一个主键直接冲突；写成 `lambda: str(uuid4())` 才会每次 `INSERT` 重新生成。
+
+### Q2：刚执行 `u = User(...)` 为什么打印 `u.id` 是 `None`？
+
+`default` 和 `server_default` 都不是在 Python 构造对象时生效，而是在执行 `INSERT`（`flush` 或 `commit`）时才赋值。
+
+### Q3：多对多中间表 `entry_tags` 为什么不用再单独加 `id` 主键和 `UniqueConstraint`？
+
+把 `entry_id` 和 `tag_id` 同时标为 `primary_key=True` 会生成复合主键 `PRIMARY KEY (entry_id, tag_id)`，天生具备“双列非空 + 组合唯一”。
+
+### Q4：有了 `entry_tags` 的双外键，就能防止用户 A 把用户 B 的标签挂到自己书架上吗？
+
+不能。外键只检查目标 ID 存不存在，不管归属人是否一致；必须在业务代码里同时校验记录与标签的 `user_id == current_user.id`。

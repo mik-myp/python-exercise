@@ -142,27 +142,30 @@ def stream_chat(
         "stream_options": {"include_usage": True},
     }
 
-    # 2. 初始化本轮收集状态和计时起点（用 list 收集片段，最后一次性 join）
+    # 2. 初始化本轮收集状态和计时起点
+    #    用 list 攒碎片最后 "".join(reply_parts)（O(n)），避免在循环里用 reply += piece 反复拷贝整串字符串
     reply_parts: list[str] = []
     finish_reason: str | None = None
     usage: dict | None = None
     ttft: float | None = None
+    # time.perf_counter() 是单调高精度计时器（类似前端 performance.now()），不受系统校时回拨影响
     start = time.perf_counter()
 
     # 3. 建立流式连接，拿到响应头就立刻往下走，退出 with 自动关连接
     with client.stream("POST", f"{BASE_URL}/chat/completions", json=payload) as resp:
-        # 流式模式默认没把响应体读进内存，报错前先 read() 才能读 resp.text
+        # 流式模式默认没把响应体读进内存，报错前先 read() 才能读 resp.text，否则会抛 httpx.ResponseNotRead
         if resp.is_error:
             resp.read()
             raise RuntimeError(f"HTTP {resp.status_code}: {resp.text}")
 
-        # 4. 逐行读 SSE 文本：可能是空行、": keep-alive" 注释、"data: {...}" 或 "data: [DONE]"
+        # 4. 逐行读 SSE 文本：可能是空行、": keep-alive" 保活注释、"data: {...}" 或 "data: [DONE]"
         for line in resp.iter_lines():
             if not line or not line.startswith("data: "):
                 continue
 
+            # 用 removeprefix 精准剥掉开头的 "data: "，绝不用 lstrip("data: ")（lstrip 会把正文中同字符也误删）
             raw_data = line.removeprefix("data: ").strip()
-            # "[DONE]" 不是 JSON，必须先拦住再 loads
+            # "[DONE]" 是协议约定的纯文本结束哨兵、不是合法 JSON，必须先拦住再 loads，否则流尾必炸 JSONDecodeError
             if raw_data == "[DONE]":
                 break
 
@@ -173,7 +176,7 @@ def stream_chat(
             #   统计帧（空 choices）：{"choices": [], "usage": {"prompt_tokens": 33, "completion_tokens": 33, "total_tokens": 66}}
             chunk = json.loads(raw_data)
 
-            # 先收 usage，避免最后的统计帧因为 choices 为空被下面 continue 跳过
+            # 必须先收 usage，再判空 choices：最后那帧统计帧的 choices 是 []，写反了会被 continue 跳过导致 usage 永远为 None
             if chunk.get("usage"):
                 usage = chunk["usage"]
 
@@ -185,18 +188,18 @@ def stream_chat(
             if choice.get("finish_reason") is not None:
                 finish_reason = choice["finish_reason"]
 
-            # 首帧和结束帧没有 content，用 .get() 防 KeyError
+            # 首帧和结束帧的 delta 没有 content 键，必须用 .get() 防 KeyError
             delta = choice.get("delta") or {}
             piece = delta.get("content")
             if piece:
                 reply_parts.append(piece)
-                # 第一次拿到正文片段时记下首字延迟
+                # 只在第一次收到非空正文片段时记下首字延迟（TTFT）
                 if ttft is None:
                     ttft = time.perf_counter() - start
-                # 不换行 + 立刻刷缓冲区，终端才能逐字蹦出来
+                # 不换行 + flush=True 立刻冲刷终端缓冲区，避免 Python 行缓冲憋到流尾才一次性打印
                 print(piece, end="", flush=True)
 
-    # 5. 流结束后补换行并算总耗时
+    # 5. 流结束后补换行并算整轮总耗时
     print()
     total_sec = time.perf_counter() - start
     return "".join(reply_parts), finish_reason, usage, ttft, total_sec
@@ -208,7 +211,7 @@ def main() -> None:
     if not BASE_URL or not API_KEY or not MODEL:
         raise RuntimeError("请先在 .env 中配置 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL")
 
-    # 2. 准备鉴权头和多轮对话历史（从 system 提示词起步）
+    # 2. 准备鉴权头和多轮对话历史（从 system 提示词起步，每轮成功后往末尾追加）
     headers = {"Authorization": f"Bearer {API_KEY}"}
     messages: list[dict[str, str]] = [
         {"role": "system", "content": "你是一个简洁的阅读助手，用中文回答。"}
@@ -224,7 +227,8 @@ def main() -> None:
                 break
 
             messages.append({"role": "user", "content": question})
-            # try 只包外部请求；失败就弹掉刚加进去的 user，避免下次出现两条连续 user
+            # try 只精准包外部请求；失败时 messages.pop()（同 JS arr.pop() 弹末尾）刚好弹掉刚追加的这条 user，
+            # 防止下一轮出现两条连续 user 破坏对话配对
             try:
                 (reply, reason, usage, ttft, total_sec) = stream_chat(client, messages)
             except (httpx.HTTPError, RuntimeError) as exc:
@@ -340,3 +344,23 @@ except (httpx.HTTPError, RuntimeError) as exc:
     messages.pop()  # 仅弹出刚才失败的这条 user 消息
     continue
 ```
+
+---
+
+## 7. 30 秒速查 Q&A
+
+### Q1：多轮对话聊了 10 轮，为什么输入 token 账单不是线性涨 10 倍，而是越聊越贵？
+
+LLM HTTP 接口完全无状态，每轮都要把前面全部历史重新当 `prompt_tokens` 重发一遍，总输入量按 `1 + 2 + ... + N` 呈梯形平方级累加。
+
+### Q2：开启了 `stream=True` 和 `include_usage=True`，为什么代码里拿到的 `usage` 还是 `None`？
+
+绝大多数兼容网关会在流尾单独发一帧 `choices: []` 的统计帧。如果先写 `if not choices: continue` 再读 `chunk.get("usage")`，统计帧会被直接跳过，必须先收 `usage` 再判空 `choices`。
+
+### Q3：流式请求拿到 `401`/`429` 时，为什么直接打印 `resp.text` 会报 `httpx.ResponseNotRead`？
+
+`client.stream()` 只读了响应头、默认不把响应体加载进内存，报错分支必须先调一次 `resp.read()` 再访问 `resp.text`。
+
+### Q4：多异常捕获为什么不能写成 `except A or B:`？
+
+Python 里 `A or B` 会做布尔短路求值，结果永远只是第一个类 `A`，后面的 `B` 会彻底漏抓；多个异常必须写成元组 `except (A, B) as exc:`。

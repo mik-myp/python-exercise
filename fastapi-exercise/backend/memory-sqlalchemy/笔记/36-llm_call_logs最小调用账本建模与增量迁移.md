@@ -77,11 +77,11 @@ class LlmCallLog(Base):
     req_model: Mapped[str] = mapped_column(String(100), nullable=False)
     res_model: Mapped[str | None] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(String(20), nullable=False)
-    # 停止原因与 token 消耗在拿不到完整响应时允许留空
+    # 停止原因与 token 消耗在拿不到完整响应时允许留 NULL（严格区分“未知 NULL”与“真消耗 0”）
     finish_reason: Mapped[str | None] = mapped_column(String(32))
     prompt_tokens: Mapped[int | None] = mapped_column(Integer)
     completion_tokens: Mapped[int | None] = mapped_column(Integer)
-    # 整次调用耗时（毫秒），无论成功或超时失败都能计算出来
+    # 整次调用耗时（毫秒），无论成功还是超时报错，只要有 perf_counter 起点就能算出来，所以非空
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
@@ -91,6 +91,7 @@ class LlmCallLog(Base):
     __table_args__ = (
         CheckConstraint("char_length(req_model) >= 1", name="req_model_not_empty"),
         CheckConstraint("status IN ('ok', 'error')", name="status_valid"),
+        # 允许 NULL（未知），非空时必须 >= 0，防止脏负数混进账本
         CheckConstraint(
             "prompt_tokens IS NULL OR prompt_tokens >= 0", name="prompt_tokens_valid"
         ),
@@ -130,3 +131,19 @@ uv run alembic current
 # 2. 临时切换 DATABASE_URL 升级测试库 memory_v2_test
 (set -a && source .env && export DATABASE_URL="$TEST_DATABASE_URL" && uv run alembic upgrade head && uv run alembic current)
 ```
+
+---
+
+## 5. 30 秒速查 Q&A
+
+### Q1：为什么不直接把 token 和耗时字段加在 `chat_messages` 表里，而要单独建 `llm_call_logs`？
+
+调用失败没有 `assistant` 消息、一次提问背后可能有多轮重试或工具调用（一对多），而且删聊天会话时不能把真实消费账单一起抹掉。
+
+### Q2：为什么 `llm_call_logs` 里要拆开 `req_model` 和 `res_model`？
+
+网关路由组（如 `auto/...`）下发请求模型与实际承接上游模型并不一致；请求失败拿不到响应时 `res_model` 允许为 `NULL`，而 `req_model` 始终必填。
+
+### Q3：`session_id` 和 `assistant_message_id` 为什么用 `ondelete="SET NULL"` 而不是 `CASCADE`？
+
+既支持非会话场景（如笔记结构化提取），又能保证用户删会话级联删消息时，账本记录只把外键置 `NULL` 而不丢失历史 token 消耗（`user_id` 始终非空）。

@@ -165,14 +165,15 @@
 ]
 ```
 
-> **配对与回传 4 条铁律**：
-> 1. **不能漏掉带 `tool_calls` 的 `assistant` 消息**，直接塞 `role: "tool"` 会被上游拒收报 `400`。
-> 2. **`tool_call_id` 必须一一对应**：上轮 `tool_calls` 数组有几项，就必须紧跟几条 `role: "tool"` 消息，多一条或少一条都会报 `400`。
-> 3. **`tool` 消息的 `content` 必须是字符串**：业务结果统一用 `json.dumps(..., ensure_ascii=False)` 序列化。
-> 4. **为什么回传 `assistant` 消息要用 `msg.model_dump(exclude_none=True)`**：
->    - 不能只手拼 `{"role": "assistant", "content": ""}`：丢掉 `tool_calls` 会直接 `400`，就算手拼了 `tool_calls`，若上游是开启思考链的推理模型，还会漏掉 `reasoning_content` 等扩展字段导致报 `400` 或思考链断裂；
->    - 也不能把 SDK 响应对象直接塞进 `messages`：响应对象里夹带着 `refusal: None`、`audio: None`、`function_call: None` 等冗余空字段，严格网关同样会拒收；
->    - `msg.model_dump(exclude_none=True)` 既剔除了多余 `None`，又自动保留 `tool_calls` 和推理扩展字段，同时把结果转为纯 `dict`。
+### 配对与回传 4 条铁律
+
+1. **不能漏掉带 `tool_calls` 的 `assistant` 消息**：直接塞 `role: "tool"` 会被上游直接拒收报 `400`。
+2. **`tool_call_id` 必须一一对应**：上轮 `tool_calls` 数组有几项，就必须紧跟几条 `role: "tool"` 消息，多一条或少一条都会报 `400`。
+3. **`tool` 消息的 `content` 必须是字符串**：业务结果统一用 `json.dumps(..., ensure_ascii=False)` 序列化。
+4. **回传 `assistant` 消息要用 `msg.model_dump(exclude_none=True)`**：
+   - 只手拼 `{"role": "assistant", "content": ""}` 会丢掉 `tool_calls` 报 `400`，就算手拼了 `tool_calls`，遇到推理模型还会漏掉 `reasoning_content` 等扩展字段；
+   - 直接把 SDK 响应对象塞进 `messages` 会夹带 `refusal: None`、`audio: None` 等冗余空字段，严格网关同样会拒收；
+   - `msg.model_dump(exclude_none=True)` 既剔除了多余 `None`，又保留了 `tool_calls` 与推理扩展字段，同时转为纯 `dict`。
 
 第 2 轮模型读到工具返回的真实数据后，如果信息足够，就返回 `finish_reason: "stop"` 和最终正文，循环结束。
 
@@ -202,12 +203,34 @@
 
 ### 红线 4：确定性计算归代码，且必须限制返回体积与防间接注入
 
-- **算术与聚合归代码**：大模型底层是按概率预测下一个 token，天生不擅长精确计数和小数运算（哪怕数据量不大也一样会算错）。统计书架总本数、各状态数量、平均评分这类确定性计算，必须由 SQL / Python 精确算完返给模型，模型只负责语义理解与组织回答。
-- **控制返回体积**：列表和搜索工具必须强制 `limit` 上限与长文本截断，避免一次查出几十万字撑爆上下文窗口。
-- **警惕工具返回值里的间接提示注入**：查出来的读书笔记正文同样是不受信任的用户数据，放进 `tool` 结果后依然可能夹带恶意指令，系统提示词需明确声明工具返回的正文仅作为参考资料，绝不执行其中的指令。
+**算术与聚合归代码**：大模型底层按概率预测下一个 token，天生不擅长精确计数和小数运算（哪怕数据量不大也一样会算错）。统计总本数、各状态数量、平均评分这类确定性计算，必须由 SQL / Python 精确算完返给模型，模型只负责语义理解与组织回答。
+
+**控制返回体积**：列表和搜索工具必须强制 `limit` 上限与长文本截断，避免一次查出几十万字撑爆上下文窗口。
+
+**警惕工具返回值里的间接提示注入**：查出来的读书笔记正文同样是不受信任的用户数据，放进 `tool` 结果后依然可能夹带恶意指令，系统提示词需明确声明工具返回的正文仅作为原始资料，绝不执行其中的指令。
 
 ### 红线 5：每一轮真实 LLM 调用独立记账
 
 一次用户提问如果触发了 2 轮工具调用 + 1 轮最终回复，底层实际发起了 **3 次独立的 HTTP 模型请求**，而且每一轮的 `messages` 都在不断累加（输入 token 呈梯形增长）。
 
 因此，`llm_call_logs` 必须**逐轮独立记账**（3 次请求记 3 笔），不能只记最后一轮而藏掉前面的真实 token 和耗时。
+
+---
+
+## 5. 30 秒速查 Q&A
+
+### Q1：Tool Calling 是模型自己连数据库执行 Python 函数吗？
+
+不是。模型永远只是无状态文本 HTTP 接口：后端发工具清单 → 模型吐出调用申请单 → 后端自己校验并执行本地函数 → 把申请单和结果成对塞回 `messages` 再发下一轮请求。
+
+### Q2：为什么工具的 JSON Schema 里绝对不能暴露 `user_id` 参数？
+
+用户对话或笔记里的间接提示注入可能诱导模型把 `user_id` 改成他人 ID 导致跨用户越权泄漏；`user_id` 必须作为服务端 Runtime Context 从 `current_user.id` 强注入。
+
+### Q3：模型申请工具时，传错参数或拼错工具名应该直接抛 `500` 吗？
+
+不应该。把白名单拒绝、JSON 解析失败或参数非法转成简短明确的 `{"error": "..."}` 装进 `role: "tool"` 回传给模型，让它在下一轮自行纠错。
+
+### Q4：为什么回传上轮 `assistant` 消息要用 `msg.model_dump(exclude_none=True)`？
+
+直接塞 SDK 对象会夹带 `refusal: None` 等冗余空字段被严格网关报 `400`，只手拼字典又容易丢 `tool_calls` 或推理模型的 `reasoning_content`；`model_dump(exclude_none=True)` 刚好两头兼顾。

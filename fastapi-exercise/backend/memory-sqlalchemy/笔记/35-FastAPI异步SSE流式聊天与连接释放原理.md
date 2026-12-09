@@ -69,6 +69,8 @@ async with raw_stream as stream:
 3. **推流结束后（毫秒级）**：确认正常生成且正文非空，再临时开一个全新的 `with SessionLocal() as write_db:` 落库并立刻退出归还连接，最后 `yield` `done` 事件。
 
 > **绝不要把外层路由的 `db` 或它查出来的 ORM 对象（`session`、`current_user`）带进 `event_generator()`。** 路由结束后原 `db` 会关闭，在生成器里访问旧 ORM 属性可能触发 `DetachedInstanceError`，或者在新的 `write_db` 上提交时静默不生效。
+>
+> **演进提示（Step 8d）**：后续在编写流式自动化测试时实测发现，当前 FastAPI 版本中 `yield` 依赖 `get_db` 实际会等到 `StreamingResponse` **推流完全结束**后才执行退出。因此在推流前提取完纯 Python 值后，源码已补充一行显式 `db.close()` 提前归还连接池，真正做到推流中零占连接，详见[笔记 47](47-按用户每日配额守卫与Stage2流式测试隔离.md)。
 
 ### 顺带解惑：`async def` 里直接写同步 `SessionLocal()`，和笔记 06 冲突吗？
 
@@ -82,9 +84,21 @@ async with raw_stream as stream:
 
 这是写 SSE 接口和普通 JSON 接口最容易忽略的协议边界：
 
-- **校验前置**：未登录（`401`）、请求体非法（`422`）、会话不存在或非本人（`404`）必须在返回 `StreamingResponse` **之前**抛 `HTTPException`，走标准 JSON 报错；
-- **流中报错只能发 `error` 事件**：一旦开始吐字，HTTP `200 OK` 响应头已经发出去了，生成器里绝不能再 `raise HTTPException(...)`（改不了状态码，只会让 Uvicorn 直接打未处理异常并硬断连接），只能 `yield` 一条 `error` 事件并 `return`，且**不把半截残缺内容落库**；
-- **客户端中途点“停止”或关闭页面**：Uvicorn 会中断异步生成器，借助 `async with AsyncOpenAI(...)` 和 `async with await client.chat.completions.create(..., stream=True)` 自动关闭上游 TCP 连接，不会在后台继续扣模型 token。
+### 校验必须前置
+
+未登录（`401`）、请求体非法（`422`）、会话不存在或非本人（`404`）必须在返回 `StreamingResponse` **之前**抛 `HTTPException`，走标准 JSON 报错。
+
+### 流中报错只能发 `error` 事件
+
+一旦开始吐字，HTTP `200 OK` 响应头已经发出去了，生成器里绝不能再 `raise HTTPException(...)`（改不了状态码，只会让 Uvicorn 打未处理异常并硬断连接）。
+
+此时只能 `yield` 一条 `error` 事件并 `return`，且**绝不把半截残缺内容落库**。
+
+### 客户端中途停止或断连
+
+客户端点“停止”或关闭页面时，Uvicorn 会中断异步生成器。
+
+借助 `async with AsyncOpenAI(...)` 和 `async with await client.chat.completions.create(..., stream=True)`，上游 TCP 连接会被立刻关闭，不会在后台继续白烧模型 token。
 
 我们后端统一把上游复杂的 `choices[0].delta` 整理成 3 种干净的 SSE 事件 JSON 给前端消费：
 
@@ -116,6 +130,8 @@ from app.config import API_KEY, BASE_URL, MODEL
 
 def format_sse(payload: dict) -> str:
     """将事件字典打包成单帧 SSE 文本（保留中文原文，末尾必须带双换行分隔符）。"""
+    # SSE 协议死规矩：必须以 "data: " 开头、"\n\n" 空行结尾作为帧边界；
+    # ensure_ascii=False 让中文直接原样输出，不转成 \uXXXX，既省字节又方便 curl -N 肉眼调试
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
@@ -123,11 +139,12 @@ async def stream_chat_reply(
     messages: list[ChatCompletionMessageParam],
 ) -> AsyncIterator[str]:
     """发一次异步流式对话请求，逐段 yield 非空正文片段供上层 SSE 转发。"""
-    # 1. 真正发起流式调用前再校验 LLM 配置
+    # 1. 真正发起流式调用前再校验 LLM 配置（延迟校验，避免迁移和旧 CRUD 测试导入失败）
     if not BASE_URL or not API_KEY or not MODEL:
         raise RuntimeError("请先在 .env 中配置 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL")
 
     # 2. 双层 async with 确保流正常结束或客户端中途断连时，都能立刻关闭上游连接不继续扣费
+    #    先 await create() 拿响应头和 AsyncStream 对象，再用 async with 托管流生命周期
     async with AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=60.0) as client:  # noqa: SIM117
         async with await client.chat.completions.create(
             model=MODEL,
@@ -136,14 +153,14 @@ async def stream_chat_reply(
             max_tokens=1000,
             stream=True,
         ) as stream:
-            # 3. 逐帧读取上游增量：空 choices 帧（如流尾统计帧）属于合法帧，必须跳过而不能报错
+            # 3. 逐帧读取上游增量：空 choices 帧（如流尾统计帧）属于合法帧，必须跳过而不能抛错
             async for chunk in stream:
                 if not chunk.choices:
                     continue
 
                 choice = chunk.choices[0]
 
-                # 首帧和结束帧的 delta 可能为空或不含 content，先判空再取文本
+                # 首帧和结束帧的 delta 可能为 None 或不含 content；Pydantic 对象不能写 (delta or {}).content
                 piece = choice.delta.content if choice.delta else None
 
                 if piece:
@@ -218,11 +235,13 @@ def create_stream_messages(
             return
 
         # 5. 流正常结束后新开独立的毫秒级短事务落库，退出 with 立刻归还连接
+        #    用标志位与纯字符串变量暂存结果，绝不在 with 块里直接 yield，防止网络等待拖延释放数据库连接
         session_missing = False
         user_message_id = ""
         assistant_message_id = ""
         with SessionLocal() as write_db:
-            # 必须用 write_db 重新查出归属于当前 Session 的会话对象，修改 updated_at 才会真正随 commit 落库
+            # 必须用 write_db 重新查出归属于当前 Session 的会话对象，
+            # 不能直接改外面旧 db 查的 session.updated_at，否则 write_db 不追踪它、commit 不会发 UPDATE
             write_session = write_db.scalar(
                 select(ChatSession).where(
                     ChatSession.user_id == user_id,
@@ -249,7 +268,7 @@ def create_stream_messages(
                 write_session.updated_at = datetime.now(UTC)
                 write_db.commit()
 
-                # 退出 with 前先取出纯字符串 ID，避免在 with 块里 yield 拖延归还数据库连接
+                # 退出 with 前先取出纯字符串 ID，避免离开 Session 后访问 ORM 属性或拖延归还连接
                 user_message_id = user_message.id
                 assistant_message_id = assistant_message.id
 
@@ -356,3 +375,23 @@ data: {"type": "delta", "content": "生成器"}
 
 data: {"type": "done", "user_message_id": "...", "assistant_message_id": "..."}
 ```
+
+---
+
+## 7. 30 秒速查 Q&A
+
+### Q1：为什么流式聊天接口不能用外层路由的 `db` 在生成器里直接落库？
+
+外层路由返回 `StreamingResponse` 时生成器代码还没跑，要么 `db` 会随漫长推流白白霸占连接池十几秒，要么路由结束后访问旧 ORM 对象（如 `current_user.id`）直接炸 `DetachedInstanceError`。
+
+### Q2：流式推送途中上游报错了，为什么不能在 `event_generator()` 里 `raise HTTPException(502)`？
+
+一旦开始推流，HTTP `200 OK` 响应头就已经发出去了，改不了状态码；生成器里抛异常只会硬断连接，必须改成 `yield format_sse({"type": "error", ...})` 并 `return`。
+
+### Q3：为什么要在 `with SessionLocal() as write_db:` 里重新查一次 `write_session`？
+
+外层路由查出来的 `session` 绑定在旧 `db` 上，新的 `write_db` 根本不追踪它；直接改旧 `session.updated_at` 再 `write_db.commit()` 不会发出任何 `UPDATE` SQL。
+
+### Q4：为什么不能把 `yield done` 放进 `with SessionLocal() as write_db:` 里面？
+
+生成器遇到 `yield` 会暂停等待网络发送，把 `yield` 留在 `with` 里会拖延数据库连接归还；应先取出纯字符串 ID、退出 `with` 释放连接后再 `yield`。

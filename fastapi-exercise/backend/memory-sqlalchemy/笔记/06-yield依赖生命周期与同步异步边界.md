@@ -24,9 +24,17 @@ def demo():
 
 这样写会同时踩爆三个雷：
 
-- **线程不安全**：FastAPI 会并发处理多个请求，SQLAlchemy 的 `Session` 明确不是线程安全的，并发读写会直接触发内部状态错乱或驱动崩溃。
-- **事务串台**：请求 A 写了一半还没提交，请求 B 顺手 `commit()` 或 `rollback()`，把 A 的数据一并提交或清掉了。
-- **连接泄漏与脏缓存**：一个 `Session` 长期不关，它内部的 Identity Map（对象缓存）会越积越大，还会一直占着数据库连接池里的连接不放。
+### 1.1 线程不安全
+
+FastAPI 会并发处理多个请求，SQLAlchemy 的 `Session` 明确不是线程安全的。多个请求并发读写同一个 `Session`，会直接触发内部状态错乱或底层驱动崩溃。
+
+### 1.2 事务串台
+
+请求 A 写了一半还没提交，请求 B 顺手执行 `commit()` 或 `rollback()`，就会把 A 的半成品数据一并提交或清掉。
+
+### 1.3 连接泄漏与脏缓存
+
+一个 `Session` 长期不关闭，内部的 Identity Map（对象缓存）会越积越大，还会一直占着连接池里的数据库连接不归还，最终把连接池打爆。
 
 > **铁律：`engine` 全局唯一（管连接池），`Session` 按请求独享（用完即关，绝不跨请求共享）。**
 
@@ -80,6 +88,10 @@ from app.db import SessionLocal
 
 def get_db() -> Generator[Session, None, None]:
     """为每个 HTTP 请求提供独立数据库 Session，请求结束后自动关闭归池。"""
+    # 用 yield 生成器把“开连接 → 交给路由 → 自动关连接”串成完整生命周期：
+    # 1. 请求进来时打开 with SessionLocal()，在 yield db 处暂停并把独享 db 注入路由参数
+    # 2. 路由执行完毕（不管正常 return 还是抛 HTTPException/500），FastAPI 恢复执行退出 with 块
+    # 3. 退出 with 自动触发 db.close()：回滚未提交的事务、清缓存、把底层连接归还给 engine 连接池
     with SessionLocal() as db:
         yield db
 ```
@@ -88,10 +100,13 @@ def get_db() -> Generator[Session, None, None]:
 
 ```python
 def get_db() -> Generator[Session, None, None]:
+    # 1. 每个请求现建一个全新 Session
     db = SessionLocal()
     try:
+        # 2. 暂停在这里，把 db 借给路由函数跑业务
         yield db
     finally:
+        # 3. 无论路由正常返回还是中途抛异常，都会回到这里兜底关闭归池
         db.close()
 ```
 
@@ -169,12 +184,17 @@ def good_route():
 
 > **一条红线：绝对不要在 `async def` 路由或 `async def` 依赖里，直接调用同步的 `SessionLocal()` 或 `db.execute(...)`。**
 
-### 为什么不从一开始就全上异步 SQLAlchemy？
+### 4.3 为什么不从一开始就全上异步 SQLAlchemy？
 
-既然以后会有 `async def` 路由，为什么不干脆一开始就写 `async def get_db()`？这里要分清两层原因：
+既然以后会有 `async def` 路由，为什么不干脆一开始就写 `async def get_db()`？要分清两层原因：
 
-- **技术机制层**：`async def` 不会把同步驱动变成非阻塞。如果底层仍是同步 `SessionLocal`，把 `get_db` 硬写成 `async def`，连 `db.close()` 发给数据库的 `ROLLBACK` 网络 I/O 都会被拉回主事件循环线程执行，反而更糟。
-- **架构选型层**：真要写 `async def get_db()`，必须整套换成 `create_async_engine` + `AsyncSession`，而 Stage 1 不急着全上异步 ORM 是务实取舍：
+#### 技术机制层：`async def` 不会把同步驱动变异步
+
+如果底层仍是同步 `SessionLocal`，把 `get_db` 硬写成 `async def`，连 `db.close()` 发给数据库的 `ROLLBACK` 网络 I/O 都会被拉回主事件循环线程里同步阻塞执行，反而更糟。
+
+#### 架构选型层：常规 CRUD 瓶颈不在毫秒级查库
+
+真要写 `async def get_db()`，必须整套换成 `create_async_engine` + `AsyncSession`。对常规 CRUD 先用同步 SQLAlchemy 是务实取舍：
 
 | 维度 | 同步 SQLAlchemy（当前方案） | 异步 SQLAlchemy（`AsyncSession`） |
 |---|---|---|
@@ -182,7 +202,7 @@ def good_route():
 | **外围生态复杂度** | Alembic、`pytest` + `TestClient` 开箱即用 | Alembic `env.py` 须异步包装、测试须配 `pytest-asyncio` 与事件循环隔离 |
 | **真实性能瓶颈** | PostgreSQL 常规查询仅 1～5ms，线程池够扛常规 CRUD | 极高并发查库或连接紧张时才明显拉开差距 |
 
-到了 Stage 2～4，真正耗时 **5～30 秒**、会把线程池瞬间打满的是**调大模型 API 与 SSE 流式响应**。届时用 `async def` + 异步 HTTP 客户端挂在事件循环上等待大模型，而流式前后那几毫秒的查写库，既可以通过 `anyio.to_thread.run_sync(...)` 安全卸载到线程池，必要时也可再引入独立的 `AsyncEngine`。
+真正耗时 **5～30 秒**、会把线程池瞬间打满的是**调大模型 API 与 SSE 流式响应**。届时用 `async def` + 异步 HTTP 客户端挂在事件循环上等待大模型，流式前后几毫秒的查写库则可用 `anyio.to_thread.run_sync(...)` 安全卸载到线程池。
 
 > **本质：`def` 与 `async def` 不是“低级 vs 高级”，而是“底层 I/O 是同步还是异步”的严格匹配。**
 
@@ -192,12 +212,16 @@ def good_route():
 
 理解完 `get_db` 和 `def` 边界后，先搭起最简的 [app/main.py](../app/main.py)，把 [API.md](../API.md#get-health) 约定的健康检查跑通：
 
+> **演进提示**：下面保留的是初版最小入口；第 07 篇会给它补上 `NoQuery` 与 `422` 脱敏处理器，第 23 篇会将业务路由拆分到 `app/routers/`。
+
 ```python
 from fastapi import FastAPI
 
+# 1. 创建全局 FastAPI 应用实例
 app = FastAPI(title="Memory v2")
 
 
+# 2. 健康检查存活探针：只证明 FastAPI 进程能正常响应 HTTP，不注入 get_db 避免耦合数据库
 @app.get("/api/v2/health")
 def check_health():
     """健康检查：确认应用可正常响应，不耦合数据库查询。"""
@@ -206,17 +230,7 @@ def check_health():
 
 ### 为什么 `/api/v2/health` 里没有注入 `get_db`？
 
-对照 [API.md](../API.md#get-health) 的明确约定：
-
-- 响应固定为 `200`：`{"status": "ok", "version": "v2"}`。
-- `/health` 是轻量的存活探针（Liveness Probe），**只证明 FastAPI 进程能正常响应 HTTP 请求，不耦合数据库查询**。
-
-### 刻意留下的两处“留白”
-
-这一步同样不提前过度封装：
-
-- 先直接导出模块级 `app = FastAPI(...)`，暂不抽 `create_app()` 工厂，也不提前建空的 `routers/` 目录。
-- 等后续接入认证与书架路由、或者写 `pytest` 遇到真实隔离需求时，再自然重构。
+对照 [API.md](../API.md#get-health) 约定，`/health` 是轻量的存活探针（Liveness Probe），固定返回 `200` 与 `{"status": "ok", "version": "v2"}`。它只证明进程存活，不耦合数据库查询。
 
 ---
 
@@ -271,3 +285,23 @@ print("异常后 in_transaction:", db2.in_transaction())
 
 - 正常结束时，最后会自动打印 `ROLLBACK`（因为只读查询开启了隐式事务，关闭时自动回滚并归还连接）；
 - 哪怕中途 `throw` 抛了异常，`with SessionLocal() as db:` 依然触发退出，`db2.in_transaction()` 变回 `False`，连接安全回池。
+
+---
+
+## 7. 30 秒速查 Q&A
+
+### Q1：为什么绝不能把 `db = SessionLocal()` 写成全局变量供所有路由复用？
+
+`Session` 非线程安全，全局共用会导致并发崩溃、请求间事务串台（A 还没提交被 B 回滚），还会持续占住连接池导致泄漏。正确姿势是 `engine` 全局唯一、`Session` 按请求独享。
+
+### Q2：路由中途抛出 `HTTPException` 或 `500` 时，`get_db` 里的数据库连接会泄漏吗？
+
+不会。FastAPI 会把异常用 `gen.throw()` 抛回 `yield` 暂停处，强制触发 `with SessionLocal() as db:` 的退出逻辑，自动回滚未提交事务并关闭归池。
+
+### Q3：什么时候写 `def`，什么时候写 `async def`？
+
+底层用同步阻塞 I/O（如同步 SQLAlchemy + `psycopg`）就写普通 `def`，让 FastAPI 自动丢进 AnyIO 线程池并发跑；只有全链路都是非阻塞 `await`（如 `httpx.AsyncClient`、SSE 流式）时才写 `async def`，绝不在 `async def` 里直接同步查库。
+
+### Q4：为什么不在 `get_db` 里统一自动 `db.commit()`？
+
+只读 `GET` 接口无需提交事务，写接口则需要自己精准控制 `commit()` 时机（比如捕获 `IntegrityError` 先 `rollback()` 再返 `409`）。`get_db` 只管“开 Session + 兜底关闭回滚”，边界最干净。

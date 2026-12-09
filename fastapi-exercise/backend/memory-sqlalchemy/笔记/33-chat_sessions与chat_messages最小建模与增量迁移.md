@@ -55,6 +55,7 @@ class ChatSession(Base):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id"), nullable=False
     )
+    # server_default="新对话" 由数据库兜底（但 Python 显式传 title=None 时不会触发，路由层仍需回退）
     title: Mapped[str] = mapped_column(
         String(200), nullable=False, server_default="新对话"
     )
@@ -77,6 +78,7 @@ class ChatMessage(Base):
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid4())
     )
+    # ondelete="CASCADE"：删除聊天会话时由数据库级联清空其下全部消息，不留孤儿行
     session_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=False
     )
@@ -160,3 +162,19 @@ CheckConstraint("role IN ('systeam', 'user', 'assistant', 'tool')", name="role_v
 # ✅ 生成迁移脚本后，必须逐行肉眼核对所有 CheckConstraint 原文
 CheckConstraint("role IN ('system', 'user', 'assistant', 'tool')", name="role_valid")
 ```
+
+---
+
+## 5. 30 秒速查 Q&A
+
+### Q1：为什么不能只靠 `created_at` 给同一会话里的消息排序？
+
+PostgreSQL 的 `func.now()` 返回的是“当前事务开始时间”。同一事务里插入的 `user` 和 `assistant` 两条消息 `created_at` 完全一样，排序可能错位，必须靠会话内严格递增的 `seq` + `UniqueConstraint("session_id", "seq")` 兜底。
+
+### Q2：删除 `chat_sessions` 时，里面的 `chat_messages` 为什么用 `CASCADE` 而不是 `SET NULL`？
+
+消息离开所属会话没有独立存在意义，属于附属记录，设 `ondelete="CASCADE"` 随会话级联清理最干净（区别于长篇读书笔记 `reading_notes` 的 `SET NULL`）。
+
+### Q3：`CheckConstraint` 里的 SQL 字符串写错字（如 `'systeam'`），为什么代码能正常跑进迁移？
+
+`CheckConstraint` 接收普通字符串，Python 和类型检查器不会校验里面的 SQL 拼写；生成迁移脚本后必须逐行肉眼核对约束原文，否则升级后一插合法数据就会炸 `IntegrityError`。

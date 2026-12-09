@@ -27,6 +27,7 @@ class LlmReply:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     latency_ms: int = 0
+    # 默认值必须用 field(default_factory=list)，不能直接写 = []，否则多个实例会共享同一个可变列表引用
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     assistant_message: dict[str, Any] | None = None
 
@@ -37,7 +38,7 @@ def generate_chat_reply(
     tools: list[dict[str, Any]] | None = None,
     tool_choice: str | dict[str, Any] | None = None,
 ) -> LlmReply:
-    # ... 配置校验与 config 组装略
+    # ... 配置校验与 config 组装略（仅在参数非 None 时塞入 config，兼容不带工具的普通调用与结构化提取）
     if tools is not None:
         config["tools"] = tools
 
@@ -49,7 +50,8 @@ def generate_chat_reply(
         resp: ChatCompletion = client.chat.completions.create(**config)
         latency_ms = int((time.perf_counter() - start) * 1000)
 
-        # 3. 判空 choices 与返回体：仅在既无正文又无 tool_calls 时视为空回复报错
+        # 3. 判空 choices 与返回体：模型决定调工具时 content 通常是 None/""，
+        #    所以必须改成“既无正文、又无 tool_calls”才判为空回复报错，避免误杀正常工具调用
         if not resp.choices:
             raise RuntimeError("模型返回正文为空")
 
@@ -60,7 +62,8 @@ def generate_chat_reply(
         if content == "" and not raw_tool_calls:
             raise RuntimeError("模型返回正文为空")
 
-        # 4. 提取纯字典结构解耦 SDK 类，并保留 exclude_none 后的完整 assistant 消息供多轮回传
+        # 4. 提取纯字典结构解耦 SDK 类（方便路由使用与 pytest mock），
+        #    并保留 model_dump(exclude_none=True) 后的完整 assistant 消息供多轮回传（剔除 None 冗余字段）
         return LlmReply(
             content=content,
             req_model=MODEL,
@@ -114,15 +117,17 @@ def list_my_books(
     limit: int = 10,
 ) -> dict:
     """查询当前用户的书架列表，支持状态筛选、字面关键词匹配与条数上限控制。"""
-    # 1. 校验模型传入的不可信参数，非法时返回错误字典而非抛 500
+    # 1. 校验模型传入的不可信参数（模型可能传错类型或越界值），非法时返回错误字典回传给模型自纠，绝不抛 500
     if status is not None and status not in ("want", "reading", "finished"):
         return {"error": "status 只能是 want、reading、finished 之一"}
 
+    # 必须先判非 None 与 isinstance(str)，再调 .strip()；否则模型不传 q 或错传整数时会直接 AttributeError 炸 500
     if q is not None:
         if not isinstance(q, str):
             return {"error": "q 必须是 None 或者 str"}
         q = q.strip()
 
+    # Python 中 bool 是 int 的子类（isinstance(True, int) == True），必须先显式排除 bool
     if isinstance(limit, bool) or not isinstance(limit, int):
         return {
             "error": f"limit 必须是整数（不能是 bool），收到：{type(limit).__name__}"
@@ -331,7 +336,10 @@ def execute_user_tool(db: Session, user_id: str, name: str, raw_arguments: str) 
     if name not in TOOL_REGISTRY:
         return json.dumps({"error": f"未知工具: {name}"}, ensure_ascii=False)
 
-    # 2. 解析模型参数并通过位置参数强注入 db 与 user_id，防止 kwargs 覆盖用户身份
+    # 2. 解析模型参数并通过「位置参数」强注入 db 与 user_id（而不是关键词参数）：
+    #    如果模型被提示注入诱导，在 arguments JSON 里强塞 {"user_id": "别人ID"}，
+    #    Python 在解包 **json_raw_arguments 时会直接报 TypeError("got multiple values for argument 'user_id'")，
+    #    被下方 except TypeError 拦截转成错误 JSON 回传，彻底杜绝跨用户越权！
     try:
         json_raw_arguments = json.loads(raw_arguments) if raw_arguments.strip() else {}
         if not isinstance(json_raw_arguments, dict):
@@ -376,6 +384,7 @@ MAX_TOOL_ROUNDS = 4
 
     # 4. 进入多轮 Tool Calling 循环（最多 MAX_TOOL_ROUNDS 轮），每轮真实调用独立记账
     for _ in range(MAX_TOOL_ROUNDS):
+        # 计时起点必须在循环内部每轮重置，否则第 2 轮失败会把第 1 轮成功耗时也错误算进第 2 笔账单
         start = time.perf_counter()
         try:
             llm_reply = generate_chat_reply(
@@ -424,7 +433,8 @@ MAX_TOOL_ROUNDS = 4
                 messages.append(
                     {"role": "tool", "tool_call_id": tc["id"], "content": result_str}
                 )
-            # 结束本轮只读工具查询开启的隐式读事务，避免下一轮调外部模型时连接处于 idle in transaction
+            # SQLAlchemy 2.0 只要执行 SELECT 就会隐式开启读事务（BEGIN）；
+            # 工具查完立刻 rollback() 结束该只读事务，避免下一轮等外部模型几秒钟时连接一直挂在 idle in transaction
             db.rollback()
         else:
             # 5. 拿到最终正文：先 flush 生成 assistant_message.id，再同事务写入最终账单并刷新活跃时间
@@ -434,7 +444,7 @@ MAX_TOOL_ROUNDS = 4
                 "assistant_message": assistant_message,
             }
 
-    # 6. 跑满最大轮数仍未收敛：由后端强制熔断，前面各轮真实账单已留底、消息表零脏数据
+    # 6. 跑满最大轮数仍未收敛：必须 raise HTTPException（不能 return），前面各轮真实账单已留底、消息表零脏数据
     raise HTTPException(
         status_code=status.HTTP_502_BAD_GATEWAY,
         detail="AI 工具调用超过最大轮数上限",
@@ -549,15 +559,25 @@ for _ in range(MAX_TOOL_ROUNDS):
 - **单次请求内存里的 `messages` 列表**：带 `tool_calls` 的 `assistant` 消息和 `role="tool"` 的结果，都只存在于当前请求跑 `for` 循环时的内存列表里，用完即丢。
 - **数据库里的 `chat_messages` 表**：等循环收敛拿到最终自然语言回答（此时 `content` 一定非空）后，才把用户的提问和最终回答这 2 条落库。
 
-在真实生产架构里，**很多聊天助手也刻意不把中间工具过程混进聊天消息表**，背后有三个很硬的工程原因：
+在真实生产架构里，**很多聊天助手也刻意不把中间工具过程混进聊天消息表**，背后有三个很硬的工程原因。
 
-1. **防止“陈旧工具结果”污染后续对话**
-   假设用户昨天问“我书架上有几本书”，工具返回了 `{"total": 3}`。如果把这条 `role="tool"` 原样存进 `chat_messages` 并在今天续聊时喂回给模型——哪怕用户今天刚新加了 2 本书，模型看到历史里已经有 `total: 3` 了，很可能会直接偷懒抄昨天的旧结果，而不重新调工具查最新数据。
-2. **避免历史原始 JSON 撑爆后续 token 预算**
-   工具返回的往往是几千字的书单列表与笔记摘录。如果永久留在历史消息里，后面随便续聊 5 轮，每一轮都要把这些庞大的原始 JSON 重复计费发给模型。
-3. **关注点分离（展示/续聊 vs 排障审计 vs 中断恢复）**
-   - `chat_messages` 只存“给人看的对话记录 + 下轮续聊上下文”，保持干净最省钱也最稳；
-   - 排查“刚才那次回答调了哪个工具、传了什么参数、耗时几毫秒”或前端折叠展示调用过程，应该放进独立的**链路追踪表（`trace` / `spans`）**按 `message_id` 关联（就像把 `llm_call_logs` 拆出 `chat_messages` 一样）。
+### 5.1 防止“陈旧工具结果”污染后续对话
+
+假设用户昨天问“我书架上有几本书”，工具返回了 `{"total": 3}`。
+
+如果把这条 `role="tool"` 原样存进 `chat_messages` 并在今天续聊时喂回给模型——哪怕用户今天刚新加了 2 本书，模型看到历史里已经有 `total: 3` 了，很可能会偷懒抄昨天的旧结果，而不重新调工具查最新数据。
+
+### 5.2 避免历史原始 JSON 撑爆后续 token 预算
+
+工具返回的往往是几千字的书单列表与笔记摘录。
+
+如果永久留在历史消息里，后面随便续聊 5 轮，每一轮都要把这些庞大的原始 JSON 重复计费发给模型。
+
+### 5.3 关注点分离（展示/续聊 vs 排障审计 vs 中断恢复）
+
+`chat_messages` 只存“给人看的对话记录 + 下轮续聊上下文”，保持干净最省钱也最稳。
+
+如果要排查“刚才调了哪个工具、传了什么参数、耗时几毫秒”或前端折叠展示调用过程，应该放进独立的**链路追踪表（`trace` / `spans`）**按 `message_id` 关联（就像把 `llm_call_logs` 拆出 `chat_messages` 一样）。
 
 > **什么时候才真的需要持久化 `tool_calls` / `tool_call_id`？**
 > 只有当业务需要**“长时间暂停后，精确接着某一次未跑完的工具调用继续往下跑”**时（比如人工审批写操作：模型申请删/改数据，系统暂停等用户明天点同意，再沿着原来的 `tool_call_id` 接着执行）——这类场景也应由专门的 **Checkpoint 执行状态** 承接，不与普通对话历史混为一谈。
@@ -602,3 +622,23 @@ json_str = TypeAdapter(dict[str, Any]).dump_json(result).decode()
 ### 第三招：单表 ORM 转 JSON 用 `from_attributes=True` 一步到位
 
 只要字段都在同一个 ORM 对象上，给输出模型加上 `ConfigDict(from_attributes=True)` 后，直接 `BookPublic.model_validate(book).model_dump_json()`，不再手动逐个字段抄进字典（单表直读、改名映射与多表拼装的边界见 [笔记 10](10-标签创建与列表查询.md#速查from_attributestrue-的本质与-3-种映射边界)）。
+
+---
+
+## 7. 30 秒速查 Q&A
+
+### Q1：如果模型被提示注入，在工具参数 JSON 里强塞 `{"user_id": "别人ID"}`，会越权吗？
+
+不会。`execute_user_tool()` 用**位置参数**调用 `TOOL_REGISTRY[name](db, user_id, **json_raw_arguments)`，一旦 `**` 里混入 `user_id`，Python 立刻抛 `TypeError: got multiple values for argument 'user_id'` 并被转成错误 JSON 回传。
+
+### Q2：为什么只读工具查完数据库后，必须调一次 `db.rollback()` 再进下一轮调模型？
+
+SQLAlchemy 2.0 只要执行一条 `SELECT` 就会隐式开启新事务（`BEGIN`）；不先 `rollback()` 就直接去等几秒钟的外部 LLM HTTP 请求，数据库连接会一直挂在 `idle in transaction` 状态占着连接池。
+
+### Q3：为什么校验 `limit` 为整数时要多写一句 `isinstance(limit, bool)`？
+
+Python 里 `bool` 是 `int` 的子类，`isinstance(True, int)` 返回 `True`；不先排除 `bool`，模型错传 `{"limit": true}` 会被当成 `limit=1` 蒙混过关。
+
+### Q4：为什么多轮 Tool Calling 中间产生的 `tool_calls` 和 `role="tool"` 不存进 `chat_messages`？
+
+避免昨天的陈旧工具结果误导今天的新对话、避免几千字的原始 JSON 在后续每轮里反复计费撑爆上下文；排障审计应走独立追踪表，长暂停恢复应走独立 Checkpoint。

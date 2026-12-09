@@ -71,9 +71,11 @@ if not row:
 
 正常业务流程下，写关联接口时会同时校验记录和标签都属于当前用户。但 `entry_tags` 的数据库外键只保证 `entry_id` 和 `tag_id` 各自存在，**外键本身拦不住“A 的记录误挂了 B 的标签”**。
 
-在读路径上多加一个条件 `Tag.user_id == current_user.id` 几乎零性能开销，却多一道保险：就算以后有脚本或人工修数据在 `entry_tags` 里混进了跨用户脏关联，读接口也绝不会泄露别人的私密标签（实测验证已通过）。
+在读路径上多加一个条件 `Tag.user_id == current_user.id` 几乎零性能开销，却多一道保险：就算以后有脚本或人工修数据在 `entry_tags` 里混进了跨用户脏关联，读接口也绝不会泄露别人的私密标签。
 
 ### ③ 详情路由实现（[app/main.py](../app/main.py)）
+
+> **演进提示**：下面保留的是路由写在 `app/main.py` 时的形态；第 23 篇会将书架路由整体拆分到 [app/routers/entries.py](../app/routers/entries.py)。
 
 ```python
 @app.get(
@@ -88,7 +90,8 @@ def get_entry(
     db: Annotated[Session, Depends(get_db)],
 ):
     """查询当前用户单条书架记录的详情（含书目信息与关联标签）。"""
-    # 1. 连表查出书架记录和对应书目，同时锁定当前用户归属
+    # 1. 连表查出书架记录和对应书目，同时锁定当前用户归属：
+    #    必须先用单变量 row 接住 one_or_none() 并判空，再元组解包！直接解包 None 会炸 500 TypeError
     row = db.execute(
         select(BookshelfEntry, Book)
         .join(Book, BookshelfEntry.book_id == Book.id)
@@ -103,7 +106,9 @@ def get_entry(
 
     (book_shelf_entry, book) = row
 
-    # 2. 查询该记录关联的标签（附加 Tag.user_id 纵深防御，按创建时间与 ID 升序）
+    # 2. 查询该记录关联的标签：
+    #    - 附加 Tag.user_id == current_user.id 做纵深防御，哪怕中间表混入脏数据也不泄露他人标签
+    #    - 必须加 .all() 把结果迭代器转成 list[Tag]，再逐个用 TagPublic.model_validate 转成公开模型
     tags_result = db.scalars(
         select(Tag)
         .join(EntryTag, EntryTag.tag_id == Tag.id)
@@ -113,7 +118,7 @@ def get_entry(
 
     tags = [TagPublic.model_validate(tag) for tag in tags_result]
 
-    # 3. 组装详情响应返回
+    # 3. 手动组装来自三张表的数据返回（EntryPublic 未开 from_attributes，单表子对象各自 model_validate）
     return EntryPublic(
         entry_id=book_shelf_entry.id,
         book=BookPublic.model_validate(book),
@@ -164,7 +169,7 @@ def delete_entry(
     db: Annotated[Session, Depends(get_db)],
 ):
     """删除当前用户的指定书架记录，保留共享书目和用户标签。"""
-    # 1. 校验书架记录存在且属于当前用户
+    # 1. 同时按 entry_id 和 user_id 校验归属，防止 IDOR 越权删除他人书架记录
     existing_book_shelf_entry = db.scalar(
         select(BookshelfEntry).where(
             BookshelfEntry.id == entry_id, BookshelfEntry.user_id == current_user.id
@@ -177,8 +182,30 @@ def delete_entry(
             detail="书架记录不存在",
         )
 
-    # 2. 删除记录并提交，entry_tags 中的关联行由数据库 CASCADE 清理
+    # 2. 删除个人书架记录并提交：
+    #    - entry_tags 里的关联行由外键 ondelete="CASCADE" 自动清理
+    #    - 共享书目 books 和个人标签 tags 原封不动（其他用户可能还在收藏同一本书）
     db.delete(existing_book_shelf_entry)
 
     db.commit()
 ```
+
+---
+
+## 3. 30 秒速查 Q&A
+
+### Q1：为什么 `select(BookshelfEntry, Book)...one_or_none()` 不能直接写成 `(entry, book) = db.execute(...).one_or_none()`？
+
+查不到记录时 `.one_or_none()` 返回 `None`，对 `None` 做元组解包会直接抛出 `TypeError: cannot unpack non-iterable NoneType object` 炸 `500`；必须先用单变量 `row` 接住判空返 `404`，再解包。
+
+### Q2：写接口已经做了归属校验，读详情查标签时为什么还要多加一个 `Tag.user_id == current_user.id`？
+
+属于纵深防御：数据库外键无法约束“关联表两侧属于同一用户”，读路径多加一个廉价 `WHERE` 条件，能兜住历史脏数据或脚本误写导致的跨用户标签泄露。
+
+### Q3：为什么 `db.execute(select(BookshelfEntry, Book))` 返回的是 `Row` 元组，而查标签用 `db.scalars(select(Tag))`？
+
+`select` 选了 2 个对象时每行是一个二元组 `(BookshelfEntry, Book)`，必须用 `db.execute` 取完整行；只选 1 个对象 `select(Tag)` 时，用 `db.scalars(...).all()` 可以直接把每行第 1 列拆出来变成 `list[Tag]`。
+
+### Q4：删除一条书架记录，会影响 `books` 表和 `tags` 表吗？
+
+不会。`books` 是所有用户共享的书目表，`tags` 是用户的个人标签库；删除书架记录只会通过 `ondelete="CASCADE"` 清理中间表 `entry_tags` 对应的关联行。

@@ -35,7 +35,9 @@ def create_entries(
     db: Annotated[Session, Depends(get_db)],
 ):
     """向当前用户的书架添加一本书，共享书目表并发安全复用。"""
-    # 1. 用 ON CONFLICT DO NOTHING 原子复用共享书目，避免并发重复插入报错
+    # 1. 并发安全复用共享书目表 books（按 (title, author) 唯一）：
+    #    不能用“先 SELECT 再 INSERT”，否则两个用户同时加同一本新书时第二个会撞唯一约束报错
+    #    用 PostgreSQL 的 ON CONFLICT DO NOTHING 原子尝试插入（已存在就静默跳过），紧接着再 SELECT 一定能稳稳拿到 book
     db.execute(
         pg_insert(Book)
         .values(title=data.title, author=data.author)
@@ -46,7 +48,8 @@ def create_entries(
         select(Book).where(Book.title == data.title, Book.author == data.author)
     )
 
-    # 2. 创建当前用户的书架记录并提交，同一用户重复添加同一本书转 409
+    # 2. 创建当前用户的个人书架记录并提交：
+    #    同一用户不能重复收藏同一本书（UNIQUE(user_id, book_id)），撞上 23505 时必须先 rollback 再转 409
     book_shelf_entry = BookshelfEntry(
         user_id=current_user.id,
         book_id=book.id,
@@ -193,7 +196,9 @@ def update_entry(
 
     (book_shelf_entry, book) = row
 
-    # 2. 仅提取客户端显式传入的字段，与原值合并后校验日期顺序
+    # 2. 局部更新核心技巧（MISSING 哨兵 + exclude_unset=True）：
+    #    - 客户端传 {} 时 updates 为 {}（什么都不改）；传 {"rating": null} 时 updates 为 {"rating": None}（显式清空评分）
+    #    - 跨字段日期校验必须把“本次传的新值”和“数据库里原来的旧值”合并后再比对，防止单改 started_at 导致它晚于旧 finished_at
     updates = data.model_dump(exclude_unset=True)
 
     new_started_at = updates.get("started_at", book_shelf_entry.started_at)
@@ -205,6 +210,7 @@ def update_entry(
         and new_finished_at is not None
         and new_started_at > new_finished_at
     ):
+        # 保持与 Pydantic 校验一致的数组形 detail 结构，便于前端统一解析 422 提示
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=[
@@ -216,7 +222,7 @@ def update_entry(
             ],
         )
 
-    # 3. 逐项比对并写入变化字段，有实际修改时才更新 updated_at 并提交
+    # 3. 逐项比对新旧值，只有至少 1 个字段真实发生变化时才刷新 updated_at 并提交（空 PATCH 或同值 PATCH 不刷时间）
     changed = False
     for field, value in updates.items():
         if getattr(book_shelf_entry, field) != value:
@@ -262,7 +268,7 @@ def update_entry_tag(
     db: Annotated[Session, Depends(get_db)],
 ):
     """给当前用户的书架记录打上标签，重复关联返回 409。"""
-    # 1. 双归属校验：书架记录与标签都必须存在且属于当前用户
+    # 1. 双归属校验：必须同时确认书架记录和标签都归属当前用户，防止攻击者把“自己的书架”和“别人的标签”拼在一起
     book_shelf_entry = db.scalar(
         select(BookshelfEntry).where(
             BookshelfEntry.user_id == current_user.id, BookshelfEntry.id == entry_id
@@ -309,7 +315,7 @@ def delete_entry_tag(
     db: Annotated[Session, Depends(get_db)],
 ):
     """取消书架记录与标签的关联，记录/标签/关联不存在均返回对应 404。"""
-    # 1. 双归属校验：书架记录与标签都必须存在且属于当前用户
+    # 1. 双归属校验：必须同时确认书架记录和标签都归属当前用户，防止攻击者把“自己的书架”和“别人的标签”拼在一起
     book_shelf_entry = db.scalar(
         select(BookshelfEntry).where(
             BookshelfEntry.user_id == current_user.id, BookshelfEntry.id == entry_id
@@ -382,6 +388,7 @@ def get_entries(
         ).where(EntryTag.tag_id == query.tag_id)
 
     if query.q is not None:
+        # autoescape=True 会把用户输入的 %、_、\ 自动转义成普通字面字符，防止搜 "100%" 把所有书都匹配出来
         base_stmt = base_stmt.where(
             or_(
                 Book.title.contains(query.q, autoescape=True),
@@ -389,10 +396,12 @@ def get_entries(
             )
         )
 
-    # 3. 在过滤后、分页前统计总条数 total
+    # 3. 在过滤后、分页（offset/limit）前通过 subquery 统计命中总条数 total：
+    #    如果用 len(rows) 只会算到当前页条数（比如 20），前端就没法知道一共有几页
     total = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
 
-    # 4. 按确定性规则排序并截取当前页（时间相同时固定按 entry_id 升序）
+    # 4. 确定性排序并截取当前页：
+    #    同时间创建的多条记录若只按 created_at 排，翻页可能重复或漏行；追加主键 id 升序打破并列保证顺序稳定
     if query.sort == "created_at_asc":
         order_clauses = (BookshelfEntry.created_at.asc(), BookshelfEntry.id.asc())
     else:
@@ -402,7 +411,8 @@ def get_entries(
         base_stmt.order_by(*order_clauses).offset(query.offset).limit(query.limit)
     ).all()
 
-    # 5. 一次批量查询本页全部书架记录的关联标签，并按 entry_id 分组（防 N+1）
+    # 5. 批量 IN 一次性查出本页所有书架记录的关联标签，再按 entry_id 分组成字典（防 N+1 查询）：
+    #    如果在 for 循环里对每本书单独查一次标签，一页 20 本书就会发 1 + 20 = 21 条 SQL；批量 IN 固定只需 1 条 SQL
     entry_ids = [entry.id for (entry, _) in rows]
     tags_by_entry: dict[str, list[TagPublic]] = {}
 

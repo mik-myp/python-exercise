@@ -24,6 +24,7 @@ from app.schemas import (
     NoteUpdate,
 )
 from app.services.llm import generate_chat_reply
+from app.services.quota import DailyQuotaExceededError, check_daily_llm_quota
 
 # 结构化提取最大尝试次数：1 次首次调用 + 最多 2 次错误回传重试，防止死循环烧预算
 MAX_ATTEMPTS = 3
@@ -133,6 +134,7 @@ def get_notes(
         base_stmt = base_stmt.where(ReadingNote.entry_id == query.entry_id)
 
     if query.q is not None:
+        # autoescape=True 把 %、_、\ 转义成普通字面字符，防止搜索关键词被当成 SQL LIKE 通配符
         base_stmt = base_stmt.where(
             or_(
                 ReadingNote.title.contains(query.q, autoescape=True),
@@ -140,7 +142,7 @@ def get_notes(
             )
         )
 
-    # 3. 过滤后、分页前通过子查询统计命中总条数
+    # 3. 过滤后、分页（offset/limit）前通过子查询统计命中总条数，供前端计算总页数
     total = db.scalar(select(func.count()).select_from(base_stmt.subquery())) or 0
 
     # 4. 确定性排序并截取当前页（时间相同时固定按 id 升序）
@@ -186,6 +188,8 @@ def update_note(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ):
+    """局部更新当前用户的指定读书笔记，支持改绑或显式传 null 解绑书架记录。"""
+    # 1. 同时校验 note_id 与 user_id，防止越权修改他人笔记
     existing_note = db.scalar(
         select(ReadingNote).where(
             ReadingNote.id == note_id, ReadingNote.user_id == current_user.id
@@ -198,6 +202,10 @@ def update_note(
             detail="笔记不存在",
         )
 
+    # 2. 用 exclude_unset=True 只取出客户端显式传了的字段（配合 NoteUpdate 的 MISSING 哨兵区分三态）：
+    #    - 没传 entry_id：updates 里没有 "entry_id"，保持原关联不动
+    #    - 传 {"entry_id": null}：updates["entry_id"] 为 None，解除与书架记录的关联
+    #    - 传 {"entry_id": "新ID"}：先校验新书架记录存在且归属当前用户，防止越权挂到别人书架上
     updates = data.model_dump(exclude_unset=True)
 
     if "entry_id" in updates and updates["entry_id"] is not None:
@@ -213,6 +221,7 @@ def update_note(
                 detail="书架记录不存在",
             )
 
+    # 3. 逐项比对新旧值，只有至少 1 个字段真实变更时才刷新 updated_at 并提交（空 PATCH / 同值 PATCH 不改时间）
     changed = False
     for field, value in updates.items():
         if getattr(existing_note, field) != value:
@@ -236,6 +245,8 @@ def delete_note(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[Session, Depends(get_db)],
 ):
+    """删除当前用户的指定读书笔记，不影响关联的书架记录。"""
+    # 1. 同时校验 note_id 与 user_id，避免越权删他人笔记或返 403 暴露存在性
     existing_note = db.scalar(
         select(ReadingNote).where(
             ReadingNote.id == note_id, ReadingNote.user_id == current_user.id
@@ -248,6 +259,7 @@ def delete_note(
             detail="笔记不存在",
         )
 
+    # 2. 删除笔记并提交（仅删除笔记本身，不会伤及关联的书架记录和书目）
     db.delete(existing_note)
 
     db.commit()
@@ -278,7 +290,16 @@ def extract_note(
             detail="笔记不存在",
         )
 
-    # 2. 导出 Pydantic JSON Schema 并拼装防注入初始消息：规则放 system，原始笔记用标签定界放 user
+    # 2. 检查当前用户今日调用配额：必须放在 404 校验之后（不向越权探测暴露配额），调模型之前（超限直接 429 零扣费）
+    try:
+        check_daily_llm_quota(db=db, user_id=current_user.id)
+    except DailyQuotaExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        )
+
+    # 3. 导出 Pydantic JSON Schema 并拼装防注入初始消息：规则放 system，原始笔记用 <note_content> 定界放 user
     schema_json = json.dumps(NoteExtractData.model_json_schema(), ensure_ascii=False)
 
     messages = build_note_extract_messages(
@@ -287,7 +308,9 @@ def extract_note(
         schema_json=schema_json,
     )
 
-    # 3. 在上限内循环调用上游模型：网络/鉴权故障直接记账报 502，格式校验失败则回传报错重试
+    # 4. 在上限（最多 3 次：首次 + 2 次自纠）内循环调用模型：
+    #    - 上游网络/鉴权故障（RuntimeError/APIError）：立刻记 1 笔 error 账单并返回 502，不继续烧重试
+    #    - 模型返回脏 JSON 或缺字段（ValidationError）：记下本次真实消耗的 error 账单，再把报错拼回上下文让模型定向修正
     for attempt in range(1, MAX_ATTEMPTS + 1):
         start = time.perf_counter()
 

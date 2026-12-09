@@ -34,6 +34,11 @@ from pydantic import MISSING
 class EntryUpdate(ForbidBaseModel):
     """校验书架局部更新请求体，用 MISSING 区分未传与显式传 null。"""
 
+    # 为什么不用默认 None？因为 PATCH 必须区分三种意图（类比 TS 里的 undefined vs null vs 具体值）：
+    # 1. 没传该字段 -> 保持 MISSING（model_dump(exclude_unset=True) 不包含它，保留数据库原值）
+    # 2. 显式传 null -> 值为 None（清空该可空字段）
+    # 3. 传具体值 -> 更新为新值
+    # 注意 status 没有 | None，因此省略可保原值，显式传 {"status": null} 会被 Pydantic 直接 422 拒收
     status: ReadingStatus | MISSING = MISSING
 
     rating: Annotated[int, Field(strict=True, ge=1, le=5)] | None | MISSING = MISSING
@@ -43,10 +48,11 @@ class EntryUpdate(ForbidBaseModel):
     finished_at: date | None | MISSING = MISSING
 ```
 
-- `status` 没写 `| None`：省略时为 `MISSING`，显式传 `{"status": null}` 直接被 Pydantic 拒绝返回 `422`；
-- `rating`、`started_at`、`finished_at` 同时包含 `| None | MISSING`：
-  - 省略字段 → `data.model_dump(exclude_unset=True)` 里**没有这个键**；
-  - 显式 `null` → `data.model_dump(exclude_unset=True)` 里**有这个键且值为 `None`**。
+拿 `rating` 字段看三种输入经过 `data.model_dump(exclude_unset=True)` 后的区别：
+
+- **省略字段** `{}` → `updates` 为 `{}`（不包含 `"rating"` 键，不动原值）。
+- **显式清空** `{"rating": null}` → `updates` 为 `{"rating": None}`（键存在且值为 `None`，清空数据库字段）。
+- **更新为新值** `{"rating": 5}` → `updates` 为 `{"rating": 5}`。
 
 ---
 
@@ -59,12 +65,17 @@ class EntryUpdate(ForbidBaseModel):
 因此必须在路由中拿数据库原值合并出“完整候选日期”后再校验：
 
 ```python
+# 1. 仅提取客户端本次显式传入的字段
 updates = data.model_dump(exclude_unset=True)
 
-# dict.get() 在键存在且值为 None（显式清空）时会返回 None；仅键不存在时回退原值
+# 2. 用 dict.get(key, 原值) 合并候选日期（绝对不能用 updates.get("started_at") or 原值！）：
+#    - 省略 started_at（键不在 updates 里）-> 返回原值 book_shelf_entry.started_at
+#    - 显式传 {"started_at": null}（键在 updates 里且值为 None）-> 返回 None，代表要清空它
+#    - 传新日期 {"started_at": "2026-11-16"} -> 返回新日期对象
 new_started_at = updates.get("started_at", book_shelf_entry.started_at)
 new_finished_at = updates.get("finished_at", book_shelf_entry.finished_at)
 
+# 3. 合并后两日期均非空且开始晚于结束时，返回与 Pydantic 一致的数组形 422
 if (
     new_started_at is not None
     and new_finished_at is not None
@@ -124,6 +135,8 @@ if changed:
 
 ## 4. `PATCH /api/v2/entries/{entry_id}` 完整实现（[app/main.py](../app/main.py)）
 
+> **演进提示**：下面保留的是路由写在 `app/main.py` 时的形态；第 23 篇会将书架路由整体拆分到 [app/routers/entries.py](../app/routers/entries.py)。
+
 ```python
 from datetime import UTC, datetime
 
@@ -141,7 +154,7 @@ def update_entry(
     db: Annotated[Session, Depends(get_db)],
 ):
     """局部更新当前用户的书架记录，仅在字段真实变更时刷新 updated_at。"""
-    # 1. 连表查询书架记录与书目并校验归属
+    # 1. 连表查询书架记录与书目并锁定当前用户归属，不存在或属于他人一律 404
     row = db.execute(
         select(BookshelfEntry, Book)
         .join(Book, BookshelfEntry.book_id == Book.id)
@@ -156,7 +169,9 @@ def update_entry(
 
     (book_shelf_entry, book) = row
 
-    # 2. 仅提取客户端显式传入的字段，与原值合并后校验日期顺序
+    # 2. 局部更新核心（MISSING 哨兵 + exclude_unset=True）：
+    #    - 仅提取本次显式传入的字段，与数据库原值合并出完整候选日期后再校验顺序
+    #    - 防止只传 started_at 时晚于库里已有的 finished_at
     updates = data.model_dump(exclude_unset=True)
 
     new_started_at = updates.get("started_at", book_shelf_entry.started_at)
@@ -168,6 +183,7 @@ def update_entry(
         and new_finished_at is not None
         and new_started_at > new_finished_at
     ):
+        # 保持与 Pydantic 校验一致的数组形 detail 结构，便于前端统一解析 422 提示
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=[
@@ -179,7 +195,8 @@ def update_entry(
             ],
         )
 
-    # 3. 逐项比对并写入变化字段，有实际修改时才更新 updated_at 并提交
+    # 3. 逐项比对新旧值（动态读写 ORM 属性必须用 getattr/setattr，不能像 JS 那样写 obj[field]）
+    #    只有至少 1 个字段真实发生变化时才刷新 updated_at 并提交（空 {} 或同值 PATCH 不刷时间、不发 UPDATE）
     changed = False
     for field, value in updates.items():
         if getattr(book_shelf_entry, field) != value:
@@ -212,3 +229,23 @@ def update_entry(
         updated_at=book_shelf_entry.updated_at,
     )
 ```
+
+---
+
+## 5. 30 秒速查 Q&A
+
+### Q1：PATCH 模型里为什么不能把可选字段默认值写成 `= None`，非要用 `MISSING`？
+
+如果默认值是 `None`，前端发 `{}`（不想动评分）和发 `{"rating": null}`（明确清空评分）解析完都是 `None`，完全无法区分；引入 `MISSING` 哨兵再配合 `model_dump(exclude_unset=True)`，省略和显式清空才泾渭分明。
+
+### Q2：为什么 `new_started_at = updates.get("started_at", old)` 不能改写成 `updates.get("started_at") or old`？
+
+当客户端显式传 `{"started_at": null}` 想清空开始日期时，`updates["started_at"]` 的值是 `None`；写成 `or old` 会把 `None` 当成假值悄悄回退成旧日期，导致字段永远清不掉！
+
+### Q3：为什么在 Python 里给 ORM 对象动态赋值不能写 `entry[field] = value`？
+
+JS 里 `obj[key]` 可以读写对象属性，但 Python 中括号 `[]` 只用于字典/列表等支持下标协议的容器；动态读写类实例属性必须用内置函数 `getattr(obj, key)` 和 `setattr(obj, key, val)`。
+
+### Q4：为什么发送空 `{}` 或与原值完全相同的 PATCH 时，不能更新 `updated_at`？
+
+`updated_at` 语义上代表“记录最后一次发生真实变更的时间”。加一个 `changed` 标记只在值真的变了才刷新时间并 `db.commit()`，既遵守语义又省掉一次无效 `UPDATE`。

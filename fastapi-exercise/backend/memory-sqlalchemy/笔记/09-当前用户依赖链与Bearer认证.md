@@ -13,7 +13,9 @@ JWT 前两段任何人都能 Base64 解码，服务端只认 `jwt.decode(...)` �
 ```python
 def decode_access_token(token: str) -> str:
     """验签并校验过期时间，成功时返回令牌里的用户 ID。"""
-    # 1. 验签、校验 exp，并要求 sub 和 exp 同时存在
+    # 1. 必须用服务端密钥验签（JWT 载荷只是 Base64 编码，任何人都能解开看，只有验签通过才可信）
+    #    - algorithms=[JWT_ALGORITHM]：写死白名单算法，防止客户端把头改成 alg="none" 绕过验签
+    #    - require=["sub", "exp"]：强制要求令牌必须包含用户 ID 和过期时间，缺任一项都直接拒收
     token_claims = jwt.decode(
         token,
         SECRET_KEY,
@@ -23,7 +25,7 @@ def decode_access_token(token: str) -> str:
         },
     )
 
-    # 2. 防御校验：确保 sub 是非空字符串
+    # 2. 防御校验：确保 sub 是非空字符串，避免异常载荷混入后续查库
     sub = token_claims["sub"]
 
     if not isinstance(sub, str) or not sub:
@@ -122,6 +124,7 @@ def authenticate_user(db: Session, username: str, password: str) -> User:
 ```python
 def unauthorized_error(detail: str = "认证凭证无效"):
     """抛出带 Bearer 挑战头的统一 401 异常。"""
+    # HTTP 规范要求 401 响应必须携带 WWW-Authenticate 头，告知客户端这里需要 Bearer 认证
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail=detail,
@@ -138,15 +141,15 @@ def find_user_by_username(db: Session, username: str) -> User | None:
 
 def authenticate_user(db: Session, username: str, password: str) -> User:
     """校验登录用户名与密码，失败时统一抛出 401。"""
-    # 1. 先按用户名查库
+    # 1. 先按精确用户名查库（users.username 使用 C 排序规则，区分大小写）
     db_user = find_user_by_username(db, username)
 
-    # 2. 用户不存在时跑一次假哈希，再返回统一 401
+    # 2. 账号不存在：先跑一次假哈希拉平耗时，再返回与“密码错误”完全相同的 401 提示，防止枚举用户名
     if not db_user:
         verify_dummy_password(password)
         unauthorized_error("用户名或密码错误")
 
-    # 3. 用户存在时校验密码哈希，确保失败路径严格只跑一次哈希
+    # 3. 账号存在：用单向哈希比对密码，且确保无论失败原因如何，都严格只跑 1 次哈希并统一报“用户名或密码错误”
     if verify_password(password, db_user.password_hash):
         return db_user
 
@@ -168,7 +171,9 @@ from app.db import SessionLocal
 from app.models import User
 from app.security import decode_access_token, unauthorized_error
 
-# 提取 Bearer 请求头；关闭 auto_error，缺失时交由我们统一返回 401
+# 提取请求头 Authorization: Bearer <token>：
+# - 必须设 auto_error=False，因为默认 True 在缺请求头时会直接返回 403 且不带 WWW-Authenticate 头
+# - 关掉后由我们自己在下方统一抛出标准的 401 + WWW-Authenticate: Bearer
 BEARER_SCHEME = HTTPBearer(auto_error=False)
 
 
@@ -183,17 +188,18 @@ def get_current_user(
     db: Annotated[Session, Depends(get_db)],
 ):
     """解析 Bearer 令牌并查库，返回当前登录用户。"""
-    # 1. 缺少 Authorization 请求头或不是 Bearer 方案，直接 401
+    # 1. 缺少 Authorization 请求头或前缀不是 Bearer，直接统一返 401
     if not credentials:
         unauthorized_error()
 
-    # 2. 验签并取出 sub 中的用户 ID；伪造、篡改或过期统一转 401
+    # 2. 用服务端密钥验签并检查过期时间 exp，取出载荷里的用户 ID（sub）
+    #    只要令牌伪造、被篡改、签名不对或已过期，PyJWT 都会抛 InvalidTokenError，统一转 401
     try:
         user_id = decode_access_token(credentials.credentials)
     except jwt.InvalidTokenError:
         unauthorized_error()
 
-    # 3. 按主键查库确认用户仍存在，不存在同样返回 401
+    # 3. 令牌验签通过不代表账号一定还在（例如用户已被注销删除），按主键回查一次数据库兜底
     current_user = db.get(User, user_id)
 
     if not current_user:
@@ -209,6 +215,8 @@ def get_current_user(
 ## 3. 精简后的 `login` 与新增 `GET /api/v2/users/me`（[app/main.py](../app/main.py)）
 
 `authenticate_user` 迁入 `app/security.py` 并直接处理 `401` 后，`login` 路由清爽很多，紧接着挂载 `GET /api/v2/users/me`：
+
+> **演进提示**：下面保留的是路由还集中在 `app/main.py` 时的形态；第 23 篇会将认证路由整体拆分到 [app/routers/auth.py](../app/routers/auth.py)。
 
 ```python
 @app.post(
@@ -280,3 +288,23 @@ FastAPI 通过 `UserPublic`（已配 `from_attributes=True`）自动序列化 `c
 1. **它是路由通用的 `Depends` 依赖吗？**：是就放 `deps.py`（如 `get_db`、`get_current_user`）。
 2. **它描述“数据库表”还是“接口 JSON”？**：数据库表放 `models.py`，接口请求/响应/查询参数放 `schemas.py`。
 3. **依赖箭头有没有逆行？**：只要下层（如 `security.py` 或 `models.py`）试图 `import` 上层（如 `deps.py` 或 `main.py`），就说明位置放反了。
+
+---
+
+## 5. 30 秒速查 Q&A
+
+### Q1：为什么 `HTTPBearer` 必须设 `auto_error=False`？
+
+默认的 `auto_error=True` 在缺少 `Authorization` 请求头时会返回 `403` 且不带 `WWW-Authenticate` 头；关掉后才能在 `get_current_user` 里统一抛出符合 HTTP 规范的 `401 + WWW-Authenticate: Bearer`。
+
+### Q2：JWT 已经验签通过且未过期，为什么 `get_current_user` 还要按主键 `db.get(User, user_id)` 查一次库？
+
+JWT 是无状态的，签发后即便该账号已被删除或禁用，旧令牌在过期前依然能通过验签；回查一次主键既能兜底确认账号仍存在，也顺手把完整 `User` 对象注入给路由使用。
+
+### Q3：`jwt.decode(...)` 为什么一定要传 `algorithms=[JWT_ALGORITHM]` 和 `options={"require": ["sub", "exp"]}`？
+
+写死算法白名单可防客户端把 JWT 头改成 `alg="none"` 绕过验签；强制 `require` 可防漏带过期时间 `exp` 的永不过期令牌混入系统。
+
+### Q4：合并 `if db_user and verify_password(...)` 并在后面补 `verify_dummy_password(...)` 为什么会翻车？
+
+账号存在但密码错误时，会先跑一遍真哈希再跑一遍假哈希（耗时翻倍 ~60ms），而账号不存在只跑 1 次假哈希（~30ms），反而制造出反向计时差暴露账号是否存在。

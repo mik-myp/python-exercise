@@ -16,6 +16,8 @@ DATABASE_URL=postgresql+psycopg://memory_v2_app:memory_v2_dev_password@127.0.0.1
 
 在 `app/db.py` 里完成四件事：读环境变量 → 建引擎 → 建 Session 工厂 → 建 ORM 基类 `Base`。
 
+> **演进提示**：下面保留的是初版最小连库写法。后续在 [第 05 篇](05-约束命名约定与确定性排序规则.md) 会给 `Base` 挂载统一命名约定，在 [第 23 篇](23-轻量路由拆分统一配置与CORS配置.md) 会把环境变量读取收敛到 `app/config.py`。
+
 ```python
 import os
 from pathlib import Path
@@ -24,21 +26,27 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-# 按当前文件位置定位项目根目录的 .env，避免切换运行目录后读不到配置
+# 1. 按当前文件自身位置往上定位项目根目录的 .env（类似 Node.js 的 path.resolve(__dirname, '../.env')）
+#    不写 load_dotenv(".env")：相对路径按终端 cwd 找，一旦换目录跑脚本或 pytest 就会静默读不到配置
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
+# 2. 读取数据库连接串，缺失时启动期立刻抛错（快速失败，绝不静默回退到默认地址连错库）
 DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL 不存在")
 
-# 全局数据库引擎（管理连接池）；开启 SQL 日志与连接探活
+# 3. 创建全局数据库引擎（底层管理连接池，整个进程共享一份）：
+#    - echo=True：开发期把 ORM 背后实际执行的 SQL 打印到终端，方便盯紧发了几条查询
+#    - pool_pre_ping=True：每次借连接前先发一次轻量探活，防止 Docker 重启后拿到死连接直接炸 500
 engine = create_engine(DATABASE_URL, echo=True, pool_pre_ping=True)
-# Session 工厂；每个请求从这里创建独立会话，关闭自动 flush
+
+# 4. 创建 Session 工厂：以后每个 HTTP 请求从这里新建独立会话（工作区），绝不全局共用一个 Session
+#    - autoflush=False：禁止 SELECT 前偷偷自动把内存里的半成品改动刷进库，避免意外时机触发约束报错
 SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
 
 class Base(DeclarativeBase):
-    """ORM 模型基类（初版先留空，后续挂载命名约定）。"""
+    """ORM 模型基类（初版先留空，所有模型类继承它以注册到同一份元数据）。"""
 
     pass
 ```
@@ -47,30 +55,30 @@ class Base(DeclarativeBase):
 
 ## 2. 几个关键写法为什么要这样写
 
-### 为什么不用 `load_dotenv(".env")`？
+### 2.1 为什么不用 `load_dotenv(".env")`？
 
-相对路径 `".env"` 是按**终端当前目录（cwd）**找文件的。一旦你退回仓库根目录跑脚本或 `pytest`，就会找不到 `.env`。
+相对路径 `".env"` 是按**终端当前目录（cwd）**找文件的。比如你退回仓库根目录执行 `uv run pytest`，cwd 变成了上级目录，相对路径就会静默失效。
 
-用 `__file__` 沿着文件自身往上找，不管从哪里运行命令都能精准命中：
+用 `Path(__file__).resolve()`（等价于 Node.js 里基于 `__filename` 拼路径）沿着文件自身往上找，不管在哪个目录启动都能稳定命中：
 
 ```text
 app/db.py ──► .parent (app/) ──► .parent (memory-sqlalchemy/) ──► / ".env"
 ```
 
-### 为什么缺失 `DATABASE_URL` 要立刻抛异常？
+### 2.2 为什么缺失 `DATABASE_URL` 要立刻抛异常？
 
-配置缺失属于启动期硬错误。直接 `raise RuntimeError` 快速失败，远比静默回退到某个默认地址连错库安全得多。
+配置缺失属于启动期硬错误。直接 `raise RuntimeError` 快速失败，远比静默回退到某个本地默认地址、结果偷偷连错库安全得多。
 
-### `engine` 与 `SessionLocal` 的分工和参数
+### 2.3 `engine` 与 `SessionLocal` 的分工和参数
 
-- **`engine`**：掌管底层数据库连接池，整个进程共享一份。
-- **`SessionLocal`**：会话工厂，之后每个 HTTP 请求从它创建一个独立 `Session`。
+- **`engine`**：掌管底层数据库连接池，整个进程共享一份（类似前端全局唯一的 `axios` 实例池）。
+- **`SessionLocal`**：会话工厂，每个 HTTP 请求从它创建一个独立 `Session`，用完即关。
 
 | 参数 | 作用 | 不开会怎样 |
 |---|---|---|
-| `echo=True` | 开发期在终端打印实际发出的 SQL | 看不清 ORM 背后发了几条 SQL |
-| `pool_pre_ping=True` | 借出连接前先做一次轻量探活 | 重启 Docker 后拿到死连接直接报错 |
-| `autoflush=False` | 禁止 `SELECT` 前偷偷自动 `flush` | 容易在意外时机触发写入或约束报错 |
+| `echo=True` | 开发期在终端打印实际发出的 SQL | 看不清 ORM 背后发了几条 SQL，排查 N+1 抓瞎 |
+| `pool_pre_ping=True` | 借出连接前先做一次轻量探活 | 重启 Docker 或空闲断连后，首个请求拿到死连接直接报错 |
+| `autoflush=False` | 禁止 `SELECT` 前偷偷自动 `flush` | 半成品对象在意外时机被刷进库，提前触发数据库约束报错 |
 
 ---
 
@@ -92,9 +100,20 @@ with SessionLocal() as db:
 
 ---
 
-## 4. 刻意留下的两处“留白”
+## 4. 30 秒速查 Q&A
 
-这一步有两个地方是我们**有意先不做抽象**的：
+### Q1：换个目录运行脚本时，为什么 `.env` 读不到了？
 
-- **直接导出全局 `engine` / `SessionLocal`**：目前只有一个开发库，最直观；等写 `pytest` 需要切到 `memory_v2_test` 时再重构。
-- **`Base` 先写空壳 `pass`**：先用最朴素写法把 5 张表建完；等接入 Alembic 亲眼踩到“无名约束”的坑后，再回头给 `Base` 演进加上 `NAMING_CONVENTION`（见 [第 05 篇](05-约束命名约定与确定性排序规则.md)）。
+大概率是写了 `load_dotenv(".env")` 依赖终端 cwd；改用 `Path(__file__).resolve().parent.parent / ".env"` 就能固定锚定项目根目录。
+
+### Q2：重启 Docker 容器后，接口第一次请求报数据库断连怎么防？
+
+在 `create_engine(...)` 里开启 `pool_pre_ping=True`，连接池借出连接前会先探活，发现死连接会自动丢弃并重建。
+
+### Q3：`engine` 和 `Session` 能不能都做成全局单例？
+
+`engine` 应该全局共享（管连接池），但 `Session` 绝对不能全局共享——并发请求共用同一个 `Session` 会把彼此的事务和缓存数据彻底搅乱，必须通过 `SessionLocal()` 按请求隔离。
+
+### Q4：为什么 `SessionLocal` 要显式关闭 `autoflush=False`？
+
+默认 `autoflush=True` 会在你执行任意 `SELECT` 前，自动把当前 Session 里尚未提交的修改先 `flush` 到数据库，很容易在没准备好时提前撞上 `NOT NULL` 或唯一约束报错。

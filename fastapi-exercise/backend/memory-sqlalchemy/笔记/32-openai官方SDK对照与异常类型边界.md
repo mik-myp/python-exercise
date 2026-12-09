@@ -55,14 +55,17 @@ APIError（所有 SDK 错误总父类）
 
 写流式代码时很容易遇到一个困惑：明明传了 `stream=True`，编辑器悬停 `stream` 显示的类型却不是 `Stream[ChatCompletionChunk]`，而是 `Any`。
 
-原因不在 `stream=True`，而在 `messages` 的参数注解。有 TypeScript 经验的话，直接套 **TS 函数重载**就能秒懂：
+原因不在 `stream=True`，而在 `messages` 的参数注解。有 TypeScript 经验的话，直接套 **TS 函数重载**就能秒懂。
 
-- `client.chat.completions.create` 在源码里定义了 **3 个 `@overload` 重载**（对应 TS 的多组函数签名）：
-  - `stream: Literal[False] | Omit` → 返回 `ChatCompletion`
-  - `stream: Literal[True]` → 返回 `Stream[ChatCompletionChunk]`
-  - `stream: bool` → 返回 `ChatCompletion | Stream[ChatCompletionChunk]`
-- 这 3 个重载对 `messages` 的要求全都是严格的 `Iterable[ChatCompletionMessageParam]`（类似 TS 里的联合字面量类型 `Array<{ role: 'system' | 'user' | 'assistant'; content: string }>`）。
-- 如果你把参数标成宽泛的 `list[dict[str, str]]`（就像 TS 里写了 `Array<Record<string, string>>`），类型检查器发现 `role: string` 缩不进字面量联合类型，**3 个重载全部匹配失败**，最终只能把返回值兜底退化成 `Any`。
+`client.chat.completions.create` 在源码里定义了 3 个 `@overload` 重载（对应 TS 的多组函数签名）：
+
+- `stream: Literal[False] | Omit` → 返回 `ChatCompletion`
+- `stream: Literal[True]` → 返回 `Stream[ChatCompletionChunk]`
+- `stream: bool` → 返回 `ChatCompletion | Stream[ChatCompletionChunk]`
+
+这 3 个重载对 `messages` 的要求全是严格的 `Iterable[ChatCompletionMessageParam]`（类似 TS 的联合字面量数组 `Array<{ role: 'system' | 'user' | 'assistant'; content: string }>`）。
+
+如果你把变量标成宽泛的 `list[dict[str, str]]`（就像 TS 里写了 `Array<Record<string, string>>`），类型检查器发现 `role: string` 缩不进字面量联合类型，**3 个重载全部匹配失败**，最终只能把返回值兜底退化成 `Any`。
 
 把注解换成 SDK 提供的类型后，重载立刻命中，`stream` 和 `chunk` 都会恢复完整补全：
 
@@ -103,7 +106,7 @@ from openai.types.chat import ChatCompletionMessageParam
 
 def chat_once(client: OpenAI, prompt: str) -> None:
     """发起一次非流式调用，观察 SDK 返回的强类型 Pydantic 对象。"""
-    # 1. 组装带严格类型的消息列表并发起非流式请求
+    # 1. 组装带严格类型的消息列表（必须标 ChatCompletionMessageParam，写 list[dict[str, str]] 会让重载退化成 Any）
     messages: list[ChatCompletionMessageParam] = [
         {"role": "system", "content": "你是一个简洁的阅读助手，用中文回答。"},
         {"role": "user", "content": prompt},
@@ -115,10 +118,11 @@ def chat_once(client: OpenAI, prompt: str) -> None:
         max_tokens=200,
     )
 
-    # 2. 直接通过属性读取模型名、正文、结束原因和 token 消耗
+    # 2. SDK 返回的是强类型 Pydantic 对象，直接用点号访问属性（告别裸 dict 的 ["choices"][0]）
     print(f"实际服务模型：{resp.model}")
     print(f"回复正文：{resp.choices[0].message.content}")
     print(f"结束原因：{resp.choices[0].finish_reason}")
+    # 部分兼容网关或异常响应下 usage 可能为 None，访问子属性前必须先判空
     if resp.usage is not None:
         print(
             f"输入 tokens 消耗：{resp.usage.prompt_tokens}, "
@@ -131,14 +135,15 @@ def stream_chat(
     messages: list[ChatCompletionMessageParam],
 ) -> tuple[str, str | None, CompletionUsage | None, float | None, float]:
     """发起一次流式调用，边打印正文边收集回复、结束原因、usage 与耗时。"""
-    # 1. 初始化收集状态与单调计时起点
+    # 1. 初始化收集状态与单调计时起点（list 收集碎片最后 join，避免循环里字符串 += 反复拷贝）
     reply_parts: list[str] = []
     finish_reason: str | None = None
     usage: CompletionUsage | None = None
     ttft: float | None = None
     start = time.perf_counter()
 
-    # 2. 用 with 托管流式上下文，提前中断也能确保底层连接关闭
+    # 2. 用 with 托管流式上下文：即使中途 break 或抛异常，也能确保底层 HTTP 流连接立刻关闭不泄漏
+    #    必须显式传 stream_options={"include_usage": True}，否则流式响应里 chunk.usage 全程为 None
     with client.chat.completions.create(
         model=MODEL,
         messages=messages,
@@ -148,7 +153,7 @@ def stream_chat(
         stream_options={"include_usage": True},
     ) as stream:
         for chunk in stream:
-            # 先收 usage，再判空 choices，避免流尾统计帧被跳过
+            # 必须先收 usage 再判空 choices：流尾统计帧的 choices 是 []，写反了会被 continue 跳过
             if chunk.usage:
                 usage = chunk.usage
 
@@ -160,10 +165,12 @@ def stream_chat(
             if choice.finish_reason is not None:
                 finish_reason = choice.finish_reason
 
+            # choice.delta 是 Pydantic 对象（可能为 None），绝不能照搬裸字典写 (choice.delta or {}).content，
+            # 否则 None 兜底成 {} 后取 .content 会直接炸 AttributeError
             piece = choice.delta.content if choice.delta else None
             if piece:
                 reply_parts.append(piece)
-                # 第一次拿到正文片段时记下首字延迟
+                # 只在首次收到非空正文片段时记下首字延迟（TTFT）
                 if ttft is None:
                     ttft = time.perf_counter() - start
                 # 不换行 + 立刻刷缓冲区，终端才能逐字蹦出来
@@ -181,6 +188,7 @@ def main() -> None:
         {"role": "system", "content": "你是一个简洁的阅读助手，用中文回答。"},
     ]
 
+    # OpenAI 客户端底层封装了 httpx 连接池，且默认内置 max_retries=2（仅自动重试网络/超时/429/5xx）
     with OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=60.0) as client:
         # 1. 先验证非流式单轮调用
         chat_once(client, "请详细介绍一下你自己")
@@ -194,12 +202,14 @@ def main() -> None:
                 break
 
             messages.append({"role": "user", "content": question})
+            # try 只包外部请求：失败时弹出刚塞入的 user，保持 user/assistant 交替配对
             try:
                 reply, reason, usage, ttft, total_sec = stream_chat(client, messages)
             except APIError as exc:
                 print(f"请求失败：{exc}")
                 print(type(exc).__name__)
-                # 只有拿到 HTTP 响应的 APIStatusError 才有 status_code
+                # 只有拿到 HTTP 响应的 APIStatusError 才有 status_code；
+                # 断网/超时属于 APIConnectionError，直接读 exc.status_code 会二次崩溃抛 AttributeError
                 if isinstance(exc, APIStatusError):
                     print(exc.status_code)
                 messages.pop()
@@ -220,3 +230,23 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 ```
+
+---
+
+## 6. 30 秒速查 Q&A
+
+### Q1：捕获 `except APIError as exc:` 时，为什么不能直接读 `exc.status_code`？
+
+`APIError` 分两支：拿到 HTTP 响应的 `APIStatusError` 才有 `.status_code`；断网或超时抛的是 `APIConnectionError` / `APITimeoutError`，直接访问 `.status_code` 会立刻二次崩溃报 `AttributeError`。
+
+### Q2：传了 `stream=True`，为什么编辑器把 `stream` 的类型推成了 `Any`？
+
+`create()` 的 3 个 `@overload` 都要求 `messages` 符合 `Iterable[ChatCompletionMessageParam]`。写成宽泛的 `list[dict[str, str]]` 会导致重载全部失配、返回值退化成 `Any`。
+
+### Q3：换了官方 `openai` SDK，为什么流式代码里还是不能写 `(choice.delta or {}).content`？
+
+SDK 返回的是 Pydantic 模型对象而不是普通 `dict`；如果 `choice.delta` 为 `None`，`or {}` 会把它兜底成空字典，再取 `.content` 反而会炸 `AttributeError`，应写 `choice.delta.content if choice.delta else None`。
+
+### Q4：用了官方 SDK 后，流式响应就能自动带上 `usage` 吗？
+
+不能。协议本身的规则不会因为换了 SDK 就消失，依然必须显式传 `stream_options={"include_usage": True}`，并在循环里先收 `chunk.usage` 再判空 `chunk.choices`。

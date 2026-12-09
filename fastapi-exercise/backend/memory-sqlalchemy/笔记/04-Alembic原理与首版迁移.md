@@ -59,13 +59,18 @@ sqlalchemy.url =
 ### ② 在 [alembic/env.py](../alembic/env.py) 注入连接串与元数据
 
 ```python
-import app.models  # 必须导入！否则 5 个模型类不会注册到 Base.metadata
+# 1. 必须显式导入 app.models！
+#    Python 只有真正执行过 class User(Base): ...，表定义才会注册进 Base.metadata.tables
+#    如果漏了这行，Alembic 会以为代码里 0 张表，生成空迁移甚至把线上旧表全删掉！
+import app.models  # noqa: F401
 from alembic import context
 from app.db import DATABASE_URL, Base
 
 config = context.config
 ...
+# 2. 运行时动态注入 .env 里的数据库连接串（替代 alembic.ini 里留空的 sqlalchemy.url）
 config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# 3. 把 ORM 元数据交给 Alembic，后续 --autogenerate 就拿它和真实库做 Diff 对比
 target_metadata = Base.metadata
 ```
 
@@ -192,7 +197,7 @@ uv run alembic check
 
 ---
 
-## 常用 Alembic 命令速查
+## 5. 常用 Alembic 命令速查
 
 | 命令 | 作用 |
 |---|---|
@@ -203,3 +208,23 @@ uv run alembic check
 | `uv run alembic current` | 查看当前库停在哪个版本（只读） |
 | `uv run alembic history` | 查看完整迁移链（只读） |
 | `uv run alembic check` | 检查是否还有未迁移的模型差异（只读） |
+
+---
+
+## 6. 30 秒速查 Q&A
+
+### Q1：跑 `--autogenerate` 生成了空迁移（甚至全是 `drop_table`），最常见原因是什么？
+
+十有八九是 `alembic/env.py` 里漏写了 `import app.models`（或新模型文件没被导入），导致 `Base.metadata` 是空的。
+
+### Q2：为什么不能在 `alembic.ini` 里直接写死 `sqlalchemy.url`？
+
+`alembic.ini` 要提交进 Git，写死会把数据库密码泄漏到仓库里；同时也没法在开发库与测试库之间动态切换。
+
+### Q3：已经执行过或推送出去的迁移脚本，发现小问题能直接改旧文件吗？
+
+绝对不能。只有**本地刚生成、既没落库也没推送**的草稿才能删掉重来；已经生效的迁移必须用新的一条 `alembic revision` 往前增量叠加。
+
+### Q4：`--autogenerate` 最容易翻车的两个盲区是什么？
+
+一是重命名列会被误判成 `drop_column + add_column`（直接丢旧列数据），二是修改 `CHECK` 约束表达式默认检测不到；所以生成草稿后必须逐行人工审阅。

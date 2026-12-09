@@ -76,8 +76,9 @@ CREATE EXTENSION IF NOT EXISTS vector;
 
 ### 坑 1：`init-db.sql` 只在“数据卷为空”时跑一次
 
-PostgreSQL 镜像启动时，会检查 `/var/lib/postgresql/data` 是否为空：
-- **空卷（首次启动）**：自动执行 `/docker-entrypoint-initdb.d/` 下的 `.sql` 脚本；
+PostgreSQL 镜像启动时会检查 `/var/lib/postgresql/data` 是否为空：
+
+- **空卷（首次启动）**：自动执行 `/docker-entrypoint-initdb.d/` 下的 `.sql` 脚本。
 - **已有数据（再次重启）**：直接跳过，不再执行。
 
 > **改了 `init-db.sql` 怎么生效？**
@@ -89,8 +90,9 @@ PostgreSQL 镜像启动时，会检查 `/var/lib/postgresql/data` 是否为空�
 宿主机 Python (.env) ──► 127.0.0.1:5433 ══[端口映射]══► 容器内 PostgreSQL :5432
 ```
 
-- 在容器里用 `psql` 查 `inet_server_port()`，看到的是容器内部端口 **`5432`**；
-- 宿主机 `.env` 里的 `DATABASE_URL` 是从外面连进去的，必须写映射端口 **`5433`**。
+在容器里用 `psql` 查 `inet_server_port()`，看到的是容器内部端口 **`5432`**。
+
+宿主机 `.env` 里的 `DATABASE_URL` 是从容器外面连进去的，必须写映射端口 **`5433`**，否则会连到本机其他 PG 实例或直接报连接被拒绝。
 
 ---
 
@@ -116,6 +118,22 @@ docker compose stop               # 停止容器（保留数据卷）
 docker compose down               # 移除容器（保留数据卷）
 docker compose down -v            # ⚠️ 危险：移除容器并彻底删除数据卷，数据归零
 ```
+
+---
+
+## 5. 30 秒速查 Q&A
+
+### Q1：修改了 `docker/init-db.sql`，重启容器为什么没生效？
+
+`init-db.sql` 只有在数据卷 `/var/lib/postgresql/data` 为空时才会执行一次。已有数据的库要么手动进 `psql` 补跑 SQL，要么执行 `docker compose down -v` 清空数据卷后重建。
+
+### Q2：明明 PostgreSQL 默认端口是 `5432`，为什么 `.env` 里要写 `5433`？
+
+`5432` 是容器内部监听的端口，`docker-compose.yml` 通过 `127.0.0.1:5433:5432` 把它映射到宿主机的 `5433`。宿主机上的 Python 和 `alembic` 从容器外连接，必须填宿主机端口 `5433`。
+
+### Q3：`docker compose down` 和 `docker compose down -v` 差在哪？
+
+`down` 只移除容器，命名数据卷 `memory_v2_pgdata` 还在，下次 `up -d` 数据全在；加上 `-v` 会连数据卷一起删掉，库里所有表和数据直接清零。
 
 ---
 

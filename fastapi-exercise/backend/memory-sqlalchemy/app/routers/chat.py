@@ -16,7 +16,7 @@ from app.config import MODEL
 from app.db import SessionLocal
 from app.deps import get_current_user, get_db
 from app.models import ChatMessage, ChatSession, LlmCallLog, User
-from app.prompts import CHAT_SYSTEM_PROMPT
+from app.prompts import CHAT_SYSTEM_PROMPT, STREAM_CHAT_SYSTEM_PROMPT
 from app.schemas import (
     ChatMessageCreate,
     ChatMessageListPublic,
@@ -27,12 +27,18 @@ from app.schemas import (
     LlmCallLogListPublic,
     NoQuery,
 )
+from app.services.context import (
+    DEFAULT_TOOL_RESERVE_TOKENS,
+    ContextBudgetExceededError,
+    build_chat_messages_with_budget,
+)
 from app.services.llm import (
     LlmStreamStats,
     format_sse,
     generate_chat_reply,
     stream_chat_reply,
 )
+from app.services.quota import DailyQuotaExceededError, check_daily_llm_quota
 from app.services.tools import CHAT_TOOLS, execute_user_tool
 
 MAX_TOOL_ROUNDS = 4
@@ -147,6 +153,15 @@ def create_messages(
             detail="会话不存在",
         )
 
+    # 1.5 检查当前用户今日调用配额：必须放在 404 校验之后（防越权探配额），调模型之前（超限返 429 零扣费）
+    try:
+        check_daily_llm_quota(db=db, user_id=current_user.id)
+    except DailyQuotaExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        )
+
     # 2. 按 seq 升序读取历史消息，只提取协议规定的 role 和 content（绝不夹带 seq 等内部字段）
     history = db.scalars(
         select(ChatMessage)
@@ -157,11 +172,19 @@ def create_messages(
     history_messages: list[ChatCompletionMessageParam] = [
         {"role": item.role, "content": item.content} for item in history
     ]
-    messages: list[ChatCompletionMessageParam] = [
-        {"role": "system", "content": CHAT_SYSTEM_PROMPT},
-        *history_messages,
-        {"role": "user", "content": data.content},
-    ]
+    # 2.5 按显式上下文预算倒序裁剪历史：同步聊天带了 3 个工具，多预留 600 tokens；若本轮输入本身超预算直接返 422
+    try:
+        messages, _ = build_chat_messages_with_budget(
+            system_prompt=CHAT_SYSTEM_PROMPT,
+            history_messages=history_messages,
+            user_content=data.content,
+            extra_reserve_tokens=DEFAULT_TOOL_RESERVE_TOKENS,
+        )
+    except ContextBudgetExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
 
     # 3. 基于历史最后一条的 seq 递增序号，避免后续删消息后 len(history) 撞唯一约束
     last_seq = history[-1].seq if history else 0
@@ -288,8 +311,16 @@ def create_stream_messages(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="会话不存在",
         )
+    # 1.5 推流前检查当日调用配额：超限时响应头尚未发出，仍能返回标准 429 JSON（零扣费）
+    try:
+        check_daily_llm_quota(db=db, user_id=current_user.id)
+    except DailyQuotaExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=str(exc),
+        )
 
-    # 2. 按 seq 升序查历史并拼出纯协议消息列表
+    # 2. 按 seq 升序查历史并用流式专属提示词做预算裁剪（流式不带工具，extra_reserve_tokens=0；超预算推流前直接返 422）
     history = db.scalars(
         select(ChatMessage)
         .where(ChatMessage.session_id == session_id)
@@ -299,11 +330,18 @@ def create_stream_messages(
     history_messages: list[ChatCompletionMessageParam] = [
         {"role": item.role, "content": item.content} for item in history
     ]
-    messages: list[ChatCompletionMessageParam] = [
-        {"role": "system", "content": "你是一个简洁的阅读助手，用中文回答。"},
-        *history_messages,
-        {"role": "user", "content": data.content},
-    ]
+
+    try:
+        messages, _ = build_chat_messages_with_budget(
+            system_prompt=STREAM_CHAT_SYSTEM_PROMPT,
+            history_messages=history_messages,
+            user_content=data.content,
+        )
+    except ContextBudgetExceededError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
 
     # 3. 提前把后续要用的数据全部提取成纯 Python 基础值，绝不把旧 db 或 ORM 对象带进生成器，
     #    防止路由返回后旧 db 关闭，生成器延迟执行时访问 ORM 属性触发 DetachedInstanceError
@@ -312,6 +350,9 @@ def create_stream_messages(
     assistant_seq = user_seq + 1
     user_content = data.content
     user_id = current_user.id
+
+    # 显式提前结束前段只读事务并归还连接池，避免 FastAPI 等推流结束才释放 get_db 导致长占连接
+    db.close()
 
     async def event_generator() -> AsyncIterator[str]:
         """异步消费上游模型流并逐帧推送 delta，结束或失败后开短事务落库与记账。"""

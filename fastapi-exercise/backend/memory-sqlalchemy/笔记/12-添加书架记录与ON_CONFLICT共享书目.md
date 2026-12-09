@@ -42,12 +42,14 @@ class EntryCreate(ForbidBaseModel):
     ]
     status: ReadingStatus = "want"
 
+    # 1. strict=True：拒绝字符串 "4"、小数 4.0、布尔 true（Python 里 bool 是 int 子类！），只认纯整数 1～5 或 null
     rating: Annotated[int | None, Field(strict=True, ge=1, le=5, default=None)]
 
     started_at: date | None = None
 
     finished_at: date | None = None
 
+    # 2. 跨字段校验必须用 model_validator(mode="after")：等所有字段解析成 date 对象后再比较大小
     @model_validator(mode="after")
     def validate_date_order(self):
         """确保开始阅读日期不晚于完成阅读日期。"""
@@ -63,6 +65,7 @@ class EntryCreate(ForbidBaseModel):
 class BookPublic(BaseModel):
     """对外公开的书目信息，将 ORM 的 id 映射为 book_id。"""
 
+    # 需要通过 BookPublic.model_validate(book) 从 ORM 实例按属性读取，并把 id 映射成 book_id
     model_config = ConfigDict(from_attributes=True)
 
     book_id: str = Field(validation_alias="id")
@@ -75,6 +78,8 @@ class BookPublic(BaseModel):
 class EntryPublic(BaseModel):
     """对外公开的单条书架记录（含嵌套书目与标签列表）。"""
 
+    # 注意：EntryPublic 由路由手动传关键字参数组装（EntryPublic(entry_id=..., book=...)）
+    # 所以这里绝不能给 entry_id 加 validation_alias="id"，否则手动传 entry_id=... 会报 id Field required！
     entry_id: str
 
     book: BookPublic
@@ -144,6 +149,8 @@ Step 3 用户 B 在 db.flush() 直接炸裂: IntegrityError sqlstate= 23505
 
 使用 PostgreSQL 方言提供的 `pg_insert`，把“不存在就插，已存在就静默跳过”压缩成一条原子 SQL，**不触发异常、不打断当前事务**，代码反而比 `if not book:` 更短：
 
+> **演进提示**：下面保留的是路由写在 `app/main.py` 时的形态；第 23 篇会将书架路由整体拆分到 [app/routers/entries.py](../app/routers/entries.py)。
+
 ```python
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -160,7 +167,9 @@ def create_entries(
     db: Annotated[Session, Depends(get_db)],
 ):
     """向当前用户的书架添加一本书，共享书目表并发安全复用。"""
-    # 1. 用 ON CONFLICT DO NOTHING 原子复用共享书目，避免并发重复插入报错
+    # 1. 并发安全复用共享书目表 books（按 (title, author) 唯一）：
+    #    不能用“先 SELECT 再 INSERT”，否则两个用户同时加同一本新书时第二个会撞唯一约束炸事务
+    #    用 PostgreSQL 的 ON CONFLICT DO NOTHING 原子尝试插入（已存在就静默跳过），紧接着再 SELECT 稳稳拿到 book
     db.execute(
         pg_insert(Book)
         .values(title=data.title, author=data.author)
@@ -171,7 +180,8 @@ def create_entries(
         select(Book).where(Book.title == data.title, Book.author == data.author)
     )
 
-    # 2. 创建当前用户的书架记录并提交，同一用户重复添加同一本书转 409
+    # 2. 创建当前用户的个人书架记录并提交：
+    #    同一用户不能重复收藏同一本书（UNIQUE(user_id, book_id)），撞上 23505 时必须先 rollback 再转 409
     book_shelf_entry = BookshelfEntry(
         user_id=current_user.id,
         book_id=book.id,
@@ -195,7 +205,7 @@ def create_entries(
         else:
             raise
 
-    # 3. 拼装新创建的书架详情返回（新建记录尚未关联标签）
+    # 3. 拼装新创建的书架详情返回（新建记录尚未关联标签，tags 为空列表）
     return EntryPublic(
         entry_id=book_shelf_entry.id,
         book=BookPublic.model_validate(book),
@@ -237,6 +247,7 @@ t6                                                 💥 T2 被唤醒：发现 T1
 ```
 
 而换成 `INSERT ... ON CONFLICT DO NOTHING` 后：
+
 - t4 时 T2 同样短暂等待 T1 结束；
 - t5 T1 提交后，T2 醒来看到冲突，因 `DO NOTHING` **静默跳过（影响 0 行），既不抛异常也不弄废事务**；
 - t6 T2 执行下一句 `SELECT` 时，因为 PostgreSQL 默认的 **Read Committed 隔离级别每条语句都会刷新最新快照**，T2 立刻就能查到 T1 刚提交的那条 `Book`，稳稳拿到同一个 `book.id`。
@@ -271,3 +282,23 @@ UPDATE approvals SET status = 'executing' WHERE id = :id AND status = 'pending';
 ```
 
 > **心法**：Python 层的 `if` 永远挡不住跨请求并发；凡涉及唯一性、扣减或状态流转，必须把最终裁决权下沉到数据库原子机制。
+
+---
+
+## 4. 30 秒速查 Q&A
+
+### Q1：同样是唯一约束冲突，为什么共享书目 `books` 用 `ON CONFLICT DO NOTHING`，而 `bookshelf_entries` 用 `except IntegrityError` 转 `409`？
+
+取决于业务预期：两人同时添加同一本新书，**两个人都应该成功 `201`** 并共用同一 `book_id`，所以冲突要静默跳过；同用户重复收藏同一本书，**只允许第 1 次成功**，第 2 次必须拒绝返 `409`。
+
+### Q2：`rating` 字段为什么必须加 `strict=True`？
+
+Pydantic v2 默认会做宽松类型转换，且 Python 中 `bool` 是 `int` 的子类；不加 `strict=True` 时，`"4"`、`true`、`4.0` 都会被静默转成整数放行。
+
+### Q3：为什么 `EntryPublic.entry_id` 不能像 `BookPublic.book_id` 那样写 `validation_alias="id"`？
+
+`BookPublic` 是直接喂 ORM 对象（`BookPublic.model_validate(book)`）去读 `book.id` 的；而 `EntryPublic` 是路由里手动传 `EntryPublic(entry_id=...)` 组装的，一旦加了 `validation_alias="id"`，传 `entry_id=` 会直接报 `id Field required`。
+
+### Q4：`pg_insert(Book)...on_conflict_do_nothing()` 跳过插入后，紧接着同一事务里 `SELECT` 真的能查到别人刚提交的书吗？
+
+能。PostgreSQL 默认事务隔离级别是 **Read Committed**，同一事务内每条新语句都会重新获取最新已提交快照，因此紧接着的 `SELECT` 一定能稳稳查到并发事务刚提交的 `Book`。

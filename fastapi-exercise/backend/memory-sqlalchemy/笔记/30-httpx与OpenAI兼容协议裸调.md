@@ -112,11 +112,11 @@
 
 ### 为什么 `choices` 是数组而不是单个对象？
 
-平时 99% 的情况我们都只取 `choices[0]`，看起来像多套了一层数组，其实是协议专门为了兼容**单次请求生成多个候选回复**而设计的：
+平时 99% 的情况我们都只取 `choices[0]`，看起来像多套了一层数组，其实是协议为了兼容**单次请求生成多个候选回复**而设计的。
 
-- 请求体支持一个可选参数 `"n"`（默认 `1`）。如果传 `"n": 3`，服务端只做一次输入计算，并行采样出 3 份独立候选回复，放进 `choices`（`index` 分别为 `0`、`1`、`2`），适合“一次出几个版本让用户选”或 Best-of-N 重排。
-- 为了保证无论 `n=1` 还是 `n>1` 返回结构都一致（不会有时是对象、有时是数组），协议把 `choices` 统一设计成了数组。
-- **额外防御意识**：后面做流式（SSE）时，最后一个专门汇报 `usage` 的数据块可能返回空数组 `choices: []`，正式代码里读取前要先判空，不能假设一定有第 0 项。
+请求体支持可选参数 `"n"`（默认 `1`）：如果传 `"n": 3`，服务端只做一次输入计算，并行采样出 3 份候选放进 `choices`（`index` 为 `0`、`1`、`2`）。为了保证 `n=1` 和 `n>1` 返回结构始终一致，协议把 `choices` 统一做成了数组。
+
+> **额外防御意识**：后面做流式（SSE）时，最后一个专门汇报 `usage` 的数据块常返回空数组 `choices: []`，正式代码里取值前必须先判空，不能默认一定有第 0 项。
 
 ### `usage` 里的常见细分字段
 
@@ -158,6 +158,7 @@ import httpx
 from dotenv import load_dotenv
 
 # 1. 加载项目根目录 .env，读取网关地址、密钥和模型名
+#    rstrip("/") 去掉末尾多余斜杠，防止下面拼接出 .../v1//chat/completions 导致部分网关报 404
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
 API_KEY = os.getenv("LLM_API_KEY", "")
@@ -166,15 +167,20 @@ MODEL = os.getenv("LLM_MODEL", "")
 
 def list_models(client: httpx.Client) -> list[str]:
     """查询网关当前可用的模型 ID 列表。"""
+    # 1. 发 GET /models；httpx 默认遇到 4xx/5xx 不会自动抛错（类似前端 fetch），必须手动 raise_for_status()
     resp = client.get(f"{BASE_URL}/models")
     resp.raise_for_status()
+
+    # 2. 解析 JSON 并取出每个模型对象的 id 字段
     data = resp.json()
     return [item["id"] for item in data.get("data", [])]
 
 
 def chat_once(client: httpx.Client, prompt: str, max_tokens: int = 200) -> dict:
     """发送一次最小对话请求并返回原始 JSON 响应。"""
-    # 1. 组装 OpenAI-compatible 请求体
+    # 1. 组装 OpenAI-compatible 请求体：
+    #    - messages 永远是完整消息数组（HTTP 无状态，服务端不记历史）
+    #    - temperature=0.2 让回答偏稳定；max_tokens 作为输出兜底上限，防止生成失控
     payload = {
         "model": MODEL,
         "messages": [
@@ -185,20 +191,23 @@ def chat_once(client: httpx.Client, prompt: str, max_tokens: int = 200) -> dict:
         "max_tokens": max_tokens,
     }
 
-    # 2. 发送 POST 请求并检查 HTTP 状态码
+    # 2. 传 json=payload 时 httpx 会自动 JSON 序列化并设置 Content-Type: application/json
     resp = client.post(f"{BASE_URL}/chat/completions", json=payload)
+
+    # 3. 必须先检查状态码再 .json()：否则 401/429 的错误体也会被当成正常 JSON，后面直接炸 KeyError('choices') 掩盖真因
     resp.raise_for_status()
     return resp.json()
 
 
 def main() -> None:
     """依次查模型列表并做一次裸 HTTP 对话调用。"""
+    # 1. 启动前先检查基础网关配置，缺项立刻给出清晰提示
     if not BASE_URL or not API_KEY:
         raise RuntimeError("请先在 .env 中配置 LLM_BASE_URL 和 LLM_API_KEY")
 
     headers = {"Authorization": f"Bearer {API_KEY}"}
 
-    # 复用同一个 Client 连接池，显式放大超时避免大模型生成触发默认 5 秒超时
+    # 2. 用 with 托管连接池（退出自动关闭）；显式把 timeout 放大到 60s（httpx 默认只有 5s，大模型生成极易超时）
     with httpx.Client(headers=headers, timeout=60.0) as client:
         models = list_models(client)
         print(f"可用模型数量：{len(models)}，前 10 个：{models[:10]}")
@@ -207,10 +216,12 @@ def main() -> None:
             print("尚未配置 LLM_MODEL，请从上面挑一个填进 .env 后重跑。")
             return
 
+        # 3. 发起一次单轮裸调，打印原始 JSON（ensure_ascii=False 保留中文原文不转成 \uXXXX）
         data = chat_once(client, "用两句话解释什么是 HTTP 无状态协议。")
         print("\n--- 原始响应 JSON ---")
         print(json.dumps(data, ensure_ascii=False, indent=2))
 
+        # 4. 提取业务最关心的 3 个字段：回复正文、停止原因、真实 token 消耗
         choice = data["choices"][0]
         print("\n--- 核心字段提取 ---")
         print("reply:", choice["message"].get("content"))
@@ -268,3 +279,23 @@ except httpx.HTTPStatusError as exc:
     print(f"HTTP {exc.response.status_code}: {exc.response.text}")
     raise
 ```
+
+---
+
+## 7. 30 秒速查 Q&A
+
+### Q1：用 `httpx` 调大模型，为什么必须显式设置 `timeout`？
+
+`httpx` 默认超时只有 5 秒，而大模型推理（尤其是长回复或推理模型）动辄超过 5 秒，不放大会直接触发 `httpx.ReadTimeout`。
+
+### Q2：为什么调用 `resp.json()` 前必须先调 `resp.raise_for_status()`？
+
+上游返回 `401` / `429` 时响应体也是合法 JSON（如 `{"error": ...}`），跳过状态码检查会一路走到取 `data["choices"]` 时炸成 `KeyError`，把真正报错掩盖掉。
+
+### Q3：为什么一定要盯住响应里的 `finish_reason`？
+
+`"stop"` 才是模型正常说完；一旦看到 `"length"`，说明回复在半截撞到 `max_tokens` 被硬截断，后续做 JSON 提取会直接反序列化失败。
+
+### Q4：请求传的是路由组名，为什么响应里的 `model` 字段变了？
+
+网关路由组（如 `auto/...`）会把请求分发给具体上游模型，响应顶层的 `model` 返回的是实际承担推理的模型 ID，排查回退和算账时要记录真实值。

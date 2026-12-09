@@ -29,7 +29,7 @@ def register(
     db: Annotated[Session, Depends(get_db)],
 ):
     """注册新用户；公开响应由 UserPublic 自动过滤密码哈希。"""
-    # 1. 先查一次用户名，普通重复直接返回 409，省去白跑 Argon2 哈希
+    # 1. 先查一次用户名，普通重复直接返回 409，省去白跑一次耗时的 Argon2 密码哈希
     existing_user = find_user_by_username(db, data.username)
 
     if existing_user:
@@ -38,12 +38,14 @@ def register(
             detail="用户名已存在",
         )
 
-    # 2. 对明文密码做单向加盐哈希，再构造用户对象
+    # 2. 对明文密码做单向加盐哈希，再构造用户对象（数据库绝不存明文密码）
     password_hash = hash_password(data.password)
 
     user = User(username=data.username, password_hash=password_hash)
 
-    # 3. 写入数据库；并发撞上唯一约束（23505）时先回滚再转 409
+    # 3. 写入数据库，兜底处理“并发同时注册同名账号”的竞态窗口：
+    #    两个请求可能同时通过第 1 步查重，但数据库唯一约束只会放过 1 个，另一个会抛 IntegrityError（PostgreSQL 唯一冲突码 23505）
+    #    注意：发生 IntegrityError 后当前 Session 事务已进入失败状态，必须先 db.rollback() 再继续或报错
     db.add(user)
 
     try:
@@ -56,9 +58,10 @@ def register(
                 detail="用户名已存在",
             )
         else:
+            # 不是唯一冲突的其他数据库异常，裸 raise 原样抛出，不吞错
             raise
 
-    # 4. 返回 ORM 实例，交由 UserPublic 按属性序列化
+    # 4. 直接返回 ORM 实例，由 response_model=UserPublic 自动读取属性并过滤掉 password_hash
     return user
 
 

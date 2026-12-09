@@ -24,10 +24,11 @@ def create_tag(
     db: Annotated[Session, Depends(get_db)],
 ):
     """为当前登录用户创建个人标签。"""
-    # 1. 绑定当前登录用户归属，构造标签对象
+    # 1. 归属 user_id 必须取自服务端验签后的 current_user.id，绝不信任客户端传参
     tag = Tag(user_id=current_user.id, name=data.name)
 
-    # 2. 写入数据库；同用户重名触发唯一约束（23505）时先回滚再转 409
+    # 2. 直接写入并依靠数据库复合唯一约束 UNIQUE(user_id, name) 兜底：
+    #    不同用户可以有同名标签，但同一用户重名会触发 PostgreSQL 23505 唯一冲突，必须先 db.rollback() 再转 409
     db.add(tag)
 
     try:
@@ -42,7 +43,7 @@ def create_tag(
         else:
             raise
 
-    # 3. 返回 ORM 实例，交由 TagPublic 映射 tag_id 并过滤 user_id
+    # 3. 返回 ORM 实例，交由 TagPublic（from_attributes=True + validation_alias="id"）映射为 tag_id 并隐藏 user_id
     return tag
 
 
@@ -78,7 +79,8 @@ def update_tag(
     db: Annotated[Session, Depends(get_db)],
 ):
     """重命名当前用户的指定标签，同名直接幂等返回，重名返回 409。"""
-    # 1. 同时按 id 和 user_id 查询，避免暴露他人标签的存在
+    # 1. 查询条件必须同时带 Tag.id 和 Tag.user_id：
+    #    别人的标签和不存在的标签统一返回 404，绝不先查 id 再返 403（返 403 等于告诉攻击者“这个 ID 确实存在”）
     existing_tag = db.scalar(
         select(Tag).where(Tag.id == tag_id, Tag.user_id == current_user.id)
     )
@@ -89,11 +91,11 @@ def update_tag(
             detail="标签不存在",
         )
 
-    # 2. 名称未变时直接返回，避免无意义写库
+    # 2. 改回原名属于幂等无变化操作，直接返回即可，避免无意义的 UPDATE 写库
     if existing_tag.name == data.name:
         return existing_tag
 
-    # 3. 更新名称并提交，唯一约束冲突时回滚转 409
+    # 3. 修改 ORM 属性会被 SQLAlchemy 脏检查自动追踪，commit 时发出 UPDATE；若改成自己另一个已有标签名则 23505 回滚转 409
     existing_tag.name = data.name
 
     try:

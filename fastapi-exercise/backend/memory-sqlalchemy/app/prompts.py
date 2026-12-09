@@ -17,6 +17,9 @@ CHAT_SYSTEM_PROMPT = dedent(
     """
 ).strip()
 
+# 流式聊天目前不挂 CHAT_TOOLS，不能复用“可查书架”提示词，否则模型在没工具时容易凭空编造数据
+STREAM_CHAT_SYSTEM_PROMPT = "你是一个简洁的阅读助手，用中文回答。"
+
 
 def build_note_extract_messages(
     title: str,
@@ -25,7 +28,8 @@ def build_note_extract_messages(
     version: PromptVersion = DEFAULT_NOTE_EXTRACT_PROMPT_VERSION,
 ) -> list[ChatCompletionMessageParam]:
     """按指定版本号构造读书笔记结构化提取的初始消息列表。"""
-    # 1. 运行时用 get_args() 取出 Literal 的真实字面量元组，防止传入未知版本
+    # 1. 运行时校验版本号：Python 3.13 里直接写 version in PromptVersion 会静默返回 False，
+    #    必须用 get_args(PromptVersion) 取出真实字面量元组 ("v1", "v2") 再做成员判断
     if version not in get_args(PromptVersion):
         raise ValueError(f"不支持的 Prompt 版本：{version}")
 

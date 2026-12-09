@@ -22,11 +22,12 @@ NoteSort = Literal["created_at_desc", "created_at_asc"]
 class ForbidBaseModel(BaseModel):
     """禁止未声明额外字段的公共请求基类。"""
 
+    # extra="forbid"：前端如果多传了未定义的字段（如拼错字段名或企图塞 user_id），直接 422 拒收而不是静默丢弃
     model_config = ConfigDict(extra="forbid")
 
 
 class NoQuery(ForbidBaseModel):
-    """拒绝接口未声明的任何查询参数。"""
+    """拒绝接口未声明的任何查询参数（继承 extra="forbid"，只要 URL 带 ?foo=1 就直接 422）。"""
 
 
 class UserCreate(ForbidBaseModel):
@@ -75,8 +76,10 @@ class TagCreate(ForbidBaseModel):
 class TagPublic(BaseModel):
     """对外公开的标签信息，将 ORM 的 id 映射为 tag_id。"""
 
+    # from_attributes=True：允许 Pydantic 直接读取 ORM 对象的属性（tag.id / tag.name），而不必先手动转 dict
     model_config = ConfigDict(from_attributes=True)
 
+    # validation_alias="id"：输入读取 ORM 的 tag.id，输出序列化给前端时字段名叫 tag_id（同时天然过滤掉未声明的 user_id）
     tag_id: str = Field(validation_alias="id")
     name: str
     created_at: datetime
@@ -101,6 +104,7 @@ class EntryCreate(ForbidBaseModel):
     ]
     status: ReadingStatus = "want"
 
+    # strict=True：只接受真正的 JSON 整数（如 5），拒绝 "5"、5.0 以及 Python 里 isinstance(True, int) == True 的布尔值 True/False
     rating: Annotated[int | None, Field(strict=True, ge=1, le=5, default=None)]
 
     started_at: date | None = None
@@ -109,7 +113,8 @@ class EntryCreate(ForbidBaseModel):
 
     @model_validator(mode="after")
     def validate_date_order(self):
-        """确保开始阅读日期不晚于完成阅读日期。"""
+        """跨字段校验：两个日期都非空时，确保开始阅读日期不晚于完成阅读日期。"""
+        # mode="after" 表示先等所有单字段校验和类型转换完成后，再通过 self 同时拿到两个字段做跨字段比对
         if (
             self.started_at is not None
             and self.finished_at is not None
@@ -156,6 +161,10 @@ class EntryPublic(BaseModel):
 class EntryUpdate(ForbidBaseModel):
     """校验书架局部更新请求体，用 MISSING 区分未传与显式传 null。"""
 
+    # 为什么不用默认 None？因为 PATCH 需要区分三种意图：
+    # 1. 没传该字段 -> 保持 MISSING（model_dump(exclude_unset=True) 不包含它，保留数据库原值）
+    # 2. 显式传 null -> 值为 None（清空该可空字段）
+    # 3. 传具体值 -> 更新为新值
     status: ReadingStatus | MISSING = MISSING
 
     rating: Annotated[int, Field(strict=True, ge=1, le=5)] | None | MISSING = MISSING
@@ -242,6 +251,8 @@ class NoteListQuery(ForbidBaseModel):
 
 
 class NoteUpdate(ForbidBaseModel):
+    """校验读书笔记局部更新请求体：title/content 不可清空，entry_id 支持三态（省略/传 null 解绑/传新 ID 改绑）。"""
+
     title: (
         Annotated[
             str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)

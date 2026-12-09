@@ -1,12 +1,12 @@
 # Memory v2 · 领域模型与接口设计
 
-状态：**持续演进设计（Stage 1～Stage 2 Step 7 已落地，后续按路线增量生长）**；真实进度见[学习背景](../../../学习背景.md)
+状态：**持续演进设计（Stage 1～Stage 2 已全部落地通关，后续按路线增量生长）**；真实进度见[学习背景](../../../学习背景.md)
 
-最近更新：2026-12-08
+最近更新：2026-12-09
 
 配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`，与 v1（[memory/DESIGN.md](../memory/DESIGN.md)）在数据库、配置与 JWT 密钥上完全隔离。
 
-> **编写口径**：已落地模块（当前 9 张表与 27 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 2 Step 8～Stage 4）只在第 8 节划定演进边界，不提前画死未实现阶段的字段细节。
+> **编写口径**：已落地模块（当前 9 张表与 27 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3～Stage 4）只在第 8 节划定演进边界，不提前画死未实现阶段的字段细节。
 
 ---
 
@@ -15,7 +15,7 @@
 Memory v2 是贯穿[学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战载体——从 PostgreSQL 个人书架后端起步，逐步生长为带长篇读书笔记、多轮 LLM 对话、调用账本、RAG 知识检索与审批型 Agent 的个人阅读助手。
 
 - **Stage 1（已验收通关）**：用户认证、共享书目、个人书架记录、个人标签与多对多关联、长篇读书笔记（`reading_notes`），全部使用 PostgreSQL + SQLAlchemy + Alembic + `pytest`。
-- **Stage 2 已完成（Step 1～7）**：多轮聊天会话与消息持久化（`chat_sessions` / `chat_messages`）、同步与异步 SSE 流式对话、独立 LLM 调用账本（`llm_call_logs`）与查账接口、读书笔记结构化提取（版本化 Prompt `app/prompts.py` + JSON Mode + Pydantic 校验 + 有限次重试 + 逐次记账 + 固定样本 `v1/v2` 对照），以及同步聊天接入多轮 Tool Calling 循环与 3 个强隔离只读查库工具（`list_my_books` / `get_my_reading_stats` / `search_my_notes`）。
+- **Stage 2（已验收通关）**：多轮聊天会话与消息持久化（`chat_sessions` / `chat_messages`）、同步与异步 SSE 流式对话（含显式 `db.close()` 提前释放前段连接）、独立 LLM 调用账本（`llm_call_logs`）与查账接口、读书笔记结构化提取（版本化 Prompt `app/prompts.py` + JSON Mode + Pydantic 校验 + 有限次重试 + 逐次记账 + 固定样本 `v1/v2` 对照）、多轮 Tool Calling 循环与 3 个强隔离只读查库工具（`list_my_books` / `get_my_reading_stats` / `search_my_notes`）、显式 `Context Budget` 倒序裁剪与门口 `422` 拦截、上游故障分类与指数退避 + Jitter 重试，以及复用账本的按用户每日 `429` 配额守卫。
 - **仍不纳入范围**：管理后台、作者独立表、ISBN、封面上传、标签合并、账号共享、refresh token 或社交功能。
 
 ---
@@ -190,7 +190,7 @@ erDiagram
 | `GET /notes/{note_id}` | 无 | 200，`NotePublic` | 401、404 |
 | `PATCH /notes/{note_id}` | `NoteUpdate`（`MISSING` 三态支持改绑/解绑 `entry_id`） | 200，`NotePublic` | 401、404、422 |
 | `DELETE /notes/{note_id}` | 无 | 204，空响应 | 401、404 |
-| `POST /notes/{note_id}/extract` | 无请求体（Stage 2 Step 6b 新增） | 200，`NoteExtractPublic` | 401、404、422、502 |
+| `POST /notes/{note_id}/extract` | 无请求体（Stage 2 Step 6b 新增） | 200，`NoteExtractPublic` | 401、404、422、429、502 |
 
 - 传入 `entry_id` 创建、筛选或改绑时，均校验该书架记录归属当前用户，非本人或不存在统一返回 `404`；
 - `GET /notes` 的 `q` 在 `title` 与 `content` 上执行字面包含匹配（`autoescape=True`），`total` 为过滤后、分页前总数；
@@ -198,21 +198,23 @@ erDiagram
 
 ---
 
-## 5. 聊天与调用账本接口（Stage 2，已完成 Step 1～5b 与 Step 7 同步工具循环）
+## 5. 聊天与调用账本接口（Stage 2 已验收）
 
 | 方法与路径 | 请求 | 成功响应 | 其他状态 |
 |---|---|---|---|
 | `POST /chat/sessions` | `ChatSessionCreate`（`title` 可省或 `null`，回退 `"新对话"`） | 201，`ChatSessionPublic` | 401、422 |
 | `GET /chat/sessions` | 无查询参数 | 200，`ChatSessionListPublic` | 401、422 |
 | `GET /chat/sessions/{session_id}/messages` | 无查询参数 | 200，`ChatMessageListPublic` | 401、404、422 |
-| `POST /chat/sessions/{session_id}/messages` | `ChatMessageCreate`（非空 `content`） | 201，`ChatTurnPublic` | 401、404、422、502 |
-| `POST /chat/sessions/{session_id}/messages/stream` | `ChatMessageCreate` | 200，`text/event-stream` | 401、404、422（推流前） |
+| `POST /chat/sessions/{session_id}/messages` | `ChatMessageCreate`（非空 `content`） | 201，`ChatTurnPublic` | 401、404、422、429、502 |
+| `POST /chat/sessions/{session_id}/messages/stream` | `ChatMessageCreate` | 200，`text/event-stream` | 401、404、422、429（推流前） |
 | `GET /llm-logs` | 无查询参数 | 200，`LlmCallLogListPublic` | 401、422 |
 
 ### 核心工程边界
 
+- **显式 `Context Budget` 与 KV Cache 前缀稳定（Step 8b）**：统一在调用上游前经 `app/services/context.py` 扣减 `输出预留(1000) + 工具预留(同步600/流式0) + system + 本轮输入 + 2`，剩余预算倒序保留最新历史、遇到装不下立即 `break` 且用 `pop(0)` 弹掉头部孤儿 `assistant`；本轮输入超预算直接返 `422`（零账单）；静态不变的 `system_prompt` 固定放首位以最大化命中 Prefix Cache；流式使用独立的 `STREAM_CHAT_SYSTEM_PROMPT` 避免无工具时幻觉。
+- **上游故障分类、显式指数退避与按用户每日配额（Step 8c～8d）**：`OpenAI` / `AsyncOpenAI` 统一传 `max_retries=0` 关掉黑盒重试，仅对超时/断连/`408`/`429`/`5xx` 最多重试 2 次（优先尊重 `Retry-After` 并封顶 5 秒，否则 `base × 2^attempt + jitter`），`400/401/403/404` 零重试并裸 `raise` 保留排错现场；流式仅在未吐出首字前允许异步退避重连；3 个调模型入口在 `404` 校验之后均经 `app/services/quota.py` 按 UTC 当日 `llm_call_logs` 条数拦截超限请求返回 `429`。
 - **调用外部 LLM 不占写事务与多轮 Tool Calling 循环（Step 7）**：同步接口 `POST /chat/sessions/{session_id}/messages` 支持最多 `MAX_TOOL_ROUNDS = 4` 轮只读工具调用（`list_my_books` / `get_my_reading_stats` / `search_my_notes`），`user_id` 仅由服务端位置参数强注入且绝不暴露给模型 Schema；工具轮次先独立 `commit()` 记账并在执行完只读查询后 `db.rollback()` 避免 `idle in transaction`；撞到上限或上游异常直接返 `502`，消息表零脏数据、已发生调用全量留账；`chat_messages` 仅落最终 `user`/`assistant`（中间工具不混入续聊历史，避免陈旧工具结果污染上下文）。
-- **SSE 流式“两头短用库，中间零占连接”**：推流前校验归属并提取纯 Python 基础值，绝不把外层 `db` 或 ORM 对象带入 `event_generator()`；推流中全程零数据库连接；结束或失败后新开独立短事务落库/留账并先退出 `with` 释放连接，再发尾帧。
+- **SSE 流式“两头短用库，中间零占连接”**：推流前校验归属、配额与预算并提取纯 Python 基础值，随后**显式调用 `db.close()` 提前归还前段只读连接**（防止 FastAPI 等 `StreamingResponse` 结束才退出 `get_db` 导致长占连接），绝不把外层 `db` 或 ORM 对象带入 `event_generator()`；推流中全程零数据库连接；结束或失败后新开独立短事务落库/留账并先退出 `with` 释放连接，再发尾帧。
 - **SSE 统一帧契约**（响应头附带 `Cache-Control: no-cache` 与 `X-Accel-Buffering: no`）：
   - `data: {"type": "delta", "content": "..."}\n\n`（增量正文）
   - `data: {"type": "done", "user_message_id": "...", "assistant_message_id": "..."}\n\n`（落库成功收尾）
@@ -223,20 +225,18 @@ erDiagram
 
 ## 6. 核心验收场景
 
-### 已验收基线（Stage 1：`93 passed` + 浏览器 v2 联调）
+### 已验收基线（Stage 1～Stage 2：`124 passed` + 浏览器 v2 联调）
 
 1. 共享书目并发创建（`ON CONFLICT DO NOTHING`）不重复建书，同用户重复收藏返回 `409`；
-2. 全接口跨用户隔离（读写改删、关联标签、绑定笔记全部按不存在返回 `404`）；
+2. 全接口跨用户隔离（读写改删、关联标签、绑定笔记、会话消息、笔记提取、查账与配额全部严格按用户隔离）；
 3. `PATCH` 三态（省略 / 显式 `null` / 新值）、跨字段日期校验、字面搜索 `%`/`_`/`\` 与批量 `IN` 防 N+1；
-4. 删书架不伤共享书目与标签、`reading_notes` 通过 `SET NULL` 保留，约束失败事务自动回滚。
+4. 删书架不伤共享书目与标签、`reading_notes` 与 `llm_call_logs` 通过 `SET NULL` 保留，约束失败事务自动回滚；
+5. Stage 2 全链路自动化回归（`tests/test_llm_services.py` + `tests/test_chat_and_extract.py`）：`Context Budget` 裁剪与防孤儿、永久/瞬时错分类与同步/流式故障桩退避、多轮 `seq` 续聊、多轮 Tool Calling 与越权直传/4 轮硬熔断、SSE 流式帧契约与中途删会话留账、结构化提取错误回传重试，以及每日 `429` 配额守卫。
 
-### 当前已完成实测（Stage 2 Step 1～7，待 Step 8 补齐 `pytest` 自动化回归）
+### Stage 2 刻意简化的已知边界（留待后续阶段按需补齐）
 
-1. 多轮对话按 `seq ASC` 持久化与续聊，同事务不乱序；
-2. 同步与流式成功/失败/空正文/推流中途删会话均准确写入 `llm_call_logs`，失败路径消息表零脏数据；
-3. 流式接口 `curl -N` 逐帧吐字、跨用户查账隔离、删会话后账本通过 `SET NULL` 完整保留；
-4. 读书笔记结构化提取真实模型一次提取成功、跨用户越权 `404` 零记账、首次脏 JSON 触发错误回传二次重试成功（双账单留存）、连续 3 次校验失败停止报 `502`、上游 `RuntimeError` 直接记 1 笔 `error` 报 `502`，且 `practice/04_prompt_compare.py` 6 样本对照验证 `v2` 在一次通过、中文规范、情绪命中、抗隐蔽注入与总耗时上全面胜出 `v1`；
-5. 同步聊天多轮 Tool Calling 隔离库 6 项实测全过：单轮直答、真实多工具联动（书架/平均分/WAL 笔记准确命中并逐轮入账）、跨用户 `user_id` 越权直传与提示注入双拦零泄漏、坏参数回传模型自纠、4 轮上限硬熔断与中途失败留账零脏消息。
+- `llm_call_logs` 暂未单独拆分 `cached_tokens` 与 `reasoning_tokens` 列，以及按模型单价自动折算费用列（后续结合 Stage 3/4 Eval 成本报表按需增量迁移）；
+- 长对话历史当前采用零成本、确定性的滑动窗口倒序裁剪，暂未引入模型自动摘要（留待 Stage 4 结合 `user_memories` 长期记忆协同设计）。
 
 ---
 
@@ -248,13 +248,12 @@ erDiagram
 
 ---
 
-## 8. 后续演进蓝图（Stage 2 下半场～Stage 4，按需生长）
+## 8. 后续演进蓝图（Stage 3～Stage 4，按需生长）
 
 以下模块按[学习路线](../../../学习路线.md)逐阶段增量扩展，进入对应 Step 时再按最小实现设计具体表结构与接口，**不在当前文档提前定死字段**：
 
 | 阶段 | 拟增量能力 | 核心数据与工程边界 |
 |---|---|---|
-| **Stage 2 下半场**（Step 6～8） | 书摘结构化提取、Prompt 版本对照、多轮 Tool Calling、错误退避与 `Context Budget` | JSON Schema + Pydantic 校验与有限次重试；确定性逻辑归代码；补齐聊天与账本 `pytest` 回归 |
 | **Stage 3**（RAG 知识检索） | 基于 `reading_notes` + 导入 MD/PDF 的 `documents` / `document_chunks`（`pgvector`） | `checksum` + `version` 增量更新防新旧混杂；SQL 层 `WHERE user_id` 权限下推；只吐 `chunk_id` 服务端回绑原文；离线 Eval + 安全一票否决门禁 |
 | **Stage 4**（Agent、Memory 与 MCP） | `user_memories`、`reading_tasks`、`action_approvals`、极简 `trace`/`spans`、MCP Server 与部署 | 长期记忆隔离与显式遗忘；Agentic RAG；应用层 Runtime 熔断与父子 Trace；PG 行锁原子抢占 + 参数快照防篡改 + 业务事实/审计/Checkpoint 三态分离；LangGraph 对照与轻量 Skills/Subagent 专题 |
 

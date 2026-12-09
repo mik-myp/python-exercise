@@ -16,7 +16,7 @@ def list_my_books(
     limit: int = 10,
 ) -> dict:
     """查询当前用户的书架列表，支持状态筛选、字面关键词匹配与条数上限控制。"""
-    # 1. 校验模型传入的不可信参数，非法时返回错误字典而非抛 500
+    # 1. 校验模型传入的不可信参数（模型可能传错类型或越界值），非法时返回错误字典回传给模型自纠，绝不抛 500 炸掉整次请求
     if status is not None and status not in ("want", "reading", "finished"):
         return {"error": "status 只能是 want、reading、finished 之一"}
 
@@ -25,6 +25,7 @@ def list_my_books(
             return {"error": "q 必须是 None 或者 str"}
         q = q.strip()
 
+    # Python 中 bool 是 int 的子类（isinstance(True, int) == True），必须先显式排除 bool
     if isinstance(limit, bool) or not isinstance(limit, int):
         return {
             "error": f"limit 必须是整数（不能是 bool），收到：{type(limit).__name__}"
@@ -236,7 +237,10 @@ def execute_user_tool(db: Session, user_id: str, name: str, raw_arguments: str) 
     if name not in TOOL_REGISTRY:
         return json.dumps({"error": f"未知工具: {name}"}, ensure_ascii=False)
 
-    # 2. 解析模型参数并通过位置参数强注入 db 与 user_id，防止 kwargs 覆盖用户身份
+    # 2. 解析模型参数并通过「位置参数」强注入 db 与 user_id（而不是关键词参数）：
+    #    如果模型被提示注入诱导，在 arguments JSON 里强塞 {"user_id": "别人ID"}，
+    #    Python 在解包 **json_raw_arguments 时会直接报 TypeError("got multiple values for argument 'user_id'")，
+    #    被下方 except TypeError 拦截转成错误 JSON 回传，彻底杜绝跨用户越权！
     try:
         json_raw_arguments = json.loads(raw_arguments) if raw_arguments.strip() else {}
         if not isinstance(json_raw_arguments, dict):

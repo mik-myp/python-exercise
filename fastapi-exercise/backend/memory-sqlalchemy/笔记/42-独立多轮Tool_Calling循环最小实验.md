@@ -37,9 +37,12 @@ def list_books(status: str | None = None) -> dict:
     """按阅读状态筛选本地假书架；不传状态时返回全部，非法状态返回错误供模型自纠。"""
     print(f"开始调用 list_book 函数，参数是{status}")
 
+    # 1. 必须先放行 status is None（模型查“全部书架”时不传该参数）；
+    #    如果把枚举校验写在前面，None 会被误判成非法状态，导致查全部成为死代码
     if status is None:
         return {"count": len(FAKE_BOOKS), "items": FAKE_BOOKS}
 
+    # 2. 非法枚举不抛 500，返回带合法取值提示的错误字典让模型下一轮自纠
     if status not in ("want", "reading", "finished"):
         return {"error": "status 只能是 want、reading、finished 之一"}
 
@@ -55,6 +58,7 @@ def get_reading_stats() -> dict:
     rated_count = 0
     status_count = {}
 
+    # 1. 单独统计已评分本数 rated_count（不能拿总本数 len(FAKE_BOOKS) 当分母，否则未评分的书会拉低均分）
     for book in FAKE_BOOKS:
         if book["rating"]:
             rating_total += book["rating"]
@@ -65,6 +69,7 @@ def get_reading_stats() -> dict:
         else:
             status_count[book["status"]] = 1
 
+    # 2. 无评分时返回 None，避免除以 0 触发 ZeroDivisionError
     return {
         "avg_rating": round(rating_total / rated_count, 2) if rated_count > 0 else None,
         "total": len(FAKE_BOOKS),
@@ -111,16 +116,17 @@ TOOL_REGISTRY = {"list_books": list_books, "get_reading_stats": get_reading_stat
 
 def execute_tool(name: str, raw_arguments: str) -> str:
     """按白名单校验工具名与 JSON 参数并执行本地函数，异常转为错误 JSON 回传模型。"""
-    # 1. 白名单拦住模型编造的未知工具名
+    # 1. 白名单拦住模型编造的未知工具名，绝不用 eval / getattr 动态执行
     if name not in TOOL_REGISTRY:
         return json.dumps({"error": f"未知工具: {name}"}, ensure_ascii=False)
 
-    # 2. 解析参数 JSON（兼容无参工具传空串）并校验顶层为字典
+    # 2. 解析参数 JSON：部分上游对无参工具会传空串 "" 而不是 "{}"，直接 json.loads("") 会炸，需先兜底成 {}
     try:
         json_raw_arguments = json.loads(raw_arguments) if raw_arguments.strip() else {}
         if not isinstance(json_raw_arguments, dict):
             return json.dumps({"error": "参数解析后不是 dict"}, ensure_ascii=False)
         try:
+            # 3. 用 ** 解包传参；如果模型塞了未声明的多余字段会抛 TypeError，捕获转错误 JSON 回传给模型自纠
             result = TOOL_REGISTRY[name](**json_raw_arguments)
             return json.dumps(result, ensure_ascii=False)
         except TypeError as exc:
@@ -143,7 +149,8 @@ def run_tool_loop(client: OpenAI, question: str, max_rounds: int = 4) -> None:
         {"role": "user", "content": question},
     ]
 
-    # 2. 按最大轮数上限循环调用模型：无 tool_calls 则收尾，有则执行工具并配对回填
+    # 2. 按最大轮数上限循环调用模型（绝不写 while True 防死循环烧 token）：
+    #    无 tool_calls 则收尾，有则执行工具并配对回填
     for round_num in range(1, max_rounds + 1):
         resp = client.chat.completions.create(
             model=MODEL,
@@ -171,8 +178,10 @@ def run_tool_loop(client: OpenAI, question: str, max_rounds: int = 4) -> None:
             print(f"最终的 messages 结构：{messages}")
             return
         else:
-            # 保留完整 assistant 申请单（剔除 None 冗余字段，同时兼容推理扩展字段）
+            # 必须先回填完整 assistant 申请单，再紧跟每条 tool 结果（漏掉申请单或 tool_call_id 不配对都会报 400）；
+            # model_dump(exclude_none=True) 既剔除 SDK 多余 None 字段，又保留 tool_calls 与推理扩展字段
             messages.append(msg.model_dump(exclude_none=True))
+            # 模型可能一轮并行申请多个工具，必须遍历全部 tool_calls 逐条回填
             for tc in msg.tool_calls:
                 print(f"要调用的函数：{tc.function.name}")
                 print(f"函数所需要的参数：{tc.function.arguments}")
@@ -192,9 +201,19 @@ def run_tool_loop(client: OpenAI, question: str, max_rounds: int = 4) -> None:
 
 运行 `uv run python practice/05_tool_calling_loop.py`，可以直观看到三个关键协议现象：
 
-1. **常识问答不触发工具，但 `tools` 定义仍占输入 token**：问“一句话解释什么是 HTTP 状态码 404”，模型 1 轮直接 `finish_reason="stop"`，工具调用数为 `0`，但输入消耗已达 `368 tokens`——因为整份 `TOOLS` JSON Schema 每次都会被编码进上下文。
-2. **并行工具调用与梯形 token 增长**：问“正在读哪些书？再统计全部书架各状态数量和平均分”时，第 1 轮返回 `finish_reason="tool_calls"` 且**单轮并行申请了 2 个工具**（`list_books` 与 `get_reading_stats`），输入为 `379 tokens`；本地执行完并追回 1 条 `assistant` 申请单 + 2 条 `tool` JSON 后，第 2 轮输入涨到 `563 tokens`（+184 tokens），模型汇总真实数据后以 `stop` 收尾。
-3. **硬熔断立刻生效**：同样的问题把 `max_rounds=1` 传入，执行完第 1 轮工具后循环结束，直接打印熔断提示退出，不会进入无限循环。
+### 常识问答不触发工具，但 `tools` 定义仍占输入 token
+
+问“一句话解释什么是 HTTP 状态码 404”，模型 1 轮直接 `finish_reason="stop"`，工具调用数为 `0`，但输入消耗已达 `368 tokens`——因为整份 `TOOLS` JSON Schema 每次都会被编码进上下文。
+
+### 并行工具调用与梯形 token 增长
+
+问“正在读哪些书？再统计全部书架各状态数量和平均分”时，第 1 轮返回 `finish_reason="tool_calls"` 且**单轮并行申请了 2 个工具**（`list_books` 与 `get_reading_stats`），输入为 `379 tokens`。
+
+本地执行完并追回 1 条 `assistant` 申请单 + 2 条 `tool` JSON 后，第 2 轮输入涨到 `563 tokens`（+184 tokens），模型汇总真实数据后以 `stop` 收尾。
+
+### 硬熔断立刻生效
+
+同样的问题把 `max_rounds=1` 传入，执行完第 1 轮工具后循环结束，直接打印熔断提示退出，不会进入无限循环。
 
 ---
 
@@ -238,11 +257,27 @@ if status not in ("want", "reading", "finished"):
 
 ### 坑 3：无参工具传空字符串 `""` 与 `assistant` 消息回传方式
 
-- **兼容无参空串**：部分 OpenAI 兼容上游在调用无参工具（如 `get_reading_stats`）时，`tc.function.arguments` 返回的是空串 `""` 而不是 `"{}"`。直接写 `json.loads(raw_arguments)` 会触发 `JSONDecodeError`，必须写成：
+部分 OpenAI 兼容上游在调用无参工具（如 `get_reading_stats`）时，`tc.function.arguments` 返回的是空串 `""` 而不是 `"{}"`。直接写 `json.loads(raw_arguments)` 会触发 `JSONDecodeError`，必须先兜底成 `{}`：
 
 ```python
 # ✅ 兼容空串与空白字符串
 json_raw_arguments = json.loads(raw_arguments) if raw_arguments.strip() else {}
 ```
 
-- **原样回传 `assistant` 消息**：用 `msg.model_dump(exclude_none=True)` 追回 `messages`，不要只手拼 `{"role": "assistant", "content": ""}`（会丢 `tool_calls` 与推理模型的 `reasoning_content`），也不要直接把 SDK 原始响应对象塞进去（会夹带 `refusal: None` 等冗余字段）。
+另外，追回 `assistant` 消息时统一用 `msg.model_dump(exclude_none=True)`，既避免手拼字典漏掉 `tool_calls` 或推理模型的 `reasoning_content`，也避免直接塞 SDK 原始对象夹带 `refusal: None` 等冗余空字段。
+
+---
+
+## 4. 30 秒速查 Q&A
+
+### Q1：问一个不需要查工具的常识题，传了 `tools` 参数会多花钱吗？
+
+会的。整份 `TOOLS` JSON Schema 和字段描述在每次请求时都会编码进输入上下文并计入 `prompt_tokens`，哪怕模型最终决定不调用工具也已经扣费，所以工具数量和描述必须克制精炼。
+
+### Q2：为什么解析无参工具的参数不能直接写 `json.loads(raw_arguments)`？
+
+部分兼容上游在无参工具场景下会返回空串 `""` 而不是 `"{}"`，直接反序列化会报 `JSONDecodeError`，必须写成 `json.loads(raw_arguments) if raw_arguments.strip() else {}`。
+
+### Q3：工具函数内部算错了数（比如平均分分母用错），模型会帮我们纠正吗？
+
+不会。模型会直接信任工具返回的数字，并用极其流畅的语气把错误结果复读给用户，所以后端确定性统计逻辑本身必须经过严格校验。

@@ -26,6 +26,7 @@ class User(Base):
     id: Mapped[str] = mapped_column(
         String(36), primary_key=True, default=lambda: str(uuid4())
     )
+    # collation="C"：采用字节序精确比较（严格区分大小写），不依赖不同操作系统/容器的默认区域排序规则
     username: Mapped[str] = mapped_column(
         String(50, collation="C"), nullable=False, unique=True
     )
@@ -126,6 +127,7 @@ class EntryTag(Base):
 
     __tablename__ = "entry_tags"
 
+    # ondelete="CASCADE"：删除某条书架记录或某个标签时，自动级联清理中间关联行，但绝不删除对方主表和共享书目
     entry_id: Mapped[str] = mapped_column(
         String(36),
         ForeignKey("bookshelf_entries.id", ondelete="CASCADE"),
@@ -147,6 +149,7 @@ class ReadingNote(Base):
     user_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("users.id"), nullable=False
     )
+    # ondelete="SET NULL"：用户以后删除某条书架记录时，只把笔记上的关联外键置空，绝不连带把辛辛苦苦写的长篇笔记删掉
     entry_id: Mapped[str | None] = mapped_column(
         String(36),
         ForeignKey("bookshelf_entries.id", ondelete="SET NULL"),

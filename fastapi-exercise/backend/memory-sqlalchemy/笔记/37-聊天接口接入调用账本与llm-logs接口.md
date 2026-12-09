@@ -79,7 +79,7 @@ def generate_chat_reply(messages: list[ChatCompletionMessageParam]) -> LlmReply:
     if not BASE_URL or not API_KEY or not MODEL:
         raise RuntimeError("请先在 .env 中配置 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL")
 
-    # 2. 用 with 托管客户端连接池，记录本次上游调用耗时（毫秒）
+    # 2. 用 with 托管客户端连接池，perf_counter 测本次上游调用耗时（转整数毫秒入库）
     with OpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=60.0) as client:
         start = time.perf_counter()
         resp = client.chat.completions.create(
@@ -98,7 +98,7 @@ def generate_chat_reply(messages: list[ChatCompletionMessageParam]) -> LlmReply:
         if content == "":
             raise RuntimeError("模型返回正文为空")
 
-        # 4. 未返回 usage 时填 None 而不是 0，明确区分“未知”与“真消耗 0 token”
+        # 4. 未返回 usage 时必须填 None 而不是 0：明确区分“上游没给统计”和“真消耗 0 token”
         return LlmReply(
             content=content,
             req_model=MODEL,
@@ -119,7 +119,8 @@ async def stream_chat_reply(
     if not BASE_URL or not API_KEY or not MODEL:
         raise RuntimeError("请先在 .env 中配置 LLM_BASE_URL、LLM_API_KEY 和 LLM_MODEL")
 
-    # 2. 双层 async with 确保正常结束或客户端断连时立刻关闭上游连接；开启 include_usage 拿流尾账单
+    # 2. 双层 async with 确保正常结束或客户端断连时立刻关闭上游连接；
+    #    开启 include_usage 让网关在流尾下发 token 统计，通过可变容器 stats（类似前端传 ref 对象）带回给外层路由
     async with AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, timeout=60.0) as client:  # noqa: SIM117
         async with await client.chat.completions.create(
             model=MODEL,
@@ -129,7 +130,7 @@ async def stream_chat_reply(
             stream=True,
             stream_options={"include_usage": True},
         ) as stream:
-            # 3. 先收 usage 和 model，再判空 choices，避免流尾空 choices 统计帧被 continue 跳过
+            # 3. 必须先收 usage 和 model，再判空 choices：流尾统计帧的 choices 是 []，写反了会被 continue 跳过
             async for chunk in stream:
                 if chunk.usage:
                     stats.prompt_tokens = chunk.usage.prompt_tokens
@@ -225,9 +226,11 @@ except (RuntimeError, APIError) as exc:
     error_llm_call_log = LlmCallLog(
         user_id=current_user.id,
         session_id=session_id,
+        # 兜底 "unconfigured"：防止 .env 漏配 MODEL="" 时撞数据库 char_length(req_model) >= 1 约束
         req_model=MODEL or "unconfigured",
         status="error",
         latency_ms=latency_ms,
+        # 截断到 500 字：防止网关故障返回整页 HTML 把日志字段撑爆
         error_message=f"{type(exc).__name__}: {exc}"[:500],
     )
     db.add(error_llm_call_log)
@@ -246,6 +249,8 @@ assistant_message = ChatMessage(
 )
 
 db.add_all([user_message, assistant_message])
+# 必须先 flush()：ChatMessage.id 的 default=uuid4() 是在发 INSERT 时才执行的；
+# 不先 flush，下面 assistant_message.id 会是 None，且外键也会因为父行还没插而报错
 db.flush()
 
 ok_llm_call_log = LlmCallLog(
@@ -488,3 +493,23 @@ if session_missing:
     yield format_sse({"type": "error", "detail": "会话不存在"})
     return
 ```
+
+---
+
+## 5. 30 秒速查 Q&A
+
+### Q1：写 `ok_llm_call_log` 关联 `assistant_message_id` 前，为什么必须先调用 `db.flush()`？
+
+`ChatMessage.id` 的 `default=lambda: str(uuid4())` 是在 `flush()` / `commit()` 发 `INSERT` 时才触发的；不先 `flush()`，刚构造好的 `assistant_message.id` 仍是 `None`，且子表外键也会因父行尚未插入而报错。
+
+### Q2：流式异常或空正文分支，为什么必须先写完 `error` 账单并退出 `with`，再 `yield error` 帧？
+
+客户端收到 `error` 帧后可能会立刻断开连接，如果先 `yield` 再写库，生成器后续代码可能根本来不及执行，导致真实消耗的账单丢失。
+
+### Q3：为什么内部传值用 `@dataclass`（`LlmReply`），而不是全都写 Pydantic `BaseModel`？
+
+Pydantic `BaseModel` 负责不可信外部边界的校验与序列化；进程内 `services → routers` 传值用标准库 `@dataclass` 更轻量、零校验开销，又比多元素元组清晰防解包错位。
+
+### Q4：上游没返回 `usage` 时，为什么必须把 token 字段记成 `None` 而不是 `0`？
+
+`None` 表示“上游未提供统计（未知）”，`0` 表示“真消耗了 0 token”，混为一谈会让后续成本统计和排障失真。

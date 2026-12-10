@@ -32,3 +32,5 @@ CORS_ORIGINS = [
 BASE_URL = os.getenv("LLM_BASE_URL", "").rstrip("/")
 API_KEY = os.getenv("LLM_API_KEY", "")
 MODEL = os.getenv("LLM_MODEL", "")
+# Embedding 模型名同样延迟校验：真正执行向量入库或检索前再由 app/services/rag.py 检查非空
+EMBEDDING_MODEL = os.getenv("LLM_EMBEDDING_MODEL", "")

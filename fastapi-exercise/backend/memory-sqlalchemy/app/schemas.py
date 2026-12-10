@@ -384,3 +384,13 @@ class NoteExtractPublic(BaseModel):
     note_id: str
     extract: NoteExtractData
     attempts: int
+
+
+class NoteIndexPublic(BaseModel):
+    """单篇读书笔记建立或更新向量索引后的公开响应。"""
+
+    note_id: str
+    document_id: str
+    active_version: int
+    chunk_count: int
+    status: Literal["indexed", "updated", "skipped"]

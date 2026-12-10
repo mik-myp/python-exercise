@@ -6,18 +6,19 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
 from openai import APIError
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import MODEL
 from app.deps import get_current_user, get_db
-from app.models import BookshelfEntry, LlmCallLog, ReadingNote, User
+from app.models import BookshelfEntry, LlmCallLog, ReadingNote, User, Document
 from app.prompts import build_note_extract_messages
 from app.schemas import (
     NoQuery,
     NoteCreate,
     NoteExtractData,
     NoteExtractPublic,
+    NoteIndexPublic,
     NoteListPublic,
     NoteListQuery,
     NotePublic,
@@ -25,6 +26,7 @@ from app.schemas import (
 )
 from app.services.llm import generate_chat_reply
 from app.services.quota import DailyQuotaExceededError, check_daily_llm_quota
+from app.services.rag import index_reading_note
 
 # 结构化提取最大尝试次数：1 次首次调用 + 最多 2 次错误回传重试，防止死循环烧预算
 MAX_ATTEMPTS = 3
@@ -262,6 +264,15 @@ def delete_note(
     # 2. 删除笔记并提交（仅删除笔记本身，不会伤及关联的书架记录和书目）
     db.delete(existing_note)
 
+    # rag 新增：因为 documents.source_id 是多态来源列，没有外键指到 reading_notes.id，所以删笔记不会自动删 documents，需要此处手动删除
+    db.execute(
+        delete(Document).where(
+            Document.user_id == current_user.id,
+            Document.source_type == "reading_note",
+            Document.source_id == note_id,
+        )
+    )
+
     db.commit()
 
 
@@ -388,3 +399,55 @@ def extract_note(
                     status_code=status.HTTP_502_BAD_GATEWAY,
                     detail="模型输出未能通过结构化校验",
                 )
+
+
+@router.post(
+    "/notes/{note_id}/index",
+    response_model=NoteIndexPublic,
+    status_code=status.HTTP_200_OK,
+)
+def index_note(
+    query: Annotated[NoQuery, Query()],
+    note_id: Annotated[str, Path()],
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """将当前用户的指定读书笔记切块、向量化并增量写入知识库。"""
+    # 1. 同时校验笔记 ID 与用户归属，防止越权给他人笔记建索引或暴露笔记存在性
+    existing_note = db.scalar(
+        select(ReadingNote).where(
+            ReadingNote.user_id == current_user.id, ReadingNote.id == note_id
+        )
+    )
+
+    if not existing_note:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="笔记不存在",
+        )
+
+    # 2. 调用入库服务：内容/维度校验失败返 422，上游 Embedding 网关故障或漏配返 502（异常时先 rollback 清理事务）
+    try:
+        index_note_result = index_reading_note(db=db, note=existing_note)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
+    except (APIError, RuntimeError):
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="上游 Embedding 网关故障或缺少配置",
+        )
+
+    # 3. 显式构造响应模型（Python 的 ** 解包只支持 dict，不能像 JS 一样直接展开 @dataclass 实例）；
+    #    note_id 直接用路径参数，避免读取已被 index_reading_note 结束事务而过期的 existing_note.id
+    return NoteIndexPublic(
+        note_id=note_id,
+        document_id=index_note_result.document_id,
+        active_version=index_note_result.active_version,
+        chunk_count=index_note_result.chunk_count,
+        status=index_note_result.status,
+    )

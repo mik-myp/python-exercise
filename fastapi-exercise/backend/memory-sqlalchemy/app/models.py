@@ -16,6 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
+from pgvector.sqlalchemy import Vector
 
 
 class User(Base):
@@ -272,4 +273,81 @@ class LlmCallLog(Base):
         ),
         # 约束语义为耗时非负（沿用首版迁移中的约束名，不触发重建约束）
         CheckConstraint("latency_ms >= 0", name="latency_ms_not_empty"),
+    )
+
+
+class Document(Base):
+    """知识库文档头表：统一登记不同来源文档的指纹与当前生效版本。"""
+
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=False
+    )
+    # 多态来源组合（类似 TS 判别联合类型 { sourceType, sourceId }）：不给 source_id 设外键，方便未来扩展 markdown/pdf；
+    # 代价是删源笔记时数据库不会自动级联删 Document，必须在 DELETE /notes/{id} 同事务里手动清理，防止留下幽灵切片
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    # 标题 + 正文 + 模型 + 切块参数的 SHA-256 指纹（固定 64 位）：任一变化即触发重算，未变直接跳过省 API 费
+    content_checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 当前对外生效的切片版本号（>= 1）：向量全部算完才开短事务写库，永不留“空壳草稿文档”
+    active_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "source_type", "source_id"),
+        CheckConstraint("source_type IN ('reading_note')", name="source_type_valid"),
+        CheckConstraint("char_length(source_id) >= 1", name="source_id_not_empty"),
+        CheckConstraint("char_length(title) >= 1", name="title_not_empty"),
+        CheckConstraint(
+            "char_length(content_checksum) = 64", name="content_checksum_length"
+        ),
+        CheckConstraint("active_version >= 1", name="active_version_positive"),
+    )
+
+
+class DocumentChunk(Base):
+    """知识库切片与向量表：保存文档某版本的分块原文与 1024 维 pgvector 向量。"""
+
+    __tablename__ = "document_chunks"
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid4())
+    )
+    # ondelete="CASCADE"：删掉父表 Document 时自动连根清除名下全部切片，绝不留孤儿幽灵块
+    document_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False
+    )
+    # 刻意冗余 user_id：在线检索直接扫本表算相似度时，能在单表 SQL 下推 WHERE user_id = :uid 强隔离过滤
+    user_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    # 记录生成向量的模型名：不同模型坐标系不互通，严防跨模型混搜
+    embedding_model: Mapped[str] = mapped_column(String(100), nullable=False)
+    # pgvector 原生 1024 维向量列（对应 bge-m3 维度）
+    embedding: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        # 联合唯一带 version：既防同版本块号撞车，又允许更新事务内先插新版本块、再删旧版本块而不冲突
+        UniqueConstraint("document_id", "version", "chunk_index"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("chunk_index >= 0", name="chunk_index_non_negative"),
+        CheckConstraint("char_length(content) >= 1", name="content_not_empty"),
+        CheckConstraint(
+            "char_length(embedding_model) >= 1", name="embedding_model_not_empty"
+        ),
     )

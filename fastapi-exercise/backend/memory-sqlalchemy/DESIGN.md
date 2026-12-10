@@ -1,12 +1,12 @@
 # Memory v2 · 领域模型与接口设计
 
-状态：**持续演进设计（Stage 1～Stage 2 已全部落地通关，后续按路线增量生长）**；真实进度见[学习背景](../../../学习背景.md)
+状态：**持续演进设计（Stage 1～Stage 2 已全部通关，Stage 3 已落地 Step 1～2 向量入库底座）**；真实进度见[学习背景](../../../学习背景.md)
 
-最近更新：2026-12-09
+最近更新：2026-12-10
 
 配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`，与 v1（[memory/DESIGN.md](../memory/DESIGN.md)）在数据库、配置与 JWT 密钥上完全隔离。
 
-> **编写口径**：已落地模块（当前 9 张表与 27 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3～Stage 4）只在第 8 节划定演进边界，不提前画死未实现阶段的字段细节。
+> **编写口径**：已落地模块（当前 11 张表与 28 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3 Step 3+ 与 Stage 4）只在第 8 节划定演进边界，不提前画死未实现阶段的字段细节。
 
 ---
 
@@ -20,7 +20,7 @@ Memory v2 是贯穿[学习路线](../../../学习路线.md) Stage 1～4 的唯�
 
 ---
 
-## 2. 已落地实体关系与数据库模型（9 张表）
+## 2. 已落地实体关系与数据库模型（11 张表）
 
 ```mermaid
 erDiagram
@@ -36,9 +36,11 @@ erDiagram
     USER ||--o{ LLM_CALL_LOG : incurs
     CHAT_SESSION ||--o{ LLM_CALL_LOG : references
     CHAT_MESSAGE ||--o{ LLM_CALL_LOG : links
+    USER ||--o{ DOCUMENT : indexes
+    DOCUMENT ||--o{ DOCUMENT_CHUNK : splits
 ```
 
-全库主键统一采用服务端生成的字符串 UUID（`String(36)`），约束统一通过 `MetaData(naming_convention=...)` 稳定命名，并由 Alembic 增量迁移管理（`9dfa25c224fa` → `b199249b3480` → `7b411c337dff` → `67dc0327e14d`）。
+全库主键统一采用服务端生成的字符串 UUID（`String(36)`），约束统一通过 `MetaData(naming_convention=...)` 稳定命名，并由 Alembic 增量迁移管理（`9dfa25c224fa` → `b199249b3480` → `7b411c337dff` → `67dc0327e14d` → `8f58c7bc4038`）。
 
 ### 2.1 Stage 1 首期 5 表：`users`、`books`、`bookshelf_entries`、`tags`、`entry_tags`
 
@@ -143,6 +145,31 @@ erDiagram
 | `error_message` | `Text`，可空 | 失败时截断保存简短异常信息（≤ 500 字） |
 | `created_at` | 非空带时区时间 | 记录时间 |
 
+### 2.4 Stage 3 Step 2 增量表：`documents`、`document_chunks`（`pgvector`）
+
+| 表和字段 | 数据类型与约束 | 说明 |
+|---|---|---|
+| `documents.id` | `String(36)`，主键 | 知识库文档 ID（更新正文时原地更新，ID 稳定不变） |
+| `documents.user_id` | 外键 → `users.id`，非空 | 文档归属 |
+| `documents.source_type` | `String(32)`，非空，`IN ('reading_note')` | 多态来源类型（未来可扩展 `markdown` / `pdf`） |
+| `documents.source_id` | `String(36)`，非空，`char_length >= 1` | 源记录 ID（不设固定单表外键，删笔记时同事务联动清理） |
+| `documents.title` | `String(200)`，非空，`char_length >= 1` | 标题快照 |
+| `documents.content_checksum` | `String(64)`，非空，`char_length = 64` | 标题 + 正文 + 模型 + 切块参数的 SHA-256 指纹 |
+| `documents.active_version` | `Integer`，非空，`>= 1` | 当前对外生效切片版本（向量算完才入库，无空壳草稿态） |
+| `documents.created_at` / `updated_at` | 非空带时区时间 | 仅版本更新时刷新 `updated_at` |
+| `document_chunks.id` | `String(36)`，主键 | 切片 ID |
+| `document_chunks.document_id` | 外键 → `documents.id`，非空，`CASCADE` | 所属文档，删文档级联清空切片 |
+| `document_chunks.user_id` | 外键 → `users.id`，非空 | 冗余归属用户，供检索单表 SQL `WHERE user_id = :uid` 下推 |
+| `document_chunks.version` | `Integer`，非空，`>= 1` | 切片所属版本号 |
+| `document_chunks.chunk_index` | `Integer`，非空，`>= 0` | 块顺序号（从 0 起） |
+| `document_chunks.content` | `Text`，非空，`char_length >= 1` | 切片原文 |
+| `document_chunks.embedding_model` | `String(100)`，非空，`char_length >= 1` | 生成该向量的模型名（防跨模型混搜） |
+| `document_chunks.embedding` | `Vector(1024)`，非空 | `pgvector` 原生 1024 维语义向量 |
+| `document_chunks.created_at` | 非空带时区时间 | 创建时间 |
+
+- `documents` 设 `UNIQUE (user_id, source_type, source_id)`；`document_chunks` 设 `UNIQUE (document_id, version, chunk_index)`；
+- 增量更新遵循“短读判指纹 → 释放读事务 → 事务外切块与 32 条分批向量化 → 单短写事务原地切版本 + 插新块 + 删 `version != next_version` 旧块”。
+
 ---
 
 ## 3. 书架与标签契约（Stage 1 已验收）
@@ -191,9 +218,12 @@ erDiagram
 | `PATCH /notes/{note_id}` | `NoteUpdate`（`MISSING` 三态支持改绑/解绑 `entry_id`） | 200，`NotePublic` | 401、404、422 |
 | `DELETE /notes/{note_id}` | 无 | 204，空响应 | 401、404 |
 | `POST /notes/{note_id}/extract` | 无请求体（Stage 2 Step 6b 新增） | 200，`NoteExtractPublic` | 401、404、422、429、502 |
+| `POST /notes/{note_id}/index` | 无请求体（Stage 3 Step 2 新增） | 200，`NoteIndexPublic` | 401、404、422、502 |
 
 - 传入 `entry_id` 创建、筛选或改绑时，均校验该书架记录归属当前用户，非本人或不存在统一返回 `404`；
 - `GET /notes` 的 `q` 在 `title` 与 `content` 上执行字面包含匹配（`autoescape=True`），`total` 为过滤后、分页前总数；
+- `DELETE /notes/{note_id}` 在删除笔记的同一事务内按 `(user_id, source_type="reading_note", source_id=note_id)` 联动删除知识库 `documents`（触发 `document_chunks` 级联清理），杜绝已删笔记残留幽灵切片；
+- `POST /notes/{note_id}/index` 先校验笔记归属，再调用 `app/services/rag.py` 的 `index_reading_note` 完成 SHA-256 指纹判定（未变返回 `skipped`、首次返回 `indexed`、改写或换模型/切块参数后原子切换版本并清理旧块返回 `updated`）；
 - `POST /notes/{note_id}/extract` 先按 `(id, user_id)` 验权，再调用 `app/prompts.py`（默认 `v2`）以 `<note_content>` 定界包裹正文并附带 `NoteExtractData.model_json_schema()` 调模型（`response_format={"type": "json_object"}`），经 `model_validate_json()` 严格校验；校验失败时回传报错最多重试 2 次（总上限 3 次），每次真实模型往返均独立记入 `llm_call_logs`（`session_id` 与 `assistant_message_id` 为 `NULL`）。
 
 ---

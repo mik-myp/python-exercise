@@ -27,6 +27,9 @@ LLM_RETRY_BASE_DELAY = 0.5  # 基础重试延迟时间
 
 LLM_RETRY_MAX_DELAY = 5.0  # 最大重试延迟时间，避免请求头中 Retry-After 值太大或者不合法
 
+# 结构化提取最大尝试次数：1 次首次调用 + 最多 2 次错误回传重试，防止死循环烧预算
+MAX_ATTEMPTS = 3
+
 
 @dataclass
 class LlmReply:

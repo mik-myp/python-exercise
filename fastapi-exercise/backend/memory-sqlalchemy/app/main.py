@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import CORS_ORIGINS
-from app.routers import auth, chat, entries, notes, tags
+from app.routers import auth, chat, entries, notes, rag, tags
 from app.schemas import NoQuery
 
 app = FastAPI(title="Memory v2")
@@ -53,3 +53,4 @@ app.include_router(tags.router)
 app.include_router(entries.router)
 app.include_router(notes.router)
 app.include_router(chat.router)
+app.include_router(rag.router)

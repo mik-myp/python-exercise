@@ -1,4 +1,4 @@
-"""RAG 离线入库服务：内容指纹、固定窗口切块、分批向量化与笔记版本化增量入库。"""
+"""RAG 离线入库与在线检索服务：内容指纹、切块、分批向量化、版本化入库与 pgvector 精确检索。"""
 
 import hashlib
 import json
@@ -21,6 +21,8 @@ DEFAULT_CHUNK_OVERLAP = 60  # 默认切块可重叠的大小
 
 EMBEDDING_BATCH_SIZE = 32  # 保护常量，对 /v1/embeddings 单次请求的 input 数组长度有硬上限（常见 32 或 64 条），超过直接返回 400
 
+DEFAULT_TOP_K = 5  # 默认检索后返回 top_k 条（兼顾召回覆盖面与下游 LLM 上下文预算）
+
 
 @dataclass
 class IndexNoteResult:
@@ -30,6 +32,20 @@ class IndexNoteResult:
     active_version: int
     chunk_count: int
     status: Literal["indexed", "updated", "skipped"]
+
+
+@dataclass
+class RetrievedChunk:
+    """单条检索命中的切片摘要（纯 Python 数据，与 ORM Session 脱钩）。"""
+
+    chunk_id: str
+    document_id: str
+    source_type: str
+    source_id: str
+    title: str
+    chunk_index: int
+    content: str
+    score: float
 
 
 def compute_document_checksum(
@@ -324,3 +340,91 @@ def index_reading_note(
                 chunk_count=len(vectors),
                 status="updated",
             )
+
+
+def search_user_chunks(
+    db: Session,
+    user_id: str,
+    query: str,
+    *,
+    top_k: int = DEFAULT_TOP_K,
+    min_score: float | None = None,
+    model: str | None = None,
+) -> list[RetrievedChunk]:
+    """按语义余弦距离检索当前用户生效版本的 Top-K 切片（SQL 层强隔离下推）。"""
+    # 参数非法时直接报错，不静默返回 []（否则上层会误判成“知识库无命中”，掩盖调用方 Bug）
+    if top_k <= 0:
+        raise ValueError("top_k 必须大于 0")
+
+    # 余弦相似度范围 [-1, 1]（1 完全同向，0 正交无关，-1 完全相反）；超出区间直接报 422
+    if min_score is not None and (min_score < -1.0 or min_score > 1.0):
+        raise ValueError("余弦相似度不可能超出 [-1, 1]")
+
+    cleaned_query = query.strip()
+
+    # 纯空白提问直接早退：零 Embedding API 调用、零查库，避免用无意义空白向量查出假命中
+    if not cleaned_query:
+        return []
+
+    target_model = model or EMBEDDING_MODEL
+
+    if not target_model:
+        raise RuntimeError("请先在 .env 中配置 LLM_EMBEDDING_MODEL")
+
+    # 计算 问题 向量（刻意放在任何 db 查询之前，此时未开启数据库事务，绝不占着连接等外部 API）
+    query_vector = embed_texts([cleaned_query], model=target_model)[0]
+
+    # 开始进行向量检索
+
+    # 拼装余弦距离 SQL 表达式（对应 pgvector 的 <=> 运算符，范围 0~2，越小越近）：
+    # 注意这里并不会在 Python 里遍历全表计算！它只是造了一个 SQL 公式积木（类似 JS 提前拼好模板字符串），
+    # 存成变量方便在 select(...) 与 order_by(...) 里复用；真正执行时 PostgreSQL 会先跑 WHERE 筛出
+    # 当前用户、同模型、当前生效版本的切片，再只对这些合法候选行计算与 query_vector 的余弦距离
+    distance_expr = DocumentChunk.embedding.cosine_distance(query_vector)
+
+    # JOIN Document + WHERE 三道闸门（必须在 SQL 层先筛干净，再 ORDER BY + LIMIT，绝不能捞出来在 Python 里 filter）：
+    #   DocumentChunk.user_id == user_id（并且 Document.user_id == user_id 双重保险，绝不碰别人数据）
+    #   DocumentChunk.embedding_model == target_model（锁死同一坐标系）
+    #   DocumentChunk.version == Document.active_version（只认当前生效版本，防新旧混出）
+
+    stmt = (
+        select(DocumentChunk, Document, distance_expr)
+        .join(Document, DocumentChunk.document_id == Document.id)
+        .where(
+            Document.user_id == user_id,
+            DocumentChunk.user_id == user_id,
+            DocumentChunk.embedding_model == target_model,
+            DocumentChunk.version == Document.active_version,
+        )
+    )
+
+    # 根据 score = 1.0 - distance，score >= min_score 等价于 distance <= 1.0 - min_score（如 min_score=0.4 -> distance <= 0.6）；
+    # 注意 SQLAlchemy 的 Select 对象不可变（类似 JS arr.filter 不会原地改数组），必须用 stmt = stmt.where(...) 接住返回值，否则门槛静默失效
+    if min_score is not None:
+        stmt = stmt.where(distance_expr <= 1.0 - min_score)
+
+    # 次级排序 DocumentChunk.id.asc() 防同分抖动：两条切片距离完全相等时仍保证每次返回顺序 100% 确定
+    rows = db.execute(
+        stmt.order_by(distance_expr.asc(), DocumentChunk.id.asc()).limit(top_k)
+    ).all()
+
+    # 必须在 db.rollback() 之前把 ORM 字段全部解包进纯 Python dataclass，否则 rollback 后对象过期会重新发 SELECT 重开事务
+    result = [
+        RetrievedChunk(
+            chunk_id=document_chunk.id,
+            document_id=document.id,
+            source_type=document.source_type,
+            source_id=document.source_id,
+            title=document.title,
+            chunk_index=document_chunk.chunk_index,
+            content=document_chunk.content,
+            # 返回给上层时把距离换算成直觉分数：score = 1.0 - distance（范围 -1~1，越大越像）
+            score=1.0 - float(distance),
+        )
+        for (document_chunk, document, distance) in rows
+    ]
+
+    # 顺手结束只读事务，归还连接池状态，保证调用方拿到返回后 db 上不挂未结束事务
+    db.rollback()
+
+    return result

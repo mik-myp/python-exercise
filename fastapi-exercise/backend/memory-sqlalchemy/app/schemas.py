@@ -394,3 +394,81 @@ class NoteIndexPublic(BaseModel):
     active_version: int
     chunk_count: int
     status: Literal["indexed", "updated", "skipped"]
+
+
+class RagSearchRequest(ForbidBaseModel):
+    """纯语义检索请求体：校验提问、返回条数上限与可选相似度门槛。"""
+
+    query: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    ]
+    # strict=True 禁止 true/"5" 混入，同时限制上限 20 防恶意拖垮查询
+    top_k: Annotated[int, Field(default=5, ge=1, le=20, strict=True)]
+    # 不加 strict=True：允许前端传整数 0 或 1 自动转为浮点
+    min_score: Annotated[float, Field(ge=-1.0, le=1.0)] | None = None
+
+
+class RagChunkPublic(BaseModel):
+    """对外公开的单条命中切片或权威引用卡片，隐藏 user_id。"""
+
+    # 开启 from_attributes=True，可直接 model_validate(RetrievedChunk) 免去逐字段手抄
+    model_config = ConfigDict(from_attributes=True)
+
+    chunk_id: str
+    document_id: str
+    source_type: str
+    source_id: str
+    title: str
+    chunk_index: int
+    content: str
+    score: float
+
+
+class RagSearchPublic(BaseModel):
+    """纯语义检索接口响应：回显清理后的 query 与按相似度降序排列的切片列表。"""
+
+    query: str
+    items: list[RagChunkPublic]
+
+
+class RagAskRequest(ForbidBaseModel):
+    """RAG 知识库问答请求体：喂给 LLM 的候选切片上限收紧至 10 防上下文膨胀。"""
+
+    question: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    ]
+    # 喂给 LLM 上限收紧到 10（纯检索接口是 20），防止一次塞太多切片撑爆上下文与拖慢推理
+    top_k: Annotated[int, Field(default=5, ge=1, le=10, strict=True)]
+    min_score: Annotated[float, Field(ge=-1.0, le=1.0)] | None = None
+
+
+CitedChunkId = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
+
+
+class RagAnswerData(ForbidBaseModel):
+    """校验 LLM 返回的结构化 RAG 问答 JSON：模型只吐 chunk_id，不直接吐标题与原文。"""
+
+    # strict=True 强制模型输出真实 JSON 布尔 true/false，防止把 "yes"/1 混成 True
+    answered: Annotated[bool, Field(strict=True)]
+    # 放宽到 2000 字以容纳跨段综合回答，避免模型答细一点就撞长度上限触发无谓重试
+    answer: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+    ]
+    cited_chunk_ids: list[CitedChunkId]
+
+
+class RagAskPublic(BaseModel):
+    """RAG 问答接口最终响应：包含服务端白名单回绑后的权威引用与实际 LLM 调用次数。"""
+
+    question: str
+
+    answered: bool
+
+    answer: str
+
+    citations: list[RagChunkPublic]
+
+    # 0 命中走短路拒答时为 0（一眼看出零 LLM 费用），正常调用为 1~MAX_ATTEMPTS
+    attempts: int

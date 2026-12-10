@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.config import MODEL
 from app.deps import get_current_user, get_db
-from app.models import BookshelfEntry, LlmCallLog, ReadingNote, User, Document
+from app.models import BookshelfEntry, Document, LlmCallLog, ReadingNote, User
 from app.prompts import build_note_extract_messages
 from app.schemas import (
     NoQuery,
@@ -24,12 +24,9 @@ from app.schemas import (
     NotePublic,
     NoteUpdate,
 )
-from app.services.llm import generate_chat_reply
+from app.services.llm import MAX_ATTEMPTS, generate_chat_reply
 from app.services.quota import DailyQuotaExceededError, check_daily_llm_quota
 from app.services.rag import index_reading_note
-
-# 结构化提取最大尝试次数：1 次首次调用 + 最多 2 次错误回传重试，防止死循环烧预算
-MAX_ATTEMPTS = 3
 
 router = APIRouter(prefix="/api/v2", tags=["notes"])
 

@@ -1,12 +1,12 @@
 # Memory v2 · 领域模型与接口设计
 
-状态：**持续演进设计（Stage 1～Stage 2 已全部通关，Stage 3 已落地 Step 1～2 向量入库底座）**；真实进度见[学习背景](../../../学习背景.md)
+状态：**持续演进设计（Stage 1～Stage 2 已全部通关，Stage 3 已落地 Step 1～3 · RAG v0 最小检索闭环）**；真实进度见[学习背景](../../../学习背景.md)
 
 最近更新：2026-12-10
 
 配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`，与 v1（[memory/DESIGN.md](../memory/DESIGN.md)）在数据库、配置与 JWT 密钥上完全隔离。
 
-> **编写口径**：已落地模块（当前 11 张表与 28 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3 Step 3+ 与 Stage 4）只在第 8 节划定演进边界，不提前画死未实现阶段的字段细节。
+> **编写口径**：已落地模块（当前 11 张表与 30 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3 Step 4+ 与 Stage 4）只在第 9 节划定演进边界，不提前画死未实现阶段的字段细节。
 
 ---
 
@@ -253,24 +253,41 @@ erDiagram
 
 ---
 
-## 6. 核心验收场景
+## 6. RAG 知识库检索与问答接口（Stage 3 · RAG v0 已验收）
 
-### 已验收基线（Stage 1～Stage 2：`124 passed` + 浏览器 v2 联调）
+| 方法与路径 | 请求 | 成功响应 | 其他状态 |
+|---|---|---|---|
+| `POST /rag/search` | `RagSearchRequest`（`query`、`top_k: 1～20`、可选 `min_score: -1～1`） | 200，`RagSearchPublic` | 401、422、502 |
+| `POST /rag/ask` | `RagAskRequest`（`question`、`top_k: 1～10`、可选 `min_score: -1～1`） | 200，`RagAskPublic` | 401、422、429、502 |
 
-1. 共享书目并发创建（`ON CONFLICT DO NOTHING`）不重复建书，同用户重复收藏返回 `409`；
-2. 全接口跨用户隔离（读写改删、关联标签、绑定笔记、会话消息、笔记提取、查账与配额全部严格按用户隔离）；
-3. `PATCH` 三态（省略 / 显式 `null` / 新值）、跨字段日期校验、字面搜索 `%`/`_`/`\` 与批量 `IN` 防 N+1；
-4. 删书架不伤共享书目与标签、`reading_notes` 与 `llm_call_logs` 通过 `SET NULL` 保留，约束失败事务自动回滚；
-5. Stage 2 全链路自动化回归（`tests/test_llm_services.py` + `tests/test_chat_and_extract.py`）：`Context Budget` 裁剪与防孤儿、永久/瞬时错分类与同步/流式故障桩退避、多轮 `seq` 续聊、多轮 Tool Calling 与越权直传/4 轮硬熔断、SSE 流式帧契约与中途删会话留账、结构化提取错误回传重试，以及每日 `429` 配额守卫。
+### 核心工程边界
 
-### Stage 2 刻意简化的已知边界（留待后续阶段按需补齐）
-
-- `llm_call_logs` 暂未单独拆分 `cached_tokens` 与 `reasoning_tokens` 列，以及按模型单价自动折算费用列（后续结合 Stage 3/4 Eval 成本报表按需增量迁移）；
-- 长对话历史当前采用零成本、确定性的滑动窗口倒序裁剪，暂未引入模型自动摘要（留待 Stage 4 结合 `user_memories` 长期记忆协同设计）。
+- **SQL 层四道闸门下推**：`search_user_chunks` 永远先算问题向量再执行单条 SQL，在 `WHERE` 层强制下推 `DocumentChunk.user_id == uid`、`Document.user_id == uid`、`DocumentChunk.version == Document.active_version`、`DocumentChunk.embedding_model == target_model` 及可选 `distance <= 1.0 - min_score`，按 `distance ASC, DocumentChunk.id ASC` 确定性排序截断，绝不捞回应用层过滤；
+- **鉴权/配额后立即放事务**：路由进入后先解包 `user_id`（`/rag/ask` 同步在入口执行每日 `429` 配额检查，同时挡住后续 Embedding 与 LLM 费用），随后显式 `db.rollback()` 结束只读事务再调用外部 Embedding/LLM，杜绝 `idle in transaction`；
+- **零命中短路与可信引用防伪造**：`/rag/ask` 检索为空时直接短路返回 `answered=False`、`attempts=0`、`citations=[]` 与统一兜底文案（零 LLM 费用与账单）；有候选切片时以 `<context>`/`<question>` 防间接注入隔离、要求模型只输出 `RagAnswerData`（含 `strict=True` 布尔 `answered` 与 `cited_chunk_ids`），在 `MAX_ATTEMPTS` 内校验重试并逐次记账；服务端按本轮白名单字典 `chunk_map` 去重回绑权威标题/原文（隐藏 `user_id`）并守住双不变量（`answered=False` 强制 `citations=[]`；`answered=True` 但无有效引用强制降级拒答并换回兜底文案）。
 
 ---
 
-## 7. 技术边界与运行基线
+## 7. 核心验收场景
+
+### 已验收基线（Stage 1～Stage 3 · RAG v0：`148 passed` + 浏览器 v2 联调）
+
+1. 共享书目并发创建（`ON CONFLICT DO NOTHING`）不重复建书，同用户重复收藏返回 `409`；
+2. 全接口跨用户隔离（读写改删、关联标签、绑定笔记、会话消息、笔记提取、查账配额与知识库建索引/检索/问答全部严格按用户隔离）；
+3. `PATCH` 三态（省略 / 显式 `null` / 新值）、跨字段日期校验、字面搜索 `%`/`_`/`\` 与批量 `IN` 防 N+1；
+4. 删书架不伤共享书目与标签、`reading_notes` 与 `llm_call_logs` 通过 `SET NULL` 保留，删笔记同事务联动清理 `documents`/`document_chunks` 杜绝幽灵切片，约束失败事务自动回滚；
+5. Stage 2 全链路自动化回归（`tests/test_llm_services.py` + `tests/test_chat_and_extract.py`）：`Context Budget` 裁剪与防孤儿、永久/瞬时错分类与同步/流式故障桩退避、多轮 `seq` 续聊、多轮 Tool Calling 与越权直传/4 轮硬熔断、SSE 流式帧契约与中途删会话留账、结构化提取错误回传重试，以及每日 `429` 配额守卫；
+6. Stage 3 · RAG v0 全链路自动化回归（`tests/test_rag.py`，24 项用例零联网）：指纹防拼接碰撞与配置联动、滑动窗口切块边界、增量入库/跳过/版本原子切换/删笔记防幽灵、`pgvector` 四道 SQL 闸门与 `min_score`、空库短路、`chunk_map` 白名单去重与防伪造强制降级、校验自纠重试与逐次记账、`429` 入口拦截与 `502` 故障映射。
+
+### Stage 2～3 v0 刻意简化的已知边界（留待后续阶段按需补齐）
+
+- `llm_call_logs` 暂未单独拆分 `cached_tokens` 与 `reasoning_tokens` 列，以及按模型单价自动折算费用列（后续结合 Stage 3/4 Eval 成本报表按需增量迁移）；
+- 长对话历史当前采用零成本、确定性的滑动窗口倒序裁剪，暂未引入模型自动摘要（留待 Stage 4 结合 `user_memories` 长期记忆协同设计）；
+- RAG v0 当前采用同步笔记入库、固定长度切块与精确向量全扫（未建 HNSW 索引），文档导入（MD/PDF）、Redis 异步 Worker、结构感知分块与混合检索/重排留待 Stage 3 后续迭代结合离线 Eval 指标对比推进。
+
+---
+
+## 8. 技术边界与运行基线
 
 - 基础设施：Docker Compose 运行 PostgreSQL 17（内置 `pgvector` 扩展），开发库与测试库严格分离；
 - 运行模型：普通同步 ORM 路由保持 `def`（走 FastAPI 线程池），流式上游调用采用 `AsyncOpenAI` + 异步生成器（外层路由保持 `def` 让前段查库进线程池）；
@@ -278,7 +295,7 @@ erDiagram
 
 ---
 
-## 8. 后续演进蓝图（Stage 3～Stage 4，按需生长）
+## 9. 后续演进蓝图（Stage 3 调优～Stage 4，按需生长）
 
 以下模块按[学习路线](../../../学习路线.md)逐阶段增量扩展，进入对应 Step 时再按最小实现设计具体表结构与接口，**不在当前文档提前定死字段**：
 

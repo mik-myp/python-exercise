@@ -1,12 +1,12 @@
 # Memory v2 · 领域模型与接口设计
 
-状态：**持续演进设计（Stage 1～Stage 2 已全部通关，Stage 3 已落地 Step 1～3 · RAG v0 最小检索闭环）**；真实进度见[学习背景](../../../学习背景.md)
+状态：**持续演进设计（Stage 1～Stage 2 已全部通关，Stage 3 已落地 Step 1～4 · RAG v0 闭环与 32 题离线 Eval 基线）**；真实进度见[学习背景](../../../学习背景.md)
 
-最近更新：2026-12-10
+最近更新：2026-12-15
 
 配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`，与 v1（[memory/DESIGN.md](../memory/DESIGN.md)）在数据库、配置与 JWT 密钥上完全隔离。
 
-> **编写口径**：已落地模块（当前 11 张表与 30 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3 Step 4+ 与 Stage 4）只在第 9 节划定演进边界，不提前画死未实现阶段的字段细节。
+> **编写口径**：已落地模块（当前 11 张表与 30 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3 Step 5+ 与 Stage 4）只在第 9 节划定演进边界，不提前画死未实现阶段的字段细节。
 
 ---
 
@@ -242,7 +242,7 @@ erDiagram
 ### 核心工程边界
 
 - **显式 `Context Budget` 与 KV Cache 前缀稳定（Step 8b）**：统一在调用上游前经 `app/services/context.py` 扣减 `输出预留(1000) + 工具预留(同步600/流式0) + system + 本轮输入 + 2`，剩余预算倒序保留最新历史、遇到装不下立即 `break` 且用 `pop(0)` 弹掉头部孤儿 `assistant`；本轮输入超预算直接返 `422`（零账单）；静态不变的 `system_prompt` 固定放首位以最大化命中 Prefix Cache；流式使用独立的 `STREAM_CHAT_SYSTEM_PROMPT` 避免无工具时幻觉。
-- **上游故障分类、显式指数退避与按用户每日配额（Step 8c～8d）**：`OpenAI` / `AsyncOpenAI` 统一传 `max_retries=0` 关掉黑盒重试，仅对超时/断连/`408`/`429`/`5xx` 最多重试 2 次（优先尊重 `Retry-After` 并封顶 5 秒，否则 `base × 2^attempt + jitter`），`400/401/403/404` 零重试并裸 `raise` 保留排错现场；流式仅在未吐出首字前允许异步退避重连；3 个调模型入口在 `404` 校验之后均经 `app/services/quota.py` 按 UTC 当日 `llm_call_logs` 条数拦截超限请求返回 `429`。
+- **上游故障分类、显式指数退避与按用户每日配额（Step 8c～8d，Step 4 动态化）**：`OpenAI` / `AsyncOpenAI` 统一传 `max_retries=0` 关掉黑盒重试，仅对超时/断连/`408`/`429`/`5xx` 最多重试 2 次（优先尊重 `Retry-After` 并封顶 5 秒，否则 `base × 2^attempt + jitter`），`400/401/403/404` 零重试并裸 `raise` 保留排错现场；流式仅在未吐出首字前允许异步退避重连；调模型入口在 `404` 校验之后均经 `app/services/quota.py` 按 UTC 当日 `llm_call_logs` 条数拦截超限请求返回 `429`（支持通过环境变量 `DAILY_LLM_CALL_LIMIT` 在离线评测进程内临时放大配额，未配置时默认 50）。
 - **调用外部 LLM 不占写事务与多轮 Tool Calling 循环（Step 7）**：同步接口 `POST /chat/sessions/{session_id}/messages` 支持最多 `MAX_TOOL_ROUNDS = 4` 轮只读工具调用（`list_my_books` / `get_my_reading_stats` / `search_my_notes`），`user_id` 仅由服务端位置参数强注入且绝不暴露给模型 Schema；工具轮次先独立 `commit()` 记账并在执行完只读查询后 `db.rollback()` 避免 `idle in transaction`；撞到上限或上游异常直接返 `502`，消息表零脏数据、已发生调用全量留账；`chat_messages` 仅落最终 `user`/`assistant`（中间工具不混入续聊历史，避免陈旧工具结果污染上下文）。
 - **SSE 流式“两头短用库，中间零占连接”**：推流前校验归属、配额与预算并提取纯 Python 基础值，随后**显式调用 `db.close()` 提前归还前段只读连接**（防止 FastAPI 等 `StreamingResponse` 结束才退出 `get_db` 导致长占连接），绝不把外层 `db` 或 ORM 对象带入 `event_generator()`；推流中全程零数据库连接；结束或失败后新开独立短事务落库/留账并先退出 `with` 释放连接，再发尾帧。
 - **SSE 统一帧契约**（响应头附带 `Cache-Control: no-cache` 与 `X-Accel-Buffering: no`）：
@@ -277,7 +277,8 @@ erDiagram
 3. `PATCH` 三态（省略 / 显式 `null` / 新值）、跨字段日期校验、字面搜索 `%`/`_`/`\` 与批量 `IN` 防 N+1；
 4. 删书架不伤共享书目与标签、`reading_notes` 与 `llm_call_logs` 通过 `SET NULL` 保留，删笔记同事务联动清理 `documents`/`document_chunks` 杜绝幽灵切片，约束失败事务自动回滚；
 5. Stage 2 全链路自动化回归（`tests/test_llm_services.py` + `tests/test_chat_and_extract.py`）：`Context Budget` 裁剪与防孤儿、永久/瞬时错分类与同步/流式故障桩退避、多轮 `seq` 续聊、多轮 Tool Calling 与越权直传/4 轮硬熔断、SSE 流式帧契约与中途删会话留账、结构化提取错误回传重试，以及每日 `429` 配额守卫；
-6. Stage 3 · RAG v0 全链路自动化回归（`tests/test_rag.py`，24 项用例零联网）：指纹防拼接碰撞与配置联动、滑动窗口切块边界、增量入库/跳过/版本原子切换/删笔记防幽灵、`pgvector` 四道 SQL 闸门与 `min_score`、空库短路、`chunk_map` 白名单去重与防伪造强制降级、校验自纠重试与逐次记账、`429` 入口拦截与 `502` 故障映射。
+6. Stage 3 · RAG v0 全链路自动化回归（`tests/test_rag.py`，24 项用例零联网）：指纹防拼接碰撞与配置联动、滑动窗口切块边界、增量入库/跳过/版本原子切换/删笔记防幽灵、`pgvector` 四道 SQL 闸门与 `min_score`、空库短路、`chunk_map` 白名单去重与防伪造强制降级、校验自纠重试与逐次记账、`429` 入口拦截与 `502` 故障映射；
+7. Stage 3 · Step 4 离线 Eval Harness 基线（`evals/run_rag_eval.py --tag v0-baseline --with-judge`）：隔离测试库外层事务 + `SAVEPOINT` 零残留跑完 12 篇双用户语料与 32 题 7 类场景，落盘 `evals/reports/v0-baseline.json`（总通过率 `31/32 (96.9%)`、`Recall@5 100.0%`、`MRR 100.0%`、`忠实度 95.7%`、安全红线 `0 越权 / 0 注入 PASS`、`P50=2164ms / P95=6035ms`）。
 
 ### Stage 2～3 v0 刻意简化的已知边界（留待后续阶段按需补齐）
 

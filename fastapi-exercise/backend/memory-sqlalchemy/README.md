@@ -1,10 +1,10 @@
 # Memory v2：生产级后端与 AI 演进载体
 
-最近更新：2026-12-10
+最近更新：2026-12-15
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
 
-**当前进度：Stage 1 与 Stage 2 已全部正式验收通关，Stage 3（RAG 知识检索系统）已完成 Step 1～3（RAG v0 最小检索与可信引用问答闭环达成，后端自动化回归 `148 passed`），笔记 01～53 全部定稿。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py`、Stage 2 Step 6c `practice/04_prompt_compare.py`、Step 8d `tests/test_llm_services.py` / `tests/test_chat_and_extract.py` 及 Stage 3 Step 1 `practice/07_text_chunking.py`、Step 3d `tests/test_rag.py` 由学习者授权 AI 补齐，其余全部业务表、接口、服务模块与练习脚本均由学习者独立手写完成。
+**当前进度：Stage 1 与 Stage 2 已全部正式验收通关，Stage 3（RAG 知识检索系统）已完成 Step 1～4（RAG v0 最小检索问答闭环 + 32 题离线 Eval Harness 基线封档，后端自动化回归 `148 passed`），笔记 01～55 全部定稿。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py`、Stage 2 Step 6c `practice/04_prompt_compare.py`、Step 8d `tests/test_llm_services.py` / `tests/test_chat_and_extract.py` 及 Stage 3 Step 1 `practice/07_text_chunking.py`、Step 3d `tests/test_rag.py`、Step 4 `evals/rag_dataset.json` 扩充 / `evals/metrics.py` 汇总整理 / `evals/run_rag_eval.py` 由学习者授权 AI 补齐，其余全部业务表、接口、服务模块、核心评测函数与练习脚本均由学习者独立手写完成。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -62,8 +62,9 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 
 - `app/main.py`：应用、错误适配、CORS、健康检查与路由挂载。
 - `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`、`chat.py`、`rag.py`：认证、标签、书架、读书笔记、聊天/账本与 RAG 检索/问答路由。
-- `app/services/llm.py`：LLM 同步/异步流式调用封装（含永久/瞬时故障分类、`max_retries=0` 显式指数退避加抖动与首帧前流式重试）及 SSE 帧格式化；`app/services/context.py`：显式 Context Budget 估算、倒序历史裁剪与孤儿保护；`app/services/quota.py`：复用账本的按用户每日调用配额守卫；`app/services/tools.py`：3 个强隔离只读查库工具与执行器；`app/services/rag.py`：内容指纹、固定窗口切块、分批向量化（32 条分批 + 数量/维度守卫）、单篇笔记版本化增量入库与 `pgvector` SQL 层强隔离精确检索；`app/prompts.py`：同步/流式聊天系统提示词、带版本号的提取 Prompt 与 RAG 防注入结构化问答 Prompt 构造模块。
+- `app/services/llm.py`：LLM 同步/异步流式调用封装（含永久/瞬时故障分类、`max_retries=0` 显式指数退避加抖动与首帧前流式重试）及 SSE 帧格式化；`app/services/context.py`：显式 Context Budget 估算、倒序历史裁剪与孤儿保护；`app/services/quota.py`：复用账本的按用户每日调用配额守卫（支持 `DAILY_LLM_CALL_LIMIT` 环境变量动态覆盖）；`app/services/tools.py`：3 个强隔离只读查库工具与执行器；`app/services/rag.py`：内容指纹、固定窗口切块、分批向量化（32 条分批 + 数量/维度守卫）、单篇笔记版本化增量入库与 `pgvector` SQL 层强隔离精确检索；`app/prompts.py`：同步/流式聊天系统提示词、带版本号的提取 Prompt 与 RAG 防注入结构化问答 Prompt 构造模块。
 - `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
+- `evals/`：RAG 离线评估套件——静态考卷 `rag_dataset.json`（12 篇双用户语料 + 32 题 7 类场景）、确定性指标与安全门禁引擎 `metrics.py`、LLM-as-a-Judge 忠实度裁判 `judge.py`、隔离测试库一键跑分脚本 `run_rag_eval.py` 与历次成绩单 `reports/`（已封档 `v0-baseline.json`）。
 - `practice/`：Stage 2～3 前置与实验脚本（`config.py`、`01_llm_raw_http.py`～`05_tool_calling_loop.py`、`06_embedding_basics.py`、`07_text_chunking.py`）。
 - `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
 
@@ -124,6 +125,8 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [51：内容指纹、版本原子切换与笔记向量化入库闭环](笔记/51-内容指纹、版本原子切换与笔记向量化入库闭环.md) | SHA-256 指纹防拼接碰撞、版本原子切换、职责分离与 32 条分批守卫、`POST /notes/{note_id}/index`、删笔记防幽灵清理与 6 个真坑 |
 | [52：`pgvector` 精确向量检索与语义搜索接口](笔记/52-pgvector精确向量检索与语义搜索接口.md) | SQL 四道闸门下推、`distance_expr` 公式积木与执行顺序、`min_score` 换算、`POST /rag/search` 与 4 个实战真坑 |
 | [53：可信引用回绑、无依据拒答与 RAG 问答闭环](笔记/53-可信引用回绑、无依据拒答与RAG问答闭环.md) | 0 命中短路拒答、`<context>/<question>` 防注入、服务端 `chunk_map` 白名单去重回绑、双不变量兜底、`POST /rag/ask` 与 5 个真坑 |
+| [54：RAG 离线评估原理、指标引擎与动态配额隔离](笔记/54-RAG离线评估原理、指标引擎与动态配额隔离.md) | Eval vs `pytest`、跨版本 `note_id` 锚点、Recall@K / MRR / P50 / P95、三层判分漏斗、安全扫描边界、`DAILY_LLM_CALL_LIMIT` 动态配额与 `metrics.py` 真坑 |
+| [55：LLM-as-a-Judge 忠实度裁判与 32 题 RAG v0 基线报告](笔记/55-LLM-as-a-Judge忠实度裁判与32题RAG_v0基线报告.md) | Judge 防注入与早退省钱、隔离测试库外层事务 + `SAVEPOINT` 跑分、`v0-baseline.json` 32 题成绩、`Q-13`/`Q-09` 案例与禁止词标尺避坑 |
 
 ## 目录入口
 

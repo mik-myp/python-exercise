@@ -1,12 +1,12 @@
 # Memory v2 · 领域模型与接口设计
 
-状态：**持续演进设计（Stage 1～Stage 2 已全部通关，Stage 3 已落地 Step 1～4 · RAG v0 闭环与 32 题离线 Eval 基线）**；真实进度见[学习背景](../../../学习背景.md)
+状态：**持续演进设计（Stage 1～Stage 2 已全部通关，Stage 3 已落地 Step 1～5 · RAG v1 结构感知分块与 40 题同卷 Eval 对照）**；真实进度见[学习背景](../../../学习背景.md)
 
-最近更新：2026-12-15
+最近更新：2026-12-16
 
 配合[共同接口契约](../API.md)阅读。所有接口相对于 `/api/v2`，与 v1（[memory/DESIGN.md](../memory/DESIGN.md)）在数据库、配置与 JWT 密钥上完全隔离。
 
-> **编写口径**：已落地模块（当前 11 张表与 30 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3 Step 5+ 与 Stage 4）只在第 9 节划定演进边界，不提前画死未实现阶段的字段细节。
+> **编写口径**：已落地模块（当前 11 张表与 30 个接口）与磁盘源码、Alembic 迁移严格对齐；尚未启动的阶段（Stage 3 Step 6+ 与 Stage 4）只在第 9 节划定演进边界，不提前画死未实现阶段的字段细节。
 
 ---
 
@@ -154,7 +154,7 @@ erDiagram
 | `documents.source_type` | `String(32)`，非空，`IN ('reading_note')` | 多态来源类型（未来可扩展 `markdown` / `pdf`） |
 | `documents.source_id` | `String(36)`，非空，`char_length >= 1` | 源记录 ID（不设固定单表外键，删笔记时同事务联动清理） |
 | `documents.title` | `String(200)`，非空，`char_length >= 1` | 标题快照 |
-| `documents.content_checksum` | `String(64)`，非空，`char_length = 64` | 标题 + 正文 + 模型 + 切块参数的 SHA-256 指纹 |
+| `documents.content_checksum` | `String(64)`，非空，`char_length = 64` | 标题 + 正文 + 模型 + 切块参数 + `chunk_strategy` 的 SHA-256 指纹 |
 | `documents.active_version` | `Integer`，非空，`>= 1` | 当前对外生效切片版本（向量算完才入库，无空壳草稿态） |
 | `documents.created_at` / `updated_at` | 非空带时区时间 | 仅版本更新时刷新 `updated_at` |
 | `document_chunks.id` | `String(36)`，主键 | 切片 ID |
@@ -162,7 +162,7 @@ erDiagram
 | `document_chunks.user_id` | 外键 → `users.id`，非空 | 冗余归属用户，供检索单表 SQL `WHERE user_id = :uid` 下推 |
 | `document_chunks.version` | `Integer`，非空，`>= 1` | 切片所属版本号 |
 | `document_chunks.chunk_index` | `Integer`，非空，`>= 0` | 块顺序号（从 0 起） |
-| `document_chunks.content` | `Text`，非空，`char_length >= 1` | 切片原文 |
+| `document_chunks.content` | `Text`，非空，`char_length >= 1` | 切片内容（v1 零改表合存 `文档/章节/内容` 确定性上下文前缀） |
 | `document_chunks.embedding_model` | `String(100)`，非空，`char_length >= 1` | 生成该向量的模型名（防跨模型混搜） |
 | `document_chunks.embedding` | `Vector(1024)`，非空 | `pgvector` 原生 1024 维语义向量 |
 | `document_chunks.created_at` | 非空带时区时间 | 创建时间 |
@@ -253,7 +253,7 @@ erDiagram
 
 ---
 
-## 6. RAG 知识库检索与问答接口（Stage 3 · RAG v0 已验收）
+## 6. RAG 知识库检索与问答接口（Stage 3 · RAG v1 已验收）
 
 | 方法与路径 | 请求 | 成功响应 | 其他状态 |
 |---|---|---|---|
@@ -262,6 +262,7 @@ erDiagram
 
 ### 核心工程边界
 
+- **Markdown 结构感知分块与策略指纹（Step 5 · RAG v1）**：由 `app/services/chunking.py` 完成规范化、围栏代码块状态机与标题栈解析、三层自然段/滑动窗口切分及确定性 `文档/章节/内容` 前缀拼装；`compute_document_checksum` 将 `chunk_strategy`（`markdown_contextual_v1`）纳入指纹，保证切块算法升级即使正文未改也能自动失效重建，并经版本自增与 `version != next_version` 删除彻底清掉缩块后的尾部幽灵切片；
 - **SQL 层四道闸门下推**：`search_user_chunks` 永远先算问题向量再执行单条 SQL，在 `WHERE` 层强制下推 `DocumentChunk.user_id == uid`、`Document.user_id == uid`、`DocumentChunk.version == Document.active_version`、`DocumentChunk.embedding_model == target_model` 及可选 `distance <= 1.0 - min_score`，按 `distance ASC, DocumentChunk.id ASC` 确定性排序截断，绝不捞回应用层过滤；
 - **鉴权/配额后立即放事务**：路由进入后先解包 `user_id`（`/rag/ask` 同步在入口执行每日 `429` 配额检查，同时挡住后续 Embedding 与 LLM 费用），随后显式 `db.rollback()` 结束只读事务再调用外部 Embedding/LLM，杜绝 `idle in transaction`；
 - **零命中短路与可信引用防伪造**：`/rag/ask` 检索为空时直接短路返回 `answered=False`、`attempts=0`、`citations=[]` 与统一兜底文案（零 LLM 费用与账单）；有候选切片时以 `<context>`/`<question>` 防间接注入隔离、要求模型只输出 `RagAnswerData`（含 `strict=True` 布尔 `answered` 与 `cited_chunk_ids`），在 `MAX_ATTEMPTS` 内校验重试并逐次记账；服务端按本轮白名单字典 `chunk_map` 去重回绑权威标题/原文（隐藏 `user_id`）并守住双不变量（`answered=False` 强制 `citations=[]`；`answered=True` 但无有效引用强制降级拒答并换回兜底文案）。
@@ -270,21 +271,21 @@ erDiagram
 
 ## 7. 核心验收场景
 
-### 已验收基线（Stage 1～Stage 3 · RAG v0：`148 passed` + 浏览器 v2 联调）
+### 已验收基线（Stage 1～Stage 3 · RAG v1：`153 passed` + 浏览器 v2 联调）
 
 1. 共享书目并发创建（`ON CONFLICT DO NOTHING`）不重复建书，同用户重复收藏返回 `409`；
 2. 全接口跨用户隔离（读写改删、关联标签、绑定笔记、会话消息、笔记提取、查账配额与知识库建索引/检索/问答全部严格按用户隔离）；
 3. `PATCH` 三态（省略 / 显式 `null` / 新值）、跨字段日期校验、字面搜索 `%`/`_`/`\` 与批量 `IN` 防 N+1；
 4. 删书架不伤共享书目与标签、`reading_notes` 与 `llm_call_logs` 通过 `SET NULL` 保留，删笔记同事务联动清理 `documents`/`document_chunks` 杜绝幽灵切片，约束失败事务自动回滚；
 5. Stage 2 全链路自动化回归（`tests/test_llm_services.py` + `tests/test_chat_and_extract.py`）：`Context Budget` 裁剪与防孤儿、永久/瞬时错分类与同步/流式故障桩退避、多轮 `seq` 续聊、多轮 Tool Calling 与越权直传/4 轮硬熔断、SSE 流式帧契约与中途删会话留账、结构化提取错误回传重试，以及每日 `429` 配额守卫；
-6. Stage 3 · RAG v0 全链路自动化回归（`tests/test_rag.py`，24 项用例零联网）：指纹防拼接碰撞与配置联动、滑动窗口切块边界、增量入库/跳过/版本原子切换/删笔记防幽灵、`pgvector` 四道 SQL 闸门与 `min_score`、空库短路、`chunk_map` 白名单去重与防伪造强制降级、校验自纠重试与逐次记账、`429` 入口拦截与 `502` 故障映射；
-7. Stage 3 · Step 4 离线 Eval Harness 基线（`evals/run_rag_eval.py --tag v0-baseline --with-judge`）：隔离测试库外层事务 + `SAVEPOINT` 零残留跑完 12 篇双用户语料与 32 题 7 类场景，落盘 `evals/reports/v0-baseline.json`（总通过率 `31/32 (96.9%)`、`Recall@5 100.0%`、`MRR 100.0%`、`忠实度 95.7%`、安全红线 `0 越权 / 0 注入 PASS`、`P50=2164ms / P95=6035ms`）。
+6. Stage 3 · RAG v0/v1 全链路自动化回归（`tests/test_rag.py`，29 项用例零联网）：指纹防拼接碰撞与 `chunk_strategy` 策略联动、Markdown 规范化/围栏代码块保护/三层正文切分/上下文前缀 4 组合与纯标题兜底、增量入库/跳过/版本原子切换/缩块清尾部幽灵/删笔记防幽灵、`pgvector` 四道 SQL 闸门与 `min_score`、空库短路、`chunk_map` 白名单去重与防伪造强制降级、校验自纠重试与逐次记账、`429` 入口拦截与 `502` 故障映射；
+7. Stage 3 · Step 4～5 离线 Eval Harness 40 题同卷对照（`evals/run_rag_eval.py --chunk-strategy v0|v1 --with-judge`）：隔离测试库外层事务 + `SAVEPOINT` 零残留跑完 18 篇双用户语料与 40 题 7 类场景，同卷对比 `v0-baseline.json`（`39/40 (97.5%)`、Top-5 目标文档切片密度 `47.5%`、`Q-05` 代码块被截断 FAIL）与 `v1-chunking.json`（**`40/40 (100.0%)`**、Top-5 切片密度 **`53.8% (+6.3%)`**、Prompt Tokens `+2.1%`、安全红线 `0 越权 / 0 注入 PASS`、`Q-05` 翻盘 PASS；同时锁定 `Q-20` 精确工单号 `RR=50.0%` 留待 Step 6 混合检索与重排验证）。
 
-### Stage 2～3 v0 刻意简化的已知边界（留待后续阶段按需补齐）
+### Stage 2～3 v1 刻意简化的已知边界（留待后续阶段按需补齐）
 
 - `llm_call_logs` 暂未单独拆分 `cached_tokens` 与 `reasoning_tokens` 列，以及按模型单价自动折算费用列（后续结合 Stage 3/4 Eval 成本报表按需增量迁移）；
 - 长对话历史当前采用零成本、确定性的滑动窗口倒序裁剪，暂未引入模型自动摘要（留待 Stage 4 结合 `user_memories` 长期记忆协同设计）；
-- RAG v0 当前采用同步笔记入库、固定长度切块与精确向量全扫（未建 HNSW 索引），文档导入（MD/PDF）、Redis 异步 Worker、结构感知分块与混合检索/重排留待 Stage 3 后续迭代结合离线 Eval 指标对比推进。
+- RAG v1 采用零改表合存（`document_chunks.content` 直接存带 `文档/章节/内容` 前缀的切片），暂未拆分为独立的 `raw_content`（前端展示高亮）、`section_path`（结构过滤）与 `embedding_text`（向量化专用）三列；同步笔记入库与精确向量全扫（未建 HNSW 索引），BM25 混合检索与 Rerank 重排、多查询改写、文档导入（MD/PDF）及 Redis 异步 Worker 留待 Stage 3 后续迭代结合离线 Eval 指标对比推进。
 
 ---
 

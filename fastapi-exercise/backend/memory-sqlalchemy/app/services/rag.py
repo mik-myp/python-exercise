@@ -1,6 +1,6 @@
 """RAG 离线入库与在线检索服务：内容指纹、切块、分批向量化、版本化入库与 pgvector 精确检索。"""
 
-import hashlib
+import hashlib  # noqa: I001
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -12,12 +12,16 @@ from sqlalchemy.orm import Session
 
 from app.config import API_KEY, BASE_URL, EMBEDDING_MODEL
 from app.models import Document, DocumentChunk, ReadingNote
+from app.services.chunking import (
+    CHUNK_STRATEGY_V1,
+    DEFAULT_CHUNK_OVERLAP,
+    DEFAULT_CHUNK_SIZE,
+    build_contextual_chunks,
+    split_text as split_text,  # 显式重导出（PEP 484 约定），保持旧代码与单测兼容且防格式化工具误删  # noqa: PLC0414
+)
 
 EMBEDDING_DIM = 1024  # 向量模型的维度
 
-DEFAULT_CHUNK_SIZE = 300  # 默认切块的大小
-
-DEFAULT_CHUNK_OVERLAP = 60  # 默认切块可重叠的大小
 
 EMBEDDING_BATCH_SIZE = 32  # 保护常量，对 /v1/embeddings 单次请求的 input 数组长度有硬上限（常见 32 或 64 条），超过直接返回 400
 
@@ -54,6 +58,7 @@ def compute_document_checksum(
     embedding_model: str,
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     chunk_overlap: int = DEFAULT_CHUNK_OVERLAP,
+    chunk_strategy: str = CHUNK_STRATEGY_V1,  # 切块策略版本标识：升级切块算法时即使正文未改也会自动失效重建
 ) -> str:
     """计算文档内容与切块/向量配置的 SHA-256 指纹（固定 64 位十六进制）。"""
     # 把模型名与切块参数一并算进指纹：即使正文一字未改，换模型或调切块宽也会自动失效并触发重建
@@ -63,52 +68,13 @@ def compute_document_checksum(
         "embedding_model": embedding_model,
         "chunk_size": chunk_size,
         "chunk_overlap": chunk_overlap,
+        "chunk_strategy": chunk_strategy,
     }
 
     # 用 JSON 序列化 + sort_keys=True（类比 JS JSON.stringify），防止 "笔记\n\n第一段"+"第二段" 与 "笔记"+"第一段\n\n第二段" 拼接碰撞
     arg_str = json.dumps(arg_dict, ensure_ascii=False, sort_keys=True)
 
     return hashlib.sha256(arg_str.encode("utf-8")).hexdigest()
-
-
-def split_text(
-    text: str,
-    chunk_size: int = DEFAULT_CHUNK_SIZE,
-    chunk_overlap: int = DEFAULT_CHUNK_OVERLAP,
-) -> list[str]:
-    """按固定长度与重叠窗口切分文本，返回非空文本块列表。"""
-
-    # 检验参数，避免不合法参数
-    # 如果 chunk_overlap >= chunk_size，就会出现 step <= 0，下面的循环会一直卡死
-    if chunk_size <= 0 or chunk_overlap < 0 or chunk_overlap >= chunk_size:
-        raise ValueError(
-            "参数非法：要求 chunk_size > 0 且 0 <= chunk_overlap < chunk_size"
-        )
-
-    # 去掉首尾空白；纯空白文本直接早退返回空列表
-    cleaned = text.strip()
-
-    if not cleaned:
-        return []
-
-    # 窗口每次向右滑动的距离（例如块宽 4、重叠 1 -> 每次前进 3 格）
-    step = chunk_size - chunk_overlap
-    start_index = 0
-    chunks: list[str] = []
-
-    while start_index < len(cleaned):
-        end_index = start_index + chunk_size
-
-        chunk = cleaned[start_index:end_index].strip()
-        if chunk:
-            chunks.append(chunk)
-        # 分块结束后，判断末尾下标是否超过总长度，超过就不再继续循环
-        if end_index >= len(cleaned):
-            break
-
-        start_index += step
-
-    return chunks
 
 
 def embed_texts(
@@ -193,6 +159,7 @@ def index_reading_note(
         embedding_model=target_model,
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
+        chunk_strategy=CHUNK_STRATEGY_V1,
     )
 
     # 查询是否存在记录
@@ -208,7 +175,12 @@ def index_reading_note(
         # 不存在 -> 释放事务 -> 切块 + 调 API 进行向量化 → 短写事务插入 Document 表和 DocumentChunk 表中
         db.rollback()
 
-        chunks = split_text(content, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+        chunks = build_contextual_chunks(
+            title=title,
+            content=content,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+        )
 
         if not chunks:
             raise ValueError("笔记内容为空，无法建立索引")
@@ -287,8 +259,11 @@ def index_reading_note(
             # 2. 如果 existing_doc.checksum != new_checksum → 释放读事务 → 切块 + 调 API 进行向量化 → 版本号 +1，短写事务更新 Document、删 DocumentChunk 中 version != 新版本
             db.rollback()
 
-            chunks = split_text(
-                content, chunk_size=chunk_size, chunk_overlap=chunk_overlap
+            chunks = build_contextual_chunks(
+                title=title,
+                content=content,
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
             )
 
             if not chunks:

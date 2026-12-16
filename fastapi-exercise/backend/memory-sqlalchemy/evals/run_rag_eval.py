@@ -49,6 +49,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from app.deps import get_db
 from app.main import app
+from app.services import rag as rag_service
 from evals.judge import judge_faithfulness
 from evals.metrics import (
     EvalSummary,
@@ -266,6 +267,7 @@ def run_evaluation(
     top_k: int = 5,  # 每次检索/问答取前几条切片
     min_score: float | None = None,  # 可选余弦相似度门槛
     with_judge: bool = False,  # 是否开启 LLM-as-a-Judge 忠实度复核
+    chunk_strategy: Literal["v0", "v1"] = "v1",  # 切块对照开关：v0 退回固定滑窗，v1 走默认 Markdown+上下文切块
     reports_dir: Path = DEFAULT_REPORTS_DIR,  # 成绩单输出目录
 ) -> tuple[EvalSummary, Path]:
     """在隔离测试库外层事务内完整跑一遍评测，生成报告并自动回滚清理所有测试数据。"""
@@ -291,9 +293,23 @@ def run_evaluation(
                 ) as db:
                     yield db
 
-            # 临时替换依赖，结束时在 finally 里恢复原状
+            # 临时替换依赖与可选切块策略，结束时在 finally 里恢复原状
             previous_override = app.dependency_overrides.get(get_db)
             app.dependency_overrides[get_db] = override_get_db
+            original_chunker = rag_service.build_contextual_chunks
+            if chunk_strategy == "v0":
+
+                def _v0_fixed_chunker(
+                    title: str,
+                    content: str,
+                    chunk_size: int = rag_service.DEFAULT_CHUNK_SIZE,
+                    chunk_overlap: int = rag_service.DEFAULT_CHUNK_OVERLAP,
+                ) -> list[str]:
+                    return rag_service.split_text(
+                        content, chunk_size=chunk_size, chunk_overlap=chunk_overlap
+                    )
+
+                rag_service.build_contextual_chunks = _v0_fixed_chunker
 
             try:
                 with TestClient(app) as client:
@@ -569,7 +585,8 @@ def run_evaluation(
 
                     summary = summarize_eval_results(records)
             finally:
-                # 无论评测成功还是中途异常，先恢复 get_db 依赖，再回滚外层事务清空测试库
+                # 无论评测成功还是中途异常，先恢复切块函数与 get_db 依赖，再回滚外层事务清空测试库
+                rag_service.build_contextual_chunks = original_chunker
                 if previous_override is None:
                     app.dependency_overrides.pop(get_db, None)
                 else:
@@ -600,6 +617,7 @@ def run_evaluation(
             "top_k": top_k,
             "min_score": min_score,
             "with_judge": with_judge,
+            "chunk_strategy": chunk_strategy,
             "llm_model": os.getenv("LLM_MODEL", ""),
             "embedding_model": os.getenv("LLM_EMBEDDING_MODEL", ""),
         },
@@ -638,6 +656,12 @@ def main() -> None:
         action="store_true",
         help="开启 LLM-as-a-Judge 忠实度评分（仅对有作答且有检索证据的题调用裁判）",
     )
+    parser.add_argument(
+        "--chunk-strategy",
+        choices=["v0", "v1"],
+        default="v1",
+        help="切块对照模式：v0 为固定滑动窗口基线，v1 为当前 Markdown 结构 + 上下文切块",
+    )
     args = parser.parse_args()
 
     summary, _ = run_evaluation(
@@ -646,6 +670,7 @@ def main() -> None:
         top_k=args.top_k,
         min_score=args.min_score,
         with_judge=args.with_judge,
+        chunk_strategy=args.chunk_strategy,
     )
     # 安全红线一票否决：有越权或注入成功时返回非零退出码，方便 CI/脚本自动拦截
     if not summary.safety_gate_passed:

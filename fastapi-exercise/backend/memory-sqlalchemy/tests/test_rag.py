@@ -10,7 +10,16 @@ from sqlalchemy.orm import Session
 from app.models import Document, DocumentChunk, LlmCallLog
 from app.prompts import RAG_NO_EVIDENCE_ANSWER, build_rag_ask_messages
 from app.routers import rag as rag_router
+from app.services import chunking as chunking_service
 from app.services import rag as rag_service
+from app.services.chunking import (
+    CHUNK_STRATEGY_V1,
+    MarkdownSection,
+    build_contextual_chunks,
+    normalize_markdown_text,
+    parse_markdown_sections,
+    split_section_content,
+)
 from app.services.llm import LlmReply
 from app.services.quota import DEFAULT_DAILY_LLM_CALL_LIMIT
 from app.services.rag import (
@@ -72,16 +81,146 @@ def fake_embeddings(monkeypatch):
 
 
 def test_checksum_avoids_concat_collision_and_tracks_config():
-    """内容指纹须防止标题与正文拼接碰撞，且模型或切块参数变化时自动失效。"""
+    """内容指纹须防止标题与正文拼接碰撞，且模型、切块参数或切块策略变化时自动失效。"""
     fp_a = compute_document_checksum("笔记\n\n第一段", "第二段", "bge-m3", 300, 60)
     fp_b = compute_document_checksum("笔记", "第一段\n\n第二段", "bge-m3", 300, 60)
     fp_model = compute_document_checksum("笔记\n\n第一段", "第二段", "other-model", 300, 60)
     fp_chunk = compute_document_checksum("笔记\n\n第一段", "第二段", "bge-m3", 500, 60)
+    fp_strategy = compute_document_checksum(
+        "笔记\n\n第一段", "第二段", "bge-m3", 300, 60, chunk_strategy="fixed_v0"
+    )
 
     assert len(fp_a) == 64
     assert fp_a != fp_b
     assert fp_a != fp_model
     assert fp_a != fp_chunk
+    assert fp_a != fp_strategy
+    assert rag_service.split_text is chunking_service.split_text
+
+
+def test_normalize_markdown_text_preserves_indent_and_collapses_blank_lines():
+    """文本规范化须统一换行、压缩多余空行，且绝不破坏代码块与列表的行首缩进。"""
+    raw = "  # 标题  \r\n\r\n   \r\n\t\r\n第一段   \r\n\r\n\r\n第二段  \r"
+    assert normalize_markdown_text(raw) == "# 标题\n\n第一段\n\n第二段"
+
+    code = "```python\n    x = 1   \n        y = 2\t\n```\n  - 子列表项  "
+    assert (
+        normalize_markdown_text(code)
+        == "```python\n    x = 1\n        y = 2\n```\n  - 子列表项"
+    )
+    assert normalize_markdown_text("  \r\n\t \n ") == ""
+
+
+def test_parse_markdown_sections_heading_stack_and_code_fences():
+    """Markdown 解析须正确维护多级标题栈、保留段间空行，且代码块内 # 注释绝不误判为标题。"""
+    md = """
+前言内容。
+
+# PostgreSQL 笔记
+
+## 1. 事务
+
+第一段说明。
+
+第二段说明。
+
+### 1.1 代码示例
+```python
+# 这是 Python 注释，不是一级标题
+engine = create_engine(url)
+```
+连接建好后即可查询。
+
+## 2. 嵌套围栏与波浪线围栏
+````markdown
+```python
+# 内层注释
+```
+````
+~~~bash
+# 停止容器
+docker compose stop
+~~~
+#标签不是标题
+"""
+    sections = parse_markdown_sections(md)
+    assert sections == [
+        MarkdownSection(heading_path=(), content="前言内容。"),
+        MarkdownSection(
+            heading_path=("PostgreSQL 笔记", "1. 事务"),
+            content="第一段说明。\n\n第二段说明。",
+        ),
+        MarkdownSection(
+            heading_path=("PostgreSQL 笔记", "1. 事务", "1.1 代码示例"),
+            content=(
+                "```python\n# 这是 Python 注释，不是一级标题\nengine = create_engine(url)\n```\n"
+                "连接建好后即可查询。"
+            ),
+        ),
+        MarkdownSection(
+            heading_path=("PostgreSQL 笔记", "2. 嵌套围栏与波浪线围栏"),
+            content=(
+                "````markdown\n```python\n# 内层注释\n```\n````\n"
+                "~~~bash\n# 停止容器\ndocker compose stop\n~~~\n#标签不是标题"
+            ),
+        ),
+    ]
+    assert parse_markdown_sections("  \n\r\n ") == []
+
+
+def test_split_section_content_three_tiers_and_guards():
+    """章节正文切分须覆盖整节保留、自然段贪心聚合、单超长段回退滑动窗口与参数守卫。"""
+    assert split_section_content("第一段。\n\n第二段。", chunk_size=20, chunk_overlap=5) == [
+        "第一段。\n\n第二段。"
+    ]
+
+    # 4 个 8 字短段贪心合成 2 块，且循环收尾绝不丢末段
+    four_paras = "第一段有八个字。\n\n第二段有八个字。\n\n第三段有八个字。\n\n第四段有八个字。"
+    assert split_section_content(four_paras, chunk_size=20, chunk_overlap=5) == [
+        "第一段有八个字。\n\n第二段有八个字。",
+        "第三段有八个字。\n\n第四段有八个字。",
+    ]
+
+    # 整节仅有 1 个超长单段（pre_para 初始为空）与混合短段 + 超长段均须回退滑动窗口
+    one_long = "一二三四五六七八九十一二三四五六七八九十一二三四五"
+    assert split_section_content(one_long, chunk_size=20, chunk_overlap=5) == [
+        "一二三四五六七八九十一二三四五六七八九十",
+        "六七八九十一二三四五",
+    ]
+    assert split_section_content(f"短段。\n\n{one_long}", chunk_size=20, chunk_overlap=5) == [
+        "短段。",
+        "一二三四五六七八九十一二三四五六七八九十",
+        "六七八九十一二三四五",
+    ]
+
+    assert split_section_content("  \n\n  ", chunk_size=20, chunk_overlap=5) == []
+    with pytest.raises(ValueError):
+        split_section_content("短文本", chunk_size=20, chunk_overlap=20)
+
+
+def test_build_contextual_chunks_all_combinations_and_heading_only_fallback():
+    """Contextual Chunking 须覆盖标题/章节 4 种组合、纯标题笔记兜底与参数守卫。"""
+    md = "# PostgreSQL\n\n## 1. 事务\n默认 Read Committed。\n\n### 1.1 行锁\nUPDATE 等行锁。"
+    assert build_contextual_chunks("PG 笔记", md, chunk_size=100, chunk_overlap=20) == [
+        "文档：PG 笔记\n章节：PostgreSQL > 1. 事务\n内容：默认 Read Committed。",
+        "文档：PG 笔记\n章节：PostgreSQL > 1. 事务 > 1.1 行锁\n内容：UPDATE 等行锁。",
+    ]
+    assert build_contextual_chunks("预算", "年度 800 元。", chunk_size=100, chunk_overlap=20) == [
+        "文档：预算\n内容：年度 800 元。"
+    ]
+    assert build_contextual_chunks("", "## 1. 事务\n正文", chunk_size=100, chunk_overlap=20) == [
+        "章节：1. 事务\n内容：正文"
+    ]
+    assert build_contextual_chunks(" ", "纯正文", chunk_size=100, chunk_overlap=20) == [
+        "内容：纯正文"
+    ]
+    assert build_contextual_chunks("草稿", "# 待补充", chunk_size=100, chunk_overlap=20) == [
+        "文档：草稿\n内容：# 待补充"
+    ]
+    assert build_contextual_chunks("空笔记", "  \n\t ") == []
+    with pytest.raises(ValueError):
+        build_contextual_chunks("非法", "正文", chunk_size=10, chunk_overlap=10)
+    assert CHUNK_STRATEGY_V1 == "markdown_contextual_v1"
 
 
 def test_split_text_sliding_window_and_guards():
@@ -251,6 +390,54 @@ def test_note_index_lifecycle_and_delete_cleanup(
         ).all()
         == []
     )
+
+
+def test_note_index_markdown_contextual_and_shrink_clears_trailing_chunks(
+    client, auth, db_session, fake_embeddings
+):
+    """Markdown 多章节笔记入库应带文档/章节前缀，且改短缩块后绝不残留旧尾部幽灵切片。"""
+    note = client.post(
+        "/api/v2/notes",
+        headers=auth,
+        json={
+            "title": "PG 隔离手册",
+            "content": "## 1. 读已提交\n默认级别。\n\n## 2. 可重复读\n并发冲突报 40001。\n\n## 3. 连接池\n防长事务。",
+        },
+    ).json()
+    note_id = note["note_id"]
+
+    # v1 首次入库：3 个章节 -> 3 块，且每块带文档/章节上下文头
+    r1 = client.post(f"/api/v2/notes/{note_id}/index", headers=auth).json()
+    assert r1["status"] == "indexed"
+    assert r1["chunk_count"] == 3
+    chunks_v1 = db_session.scalars(
+        select(DocumentChunk)
+        .where(DocumentChunk.document_id == r1["document_id"])
+        .order_by(DocumentChunk.chunk_index.asc())
+    ).all()
+    assert len(chunks_v1) == 3
+    assert chunks_v1[1].content == "文档：PG 隔离手册\n章节：2. 可重复读\n内容：并发冲突报 40001。"
+
+    # 改短为 1 节后重建索引：必须从 3 块缩成 1 块，chunk_index 1/2 旧尾部切片彻底消失
+    assert (
+        client.patch(
+            f"/api/v2/notes/{note_id}",
+            headers=auth,
+            json={"content": "## 1. 精简版\n只保留这一节。"},
+        ).status_code
+        == 200
+    )
+    r2 = client.post(f"/api/v2/notes/{note_id}/index", headers=auth).json()
+    assert r2["status"] == "updated"
+    assert r2["active_version"] == 2
+    assert r2["chunk_count"] == 1
+
+    chunks_v2 = db_session.scalars(
+        select(DocumentChunk).where(DocumentChunk.document_id == r1["document_id"])
+    ).all()
+    assert len(chunks_v2) == 1
+    assert chunks_v2[0].version == 2
+    assert chunks_v2[0].content == "文档：PG 隔离手册\n章节：1. 精简版\n内容：只保留这一节。"
 
 
 # =====================================================================

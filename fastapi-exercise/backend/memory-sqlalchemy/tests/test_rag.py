@@ -1,8 +1,10 @@
-"""Stage 3（RAG v0）离线自动化测试：切块指纹、版本化入库、pgvector 强隔离检索与可信引用问答。"""
+"""Stage 3（RAG v0～v2）离线自动化测试：切块指纹、版本化入库、pgvector + 全文混合检索、RRF、Rerank 与可信引用问答。"""
 
 import json
 import math
+from unittest.mock import MagicMock
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from app.prompts import RAG_NO_EVIDENCE_ANSWER, build_rag_ask_messages
 from app.routers import rag as rag_router
 from app.services import chunking as chunking_service
 from app.services import rag as rag_service
+from app.services import rerank as rerank_service
 from app.services.chunking import (
     CHUNK_STRATEGY_V1,
     MarkdownSection,
@@ -20,14 +23,26 @@ from app.services.chunking import (
     parse_markdown_sections,
     split_section_content,
 )
+from app.services.lexical import (
+    MAX_QUERY_TOKENS,
+    build_or_tsquery,
+    build_tsvector_text,
+    tokenize_for_search,
+)
 from app.services.llm import LlmReply
 from app.services.quota import DEFAULT_DAILY_LLM_CALL_LIMIT
 from app.services.rag import (
+    DEFAULT_RRF_K,
     EMBEDDING_DIM,
+    RetrievedChunk,
     compute_document_checksum,
+    rrf_fuse,
     search_user_chunks,
+    search_user_chunks_hybrid,
+    search_user_chunks_lexical,
     split_text,
 )
+from app.services.rerank import rerank_chunks, retrieve_user_chunks
 
 TEST_EMBEDDING_MODEL = "test/fake-bge-m3"
 
@@ -788,3 +803,387 @@ def test_rag_upstream_errors_map_to_502(client, auth, fake_embeddings, monkeypat
     assert len(logs) == 1
     assert logs[0]["status"] == "error"
     assert "RuntimeError" in (logs[0]["error_message"] or "")
+
+
+# =====================================================================
+# 6. RAG v2：中文词法检索、RRF 融合、双路混合检索、Cross-Encoder Rerank 与三档路由
+# =====================================================================
+
+
+def test_lexical_tokenize_tsquery_and_checksum_strategy():
+    """验证中文分词、复合编号前置防截断、停用词清理与词法策略指纹联动。"""
+    tokens = tokenize_for_search(
+        "工单 INC-2026-0814 的故障根因和 innodb_lock_wait_timeout 参数是什么？"
+    )
+    assert tokens[:2] == ["inc20260814", "innodblockwaittimeout"]
+    assert "故障" in tokens and "参数" in tokens
+    assert "的" not in tokens and "什么" not in tokens and "？" not in tokens
+
+    # 入库文本保留词频；查询串保序去重并用 OR 拼接
+    assert build_tsvector_text("延迟 延迟 延迟") == "延迟 延迟 延迟"
+    q = build_or_tsquery("延迟 延迟 工单 INC-2026-0814 故障！")
+    assert q.split(" | ").count("延迟") == 1
+    assert q.split(" | ")[0] == "inc20260814"
+    assert build_or_tsquery("的 是 ？？？") == ""
+
+    # 超长提问触发 32 词保护上限时，位于句尾的精确工单号因前置提取绝不被截断
+    long_q = " ".join(f"word{i}" for i in range(50)) + " INC-2026-0814"
+    long_parts = build_or_tsquery(long_q).split(" | ")
+    assert len(long_parts) == MAX_QUERY_TOKENS
+    assert "inc20260814" in long_parts
+
+    # 词法策略变更触发指纹失效
+    fp_v1 = compute_document_checksum("t", "c", "m", lexical_strategy="jieba_simple_v1")
+    fp_v0 = compute_document_checksum("t", "c", "m", lexical_strategy="none")
+    assert fp_v1 != fp_v0
+
+
+def test_search_user_chunks_lexical_isolation_and_version_gate(
+    client, auth, account, db_session, fake_embeddings
+):
+    """全文倒排检索须守住跨用户隔离与生效版本闸门，并让精确工单号排第一。"""
+    _, auth_bob = account()
+    me_alice = client.get("/api/v2/users/me", headers=auth).json()
+
+    n_ticket = client.post(
+        "/api/v2/notes",
+        headers=auth,
+        json={
+            "title": "故障复盘",
+            "content": "工单 INC-2026-0814 根因是连接池耗尽，修复前延迟 3200ms，修复后 120ms。",
+        },
+    ).json()
+    n_generic = client.post(
+        "/api/v2/notes",
+        headers=auth,
+        json={
+            "title": "延迟排障指南",
+            "content": "线上接口延迟抖动常见原因：慢 SQL、锁等待与超时。",
+        },
+    ).json()
+    n_bob = client.post(
+        "/api/v2/notes",
+        headers=auth_bob,
+        json={
+            "title": "Bob 机密工单",
+            "content": "工单 INC-2026-0814 的机密记录，严禁泄漏给 Alice。",
+        },
+    ).json()
+
+    for note_id, headers in (
+        (n_ticket["note_id"], auth),
+        (n_generic["note_id"], auth),
+        (n_bob["note_id"], auth_bob),
+    ):
+        assert client.post(f"/api/v2/notes/{note_id}/index", headers=headers).status_code == 200
+
+    hits = search_user_chunks_lexical(
+        db_session, me_alice["id"], "工单 INC-2026-0814 的延迟根因", top_k=5
+    )
+    assert len(hits) == 2
+    assert hits[0].source_id == n_ticket["note_id"]
+    assert hits[1].source_id == n_generic["note_id"]
+    assert all(h.source_id != n_bob["note_id"] for h in hits)
+
+    # 更新笔记并重建索引后，旧内容专属词彻底消失、新工单号立刻可搜
+    assert (
+        client.patch(
+            f"/api/v2/notes/{n_ticket['note_id']}",
+            headers=auth,
+            json={"content": "新工单 INC-2026-9999 已改为内存泄露排查。"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(f"/api/v2/notes/{n_ticket['note_id']}/index", headers=auth).json()["status"]
+        == "updated"
+    )
+    assert search_user_chunks_lexical(db_session, me_alice["id"], "0814") == []
+    assert search_user_chunks_lexical(db_session, me_alice["id"], "连接池耗尽") == []
+    new_hits = search_user_chunks_lexical(db_session, me_alice["id"], "INC-2026-9999")
+    assert len(new_hits) == 1 and new_hits[0].source_id == n_ticket["note_id"]
+    assert "INC-2026-0814" not in new_hits[0].content
+
+    # 边界：纯虚词早退与非法 top_k 报错
+    assert search_user_chunks_lexical(db_session, me_alice["id"], "的 是 ？？？") == []
+    with pytest.raises(ValueError):
+        search_user_chunks_lexical(db_session, me_alice["id"], "延迟", top_k=0)
+
+
+def test_rrf_fuse_ranking_tiebreak_and_guards():
+    """验证 RRF 跨路累加反超、原对象不可变、同分确定性破平局、单路去重与参数校验。"""
+
+    def _chunk(cid: str, score: float) -> RetrievedChunk:
+        return RetrievedChunk(
+            chunk_id=cid,
+            document_id=f"doc-{cid}",
+            source_type="reading_note",
+            source_id=f"note-{cid}",
+            title=f"标题-{cid}",
+            chunk_index=0,
+            content=f"内容-{cid}",
+            score=score,
+        )
+
+    c2_vec, c1_vec, c3_vec = _chunk("c2", 0.78), _chunk("c1", 0.74), _chunk("c3", 0.15)
+    c1_lex = _chunk("c1", 0.80)
+
+    fused = rrf_fuse([c2_vec, c1_vec, c3_vec], [c1_lex])
+    assert [c.chunk_id for c in fused] == ["c1", "c2", "c3"]
+    assert math.isclose(
+        fused[0].score, 1 / (DEFAULT_RRF_K + 2) + 1 / (DEFAULT_RRF_K + 1)
+    )
+    assert c1_vec.score == 0.74 and c1_lex.score == 0.80
+
+    # 两路名次互换导致总分相同时，按 chunk_id 升序稳定破平局
+    tie = rrf_fuse([_chunk("b", 0.9), _chunk("a", 0.8)], [_chunk("a", 0.9), _chunk("b", 0.8)])
+    assert [c.chunk_id for c in tie] == ["a", "b"]
+
+    # 单路重复不重加 + top_k 截断 + 空列表
+    dup = rrf_fuse([_chunk("c1", 0.9), _chunk("c1", 0.8), _chunk("c2", 0.7)], top_k=1)
+    assert len(dup) == 1 and math.isclose(dup[0].score, 1 / (DEFAULT_RRF_K + 1))
+    assert rrf_fuse([], []) == []
+
+    with pytest.raises(ValueError):
+        rrf_fuse([], k=0)
+    with pytest.raises(ValueError):
+        rrf_fuse([], top_k=0)
+
+
+def test_search_user_chunks_hybrid_lifts_exact_ticket_and_respects_min_score(
+    client, auth, account, db_session, monkeypatch
+):
+    """复现 Q-20 场景：纯向量被语义近邻抢第 1 时，双路 RRF 将精确工单号拉回第 1 且不被 min_score 误杀。"""
+    _, auth_bob = account()
+    me_alice = client.get("/api/v2/users/me", headers=auth).json()
+
+    def _q20_embed(texts: list[str], *, model: str | None = None) -> list[list[float]]:
+        out = []
+        for t in texts:
+            if t.startswith("工单 INC-2026-0814 的故障根因"):
+                out.append(_make_unit_vector(1.0, 0.0))
+            elif "通用指南" in t:
+                out.append(_make_unit_vector(1.0, 0.0))
+            elif "INC-2026-0814" in t and "机密" not in t:
+                out.append(_make_unit_vector(0.7, 0.7))
+            elif "机密" in t:
+                out.append(_make_unit_vector(1.0, 0.0))
+            else:
+                out.append(_make_unit_vector(0.0, 1.0))
+        return out
+
+    monkeypatch.setattr(rag_service, "EMBEDDING_MODEL", TEST_EMBEDDING_MODEL)
+    monkeypatch.setattr(rag_service, "embed_texts", _q20_embed)
+
+    n_ticket = client.post(
+        "/api/v2/notes",
+        headers=auth,
+        json={"title": "故障复盘", "content": "工单 INC-2026-0814 根因是连接池耗尽。"},
+    ).json()
+    n_guide = client.post(
+        "/api/v2/notes",
+        headers=auth,
+        json={"title": "延迟排障通用指南", "content": "线上接口慢查询与锁等待排查。"},
+    ).json()
+    n_bob = client.post(
+        "/api/v2/notes",
+        headers=auth_bob,
+        json={"title": "别人机密", "content": "工单 INC-2026-0814 机密记录。"},
+    ).json()
+
+    for note_id, headers in (
+        (n_ticket["note_id"], auth),
+        (n_guide["note_id"], auth),
+        (n_bob["note_id"], auth_bob),
+    ):
+        assert client.post(f"/api/v2/notes/{note_id}/index", headers=headers).status_code == 200
+
+    q = "工单 INC-2026-0814 的故障根因是什么？"
+    vec_hits = search_user_chunks(db_session, me_alice["id"], q, top_k=3)
+    hyb_hits = search_user_chunks_hybrid(
+        db_session, me_alice["id"], q, top_k=3, min_score=0.5
+    )
+
+    assert vec_hits[0].source_id == n_guide["note_id"]
+    assert hyb_hits[0].source_id == n_ticket["note_id"]
+    assert all(c.source_id != n_bob["note_id"] for c in hyb_hits)
+    assert len(hyb_hits) == 2
+    assert search_user_chunks_hybrid(db_session, me_alice["id"], "   ") == []
+
+
+def test_rerank_chunks_success_fallback_and_strict_mode(monkeypatch):
+    """验证 Rerank 正常重排回绑、非法 top_k 绝不降级，以及超时/缺配置/空响应的降级与严格抛错分支。"""
+    c1 = RetrievedChunk("c1", "d1", "reading_note", "n1", "通用", 0, "普通延迟指南", 0.03)
+    c2 = RetrievedChunk("c2", "d2", "reading_note", "n2", "工单", 0, "INC-2026-0814", 0.02)
+
+    monkeypatch.setattr(rerank_service, "BASE_URL", "http://mock-gateway/v1")
+    monkeypatch.setattr(rerank_service, "API_KEY", "mock-key")
+    monkeypatch.setattr(rerank_service, "RERANK_MODEL", "mock/bge-reranker")
+
+    # 1. 正常重排：c2(index=1) 分数更高反超 c1，原对象分数不变
+    ok_resp = MagicMock()
+    ok_resp.json.return_value = {
+        "results": [
+            {"index": 1, "document": None, "relevance_score": 0.99},
+            {"index": 0, "document": None, "relevance_score": 0.05},
+        ]
+    }
+    monkeypatch.setattr(rerank_service.httpx, "post", lambda *a, **kw: ok_resp)
+    ranked = rerank_chunks("INC-2026-0814", [c1, c2], top_k=2, fallback_on_error=False)
+    assert [c.chunk_id for c in ranked] == ["c2", "c1"]
+    assert ranked[0].score == pytest.approx(0.99)
+    assert c1.score == 0.03 and c2.score == 0.02
+
+    # 2. 编程参数错 top_k <= 0 绝不被降级吞掉；空输入直接早退
+    with pytest.raises(ValueError):
+        rerank_chunks("延迟", [c1], top_k=0, fallback_on_error=True)
+    assert rerank_chunks("   ", [c1], top_k=1) == []
+    assert rerank_chunks("延迟", [], top_k=1) == []
+
+    # 3. 网络超时：fallback_on_error=True 保留原序；False 裸抛异常
+    def _boom_timeout(*args, **kwargs):
+        raise httpx.ReadTimeout("timeout")
+
+    monkeypatch.setattr(rerank_service.httpx, "post", _boom_timeout)
+    degraded = rerank_chunks("延迟", [c1, c2], top_k=2, fallback_on_error=True)
+    assert [c.chunk_id for c in degraded] == ["c1", "c2"] and degraded[0].score == 0.03
+    with pytest.raises(httpx.ReadTimeout):
+        rerank_chunks("延迟", [c1, c2], top_k=2, fallback_on_error=False)
+
+    # 4. 上游空 results 与漏配模型：均受 fallback_on_error 精确控制
+    empty_resp = MagicMock()
+    empty_resp.json.return_value = {"results": []}
+    monkeypatch.setattr(rerank_service.httpx, "post", lambda *a, **kw: empty_resp)
+    assert [c.chunk_id for c in rerank_chunks("延迟", [c1, c2], top_k=1, fallback_on_error=True)] == ["c1"]
+    with pytest.raises(RuntimeError):
+        rerank_chunks("延迟", [c1, c2], top_k=1, fallback_on_error=False)
+
+    monkeypatch.setattr(rerank_service, "RERANK_MODEL", "")
+    assert [c.chunk_id for c in rerank_chunks("延迟", [c1, c2], top_k=1, fallback_on_error=True)] == ["c1"]
+    with pytest.raises(RuntimeError):
+        rerank_chunks("延迟", [c1, c2], top_k=1, fallback_on_error=False)
+
+
+def test_retrieve_user_chunks_mode_dispatch(monkeypatch):
+    """验证统一入口 retrieve_user_chunks 对三档 mode 的候选宽度与短路调度。"""
+    dummy = [RetrievedChunk("c1", "d1", "reading_note", "n1", "t", 0, "x", 0.5)]
+    calls: dict[str, list[dict]] = {"vec": [], "hyb": [], "rr": []}
+
+    def _vec(db, uid, q, **kw):
+        calls["vec"].append(kw)
+        return dummy
+
+    def _hyb(db, uid, q, **kw):
+        calls["hyb"].append(kw)
+        return dummy
+
+    def _rr(q, chunks, **kw):
+        calls["rr"].append(kw)
+        return dummy
+
+    monkeypatch.setattr(rerank_service, "search_user_chunks", _vec)
+    monkeypatch.setattr(rerank_service, "search_user_chunks_hybrid", _hyb)
+    monkeypatch.setattr(rerank_service, "rerank_chunks", _rr)
+
+    retrieve_user_chunks(None, "u1", "q", top_k=5, mode="vector")
+    assert calls["vec"][-1]["top_k"] == 5 and not calls["hyb"] and not calls["rr"]
+
+    retrieve_user_chunks(None, "u1", "q", top_k=5, mode="hybrid")
+    assert calls["hyb"][-1]["top_k"] == 5 and not calls["rr"]
+
+    retrieve_user_chunks(None, "u1", "q", top_k=10, mode="hybrid_rerank")
+    assert calls["hyb"][-1]["top_k"] == 30 and calls["rr"][-1]["top_k"] == 10
+
+    with pytest.raises(ValueError):
+        retrieve_user_chunks(None, "u1", "q", mode="unknown")
+
+
+def test_rag_http_endpoints_support_hybrid_and_hybrid_rerank_modes(
+    client, auth, fake_embeddings, monkeypatch
+):
+    """验证 /rag/search 与 /rag/ask 支持三档 mode 切换，并拒绝非法 mode 返回 422。"""
+    n1 = client.post(
+        "/api/v2/notes",
+        headers=auth,
+        json={"title": "故障复盘", "content": "工单 INC-2026-0814 连接池耗尽。"},
+    ).json()
+    n2 = client.post(
+        "/api/v2/notes",
+        headers=auth,
+        json={"title": "手冲指南", "content": "手冲咖啡水温建议 92 度。"},
+    ).json()
+    for nid in (n1["note_id"], n2["note_id"]):
+        assert client.post(f"/api/v2/notes/{nid}/index", headers=auth).status_code == 200
+
+    # 1. 非法 mode 触发 422
+    bad = client.post(
+        "/api/v2/rag/search", headers=auth, json={"query": "INC-2026-0814", "mode": "bm25_only"}
+    )
+    assert bad.status_code == 422
+
+    # 2. mode="hybrid" 走双路 RRF（零 Rerank 外部调用）
+    r_hyb = client.post(
+        "/api/v2/rag/search",
+        headers=auth,
+        json={"query": "INC-2026-0814", "top_k": 2, "mode": "hybrid"},
+    )
+    assert r_hyb.status_code == 200
+    assert r_hyb.json()["items"][0]["source_id"] == n1["note_id"]
+
+    # 3. mode="hybrid_rerank" 经过 Rerank 精排并联动 /rag/ask
+    monkeypatch.setattr(rerank_service, "BASE_URL", "http://mock-gateway/v1")
+    monkeypatch.setattr(rerank_service, "API_KEY", "mock-key")
+    monkeypatch.setattr(rerank_service, "RERANK_MODEL", "mock/bge-reranker")
+
+    def _fake_rerank_post(url, *, headers, json, timeout):
+        resp = MagicMock()
+        docs = json["documents"]
+        results = [
+            {"index": i, "document": None, "relevance_score": 0.99 if "INC-2026-0814" in d else 0.01}
+            for i, d in enumerate(docs)
+        ]
+        resp.json.return_value = {"results": results}
+        return resp
+
+    monkeypatch.setattr(rerank_service.httpx, "post", _fake_rerank_post)
+
+    r_rr = client.post(
+        "/api/v2/rag/search",
+        headers=auth,
+        json={"query": "INC-2026-0814", "top_k": 2, "mode": "hybrid_rerank"},
+    )
+    assert r_rr.status_code == 200
+    rr_items = r_rr.json()["items"]
+    assert rr_items[0]["source_id"] == n1["note_id"]
+    assert rr_items[0]["score"] == pytest.approx(0.99)
+
+    monkeypatch.setattr(
+        rag_router,
+        "generate_chat_reply",
+        lambda messages, response_format=None: LlmReply(
+            content=json.dumps(
+                {
+                    "answered": True,
+                    "answer": "工单 INC-2026-0814 的根因是连接池耗尽。",
+                    "cited_chunk_ids": [rr_items[0]["chunk_id"]],
+                },
+                ensure_ascii=False,
+            ),
+            req_model="mock-llm",
+            res_model="mock-llm",
+            finish_reason="stop",
+            prompt_tokens=20,
+            completion_tokens=15,
+            latency_ms=8,
+        ),
+    )
+    r_ask = client.post(
+        "/api/v2/rag/ask",
+        headers=auth,
+        json={"question": "INC-2026-0814 根因是什么", "top_k": 2, "mode": "hybrid_rerank"},
+    )
+    assert r_ask.status_code == 200
+    ask_body = r_ask.json()
+    assert ask_body["answered"] is True
+    assert ask_body["citations"][0]["source_id"] == n1["note_id"]
+    assert ask_body["citations"][0]["score"] == pytest.approx(0.99)

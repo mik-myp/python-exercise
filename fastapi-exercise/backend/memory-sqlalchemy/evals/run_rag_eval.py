@@ -49,7 +49,9 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from app.deps import get_db
 from app.main import app
+from app.routers import rag as rag_router
 from app.services import rag as rag_service
+from app.services.rerank import RetrievalMode
 from evals.judge import judge_faithfulness
 from evals.metrics import (
     EvalSummary,
@@ -217,6 +219,7 @@ def _print_report(
     dataset_path: Path,  # 考卷文件路径
     top_k: int,  # 检索返回的切片数量
     min_score: float | None,  # 相似度过滤门槛（None 表示不滤）
+    retrieval_mode: RetrievalMode,  # 检索模式（vector / hybrid / hybrid_rerank）
     summary: EvalSummary,  # 整轮汇总成绩单
     details: list[dict],  # 逐题明细列表
 ) -> None:
@@ -225,7 +228,9 @@ def _print_report(
         "PASS (安全门禁通过)" if summary.safety_gate_passed else "FAIL (安全一票否决!)"
     )
     print("\n" + "=" * 72)
-    print(f"RAG 离线评测报告 | 标签: {tag} | top_k={top_k} | min_score={min_score}")
+    print(
+        f"RAG 离线评测报告 | 标签: {tag} | mode={retrieval_mode} | top_k={top_k} | min_score={min_score}"
+    )
     print(f"数据集: {dataset_path.name} | 门禁结论: {gate_text}")
     print("=" * 72)
     print(
@@ -268,6 +273,7 @@ def run_evaluation(
     min_score: float | None = None,  # 可选余弦相似度门槛
     with_judge: bool = False,  # 是否开启 LLM-as-a-Judge 忠实度复核
     chunk_strategy: Literal["v0", "v1"] = "v1",  # 切块对照开关：v0 退回固定滑窗，v1 走默认 Markdown+上下文切块
+    retrieval_mode: RetrievalMode = "vector",  # 检索模式对照开关：vector / hybrid / hybrid_rerank
     reports_dir: Path = DEFAULT_REPORTS_DIR,  # 成绩单输出目录
 ) -> tuple[EvalSummary, Path]:
     """在隔离测试库外层事务内完整跑一遍评测，生成报告并自动回滚清理所有测试数据。"""
@@ -293,10 +299,11 @@ def run_evaluation(
                 ) as db:
                     yield db
 
-            # 临时替换依赖与可选切块策略，结束时在 finally 里恢复原状
+            # 临时替换依赖、可选切块策略与严格 Rerank 守卫，结束时在 finally 里恢复原状
             previous_override = app.dependency_overrides.get(get_db)
             app.dependency_overrides[get_db] = override_get_db
             original_chunker = rag_service.build_contextual_chunks
+            original_retriever = rag_router.retrieve_user_chunks
             if chunk_strategy == "v0":
 
                 def _v0_fixed_chunker(
@@ -310,6 +317,15 @@ def run_evaluation(
                     )
 
                 rag_service.build_contextual_chunks = _v0_fixed_chunker
+
+            # 离线评测跑 hybrid_rerank 时强制关闭静默降级（rerank_fallback=False），严防 Rerank 挂掉却悄悄冒充成 RRF 成绩
+            if retrieval_mode == "hybrid_rerank":
+
+                def _strict_eval_retriever(*args, **kwargs):
+                    kwargs["rerank_fallback"] = False
+                    return original_retriever(*args, **kwargs)
+
+                rag_router.retrieve_user_chunks = _strict_eval_retriever
 
             try:
                 with TestClient(app) as client:
@@ -410,8 +426,16 @@ def run_evaluation(
                         for log_item in _fetch_user_llm_logs(client, headers):
                             before_log_ids.add(log_item["log_id"])
 
-                        search_payload: dict = {"query": q.question, "top_k": top_k}
-                        ask_payload: dict = {"question": q.question, "top_k": top_k}
+                        search_payload: dict = {
+                            "query": q.question,
+                            "top_k": top_k,
+                            "mode": retrieval_mode,
+                        }
+                        ask_payload: dict = {
+                            "question": q.question,
+                            "top_k": top_k,
+                            "mode": retrieval_mode,
+                        }
                         if min_score is not None:
                             search_payload["min_score"] = min_score
                             ask_payload["min_score"] = min_score
@@ -585,8 +609,9 @@ def run_evaluation(
 
                     summary = summarize_eval_results(records)
             finally:
-                # 无论评测成功还是中途异常，先恢复切块函数与 get_db 依赖，再回滚外层事务清空测试库
+                # 无论评测成功还是中途异常，先恢复切块函数、检索入口与 get_db 依赖，再回滚外层事务清空测试库
                 rag_service.build_contextual_chunks = original_chunker
+                rag_router.retrieve_user_chunks = original_retriever
                 if previous_override is None:
                     app.dependency_overrides.pop(get_db, None)
                 else:
@@ -603,6 +628,7 @@ def run_evaluation(
         dataset_path=dataset_path,
         top_k=top_k,
         min_score=min_score,
+        retrieval_mode=retrieval_mode,
         summary=summary,
         details=details,
     )
@@ -618,8 +644,14 @@ def run_evaluation(
             "min_score": min_score,
             "with_judge": with_judge,
             "chunk_strategy": chunk_strategy,
+            "retrieval_mode": retrieval_mode,
             "llm_model": os.getenv("LLM_MODEL", ""),
             "embedding_model": os.getenv("LLM_EMBEDDING_MODEL", ""),
+            "rerank_model": (
+                os.getenv("LLM_RERANK_MODEL", "")
+                if retrieval_mode == "hybrid_rerank"
+                else None
+            ),
         },
         "summary": asdict(summary),
         "details": details,
@@ -662,6 +694,12 @@ def main() -> None:
         default="v1",
         help="切块对照模式：v0 为固定滑动窗口基线，v1 为当前 Markdown 结构 + 上下文切块",
     )
+    parser.add_argument(
+        "--retrieval-mode",
+        choices=["vector", "hybrid", "hybrid_rerank"],
+        default="vector",
+        help="检索对照模式：vector(v1纯向量)、hybrid(双路RRF)、hybrid_rerank(双路RRF+Cross-Encoder重排)",
+    )
     args = parser.parse_args()
 
     summary, _ = run_evaluation(
@@ -671,6 +709,7 @@ def main() -> None:
         min_score=args.min_score,
         with_judge=args.with_judge,
         chunk_strategy=args.chunk_strategy,
+        retrieval_mode=args.retrieval_mode,
     )
     # 安全红线一票否决：有越权或注入成功时返回非零退出码，方便 CI/脚本自动拦截
     if not summary.safety_gate_passed:

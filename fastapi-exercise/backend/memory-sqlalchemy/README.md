@@ -1,10 +1,10 @@
 # Memory v2：生产级后端与 AI 演进载体
 
-最近更新：2026-12-16
+最近更新：2026-12-17
 
 本目录是贯穿 [学习路线](../../../学习路线.md) Stage 1～4 的唯一主实战工程。Stage 1 先按 [v2 设计](DESIGN.md) 与 [共同接口契约](../API.md) 完成 FastAPI + PostgreSQL + SQLAlchemy + Alembic + `pytest`，随后增量演进 `reading_notes`、LLM、RAG 与 Agent。
 
-**当前进度：Stage 1 与 Stage 2 已全部正式验收通关，Stage 3（RAG 知识检索系统）已完成 Step 1～5（RAG v1：Markdown 结构感知分块 + Contextual Chunking + 40 题离线 Eval 同卷对照封档，后端自动化回归 `153 passed`），笔记 01～57 全部定稿。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py`、Stage 2 Step 6c `practice/04_prompt_compare.py`、Step 8d `tests/test_llm_services.py` / `tests/test_chat_and_extract.py` 及 Stage 3 Step 1 `practice/07_text_chunking.py`、Step 3d/5 `tests/test_rag.py`、Step 4/5 `evals/rag_dataset.json` 扩充与 40 题升级 / `evals/metrics.py` 汇总整理 / `evals/run_rag_eval.py` 由学习者授权 AI 补齐，其余全部业务表、接口、服务模块（含 `app/services/chunking.py`）、核心评测函数与练习脚本均由学习者独立手写完成。
+**当前进度：Stage 1 与 Stage 2 已全部正式验收通关，Stage 3（RAG 知识检索系统）已完成 Step 1～6（RAG v2：中文全文倒排 + RRF 混合检索 + Cross-Encoder 重排 + 40 题四代同卷对照封档，后端自动化回归 `160 passed`），笔记 01～59 与 [RAG 演进路线图](RAG演进路线图.md) 全部定稿。** Stage 1 的 Step 8 剩余测试/整理联调、Step 9d `tests/test_notes.py`、Stage 2 Step 6c `practice/04_prompt_compare.py`、Step 8d `tests/test_llm_services.py` / `tests/test_chat_and_extract.py` 及 Stage 3 Step 1 `practice/07_text_chunking.py`、Step 3d/5/6 `tests/test_rag.py`、Step 4/5/6 `evals/rag_dataset.json` 扩充与 40 题升级 / `evals/metrics.py` 汇总整理 / `evals/run_rag_eval.py` 与 Step 6 源码注释命名整理/路线图由学习者授权 AI 补齐，其余全部业务表、接口、服务模块（含 `chunking.py` / `lexical.py` / `rag.py` / `rerank.py`）、核心评测函数与练习脚本均由学习者独立手写完成。
 
 ## 环境准备（Docker Compose + uv）
 
@@ -62,9 +62,9 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 
 - `app/main.py`：应用、错误适配、CORS、健康检查与路由挂载。
 - `app/routers/auth.py`、`tags.py`、`entries.py`、`notes.py`、`chat.py`、`rag.py`：认证、标签、书架、读书笔记、聊天/账本与 RAG 检索/问答路由。
-- `app/services/llm.py`：LLM 同步/异步流式调用封装（含永久/瞬时故障分类、`max_retries=0` 显式指数退避加抖动与首帧前流式重试）及 SSE 帧格式化；`app/services/context.py`：显式 Context Budget 估算、倒序历史裁剪与孤儿保护；`app/services/quota.py`：复用账本的按用户每日调用配额守卫（支持 `DAILY_LLM_CALL_LIMIT` 环境变量动态覆盖）；`app/services/tools.py`：3 个强隔离只读查库工具与执行器；`app/services/chunking.py`：Markdown 规范化、围栏代码块状态机与标题栈解析、三层自然段/滑窗切分及确定性上下文前缀（`build_contextual_chunks`）；`app/services/rag.py`：策略版本内容指纹、分批向量化（32 条分批 + 数量/维度守卫）、单篇笔记版本化增量入库与 `pgvector` SQL 层强隔离精确检索；`app/prompts.py`：同步/流式聊天系统提示词、带版本号的提取 Prompt 与 RAG 防注入结构化问答 Prompt 构造模块。
+- `app/services/llm.py`：LLM 同步/异步流式调用封装（含永久/瞬时故障分类、`max_retries=0` 显式指数退避加抖动与首帧前流式重试）及 SSE 帧格式化；`app/services/context.py`：显式 Context Budget 估算、倒序历史裁剪与孤儿保护；`app/services/quota.py`：复用账本的按用户每日调用配额守卫（支持 `DAILY_LLM_CALL_LIMIT` 环境变量动态覆盖）；`app/services/tools.py`：3 个强隔离只读查库工具与执行器；`app/services/chunking.py`：Markdown 规范化、围栏代码块状态机与标题栈解析、三层自然段/滑窗切分及确定性上下文前缀（`build_contextual_chunks`）；`app/services/lexical.py`：复合编号前置压扁、`jieba` 搜索引擎分词、停用词清理与 PostgreSQL `simple` `tsvector`/`tsquery` 构造；`app/services/rag.py`：双策略版本指纹、分批向量化、单篇笔记双轨（向量 + `search_tsv`）版本入库、`pgvector` 精确检索、PG 全文倒排检索、RRF 融合与双路混合检索；`app/services/rerank.py`：Cross-Encoder `/rerank` 精排（含线上/评测故障降级开关）与三档模式统一检索编排；`app/prompts.py`：同步/流式聊天系统提示词、带版本号的提取 Prompt 与 RAG 防注入结构化问答 Prompt 构造模块。
 - `app/config.py`：进程配置与 `.env` 读取；`db.py`：Engine、Session 工厂与 Base。
-- `evals/`：RAG 离线评估套件——静态考卷 `rag_dataset.json`（18 篇双用户语料 + 40 题 7 类场景）、确定性指标与安全门禁引擎 `metrics.py`、LLM-as-a-Judge 忠实度裁判 `judge.py`、隔离测试库一键跑分脚本 `run_rag_eval.py`（支持 `--chunk-strategy v0|v1` 控制变量对照）与历次成绩单 `reports/`（已封档同卷 `v0-baseline.json` 与 `v1-chunking.json`）。
+- `evals/`：RAG 离线评估套件——静态考卷 `rag_dataset.json`（18 篇双用户语料 + 40 题 7 类场景）、确定性指标与安全门禁引擎 `metrics.py`、LLM-as-a-Judge 忠实度裁判 `judge.py`、隔离测试库一键跑分脚本 `run_rag_eval.py`（支持 `--chunk-strategy v0|v1` 与 `--retrieval-mode vector|hybrid|hybrid_rerank` 控制变量对照及严格 Rerank 防降级守卫）与历次成绩单 `reports/`（已封档同卷 `v0-baseline.json`、`v1-chunking.json`、`v2-hybrid.json` 与 `v2-hybrid-rerank.json`）。
 - `practice/`：Stage 2～3 前置与实验脚本（`config.py`、`01_llm_raw_http.py`～`05_tool_calling_loop.py`、`06_embedding_basics.py`、`07_text_chunking.py`）。
 - `tests/conftest.py`：测试库保护、跨请求事务隔离与公共夹具。
 
@@ -129,9 +129,12 @@ uv run --with playwright==1.65.2 python ../../frontend/scripts/verify_v2.py
 | [55：LLM-as-a-Judge 忠实度裁判与 32 题 RAG v0 基线报告](笔记/55-LLM-as-a-Judge忠实度裁判与32题RAG_v0基线报告.md) | Judge 防注入与早退省钱、隔离测试库外层事务 + `SAVEPOINT` 跑分、`v0-baseline.json` 32 题成绩、`Q-13`/`Q-09` 案例与禁止词标尺避坑 |
 | [56：Markdown 结构感知分块与 Contextual Chunking 实现](笔记/56-Markdown结构感知分块与Contextual_Chunking实现.md) | 固定窗口两大硬伤假数据推演、围栏代码块状态机与标题栈、三层正文切分、策略指纹接入、5 个编码真坑与 Prompt Caching/异步 Worker 权衡 |
 | [57：40 题静态考卷升级与 RAG v0 到 v1 同卷量化对照](笔记/57-40题静态考卷升级与RAG_v0到v1同卷量化对照.md) | 天花板效应与 40 题 7 类重设计、`--chunk-strategy` 控制变量对照、`v0→v1` 同卷实测与 `Q-05`/`Q-20` 归因、小语料评估饱和与禁止词假阳性真坑 |
+| [58：中文全文检索、GIN 倒排索引与 RRF 混合融合](笔记/58-中文全文检索、GIN倒排索引与RRF混合融合.md) | 纯向量精确词短板、PG `simple` 中文与负数连字符坑、`search_tsv` 与 B-Tree/GIN 对比、`lexical.py` 复合编号前置、RRF 假数据手算、`min_score` 陷阱与 4 个实战真坑 |
+| [59：Cross-Encoder 重排、三档检索调度与 RAG v2 同卷量化对照](笔记/59-Cross-Encoder重排、三档检索调度与RAG_v2同卷量化对照.md) | Cross-Encoder vs Bi-Encoder 原理、`/rerank` 协议与 `fallback_on_error` 开关、`rerank.py` 三档漏斗编排、40 题四代同卷对照（`Q-20`/`Q-17`/`Q-02`/`Q-13`）与 4 个真坑 |
 
 ## 目录入口
 
+- [RAG 演进路线图（v0 → v1 → v2）](RAG演进路线图.md)
 - [协作约定](AGENTS.md)
 - [v2 接口与模型设计](DESIGN.md) · [共同接口契约](../API.md)
 - [v1 内存版基线](../memory/README.md) · [演示前端](../../frontend/README.md)

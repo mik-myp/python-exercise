@@ -1,8 +1,8 @@
-"""RAG 离线入库与在线检索服务：内容指纹、切块、分批向量化、版本化入库与 pgvector 精确检索。"""
+"""RAG 离线入库与在线检索服务：内容指纹、切块、分批向量化、版本化入库、pgvector 向量检索、PG 全文倒排与 RRF 混合检索。"""
 
 import hashlib  # noqa: I001
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -19,6 +19,11 @@ from app.services.chunking import (
     build_contextual_chunks,
     split_text as split_text,  # 显式重导出（PEP 484 约定），保持旧代码与单测兼容且防格式化工具误删  # noqa: PLC0414
 )
+from app.services.lexical import (
+    LEXICAL_STRATEGY_V1,
+    build_tsvector_text,
+    build_or_tsquery,
+)
 
 EMBEDDING_DIM = 1024  # 向量模型的维度
 
@@ -26,6 +31,10 @@ EMBEDDING_DIM = 1024  # 向量模型的维度
 EMBEDDING_BATCH_SIZE = 32  # 保护常量，对 /v1/embeddings 单次请求的 input 数组长度有硬上限（常见 32 或 64 条），超过直接返回 400
 
 DEFAULT_TOP_K = 5  # 默认检索后返回 top_k 条（兼顾召回覆盖面与下游 LLM 上下文预算）
+
+DEFAULT_RRF_K = 60  # RRF 排名平滑常数，防止单路第 1 名权重过大碾压双路稳健命中
+
+MIN_HYBRID_CANDIDATE_K = 20  # 混合检索单路最小候选池宽度，保证漏斗上宽下窄
 
 
 @dataclass
@@ -59,6 +68,7 @@ def compute_document_checksum(
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     chunk_overlap: int = DEFAULT_CHUNK_OVERLAP,
     chunk_strategy: str = CHUNK_STRATEGY_V1,  # 切块策略版本标识：升级切块算法时即使正文未改也会自动失效重建
+    lexical_strategy: str = LEXICAL_STRATEGY_V1,  # 全文分词索引策略版本：分词规则升级时联动指纹自动重建
 ) -> str:
     """计算文档内容与切块/向量配置的 SHA-256 指纹（固定 64 位十六进制）。"""
     # 把模型名与切块参数一并算进指纹：即使正文一字未改，换模型或调切块宽也会自动失效并触发重建
@@ -69,6 +79,7 @@ def compute_document_checksum(
         "chunk_size": chunk_size,
         "chunk_overlap": chunk_overlap,
         "chunk_strategy": chunk_strategy,
+        "lexical_strategy": lexical_strategy,
     }
 
     # 用 JSON 序列化 + sort_keys=True（类比 JS JSON.stringify），防止 "笔记\n\n第一段"+"第二段" 与 "笔记"+"第一段\n\n第二段" 拼接碰撞
@@ -160,6 +171,7 @@ def index_reading_note(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
         chunk_strategy=CHUNK_STRATEGY_V1,
+        lexical_strategy=LEXICAL_STRATEGY_V1,
     )
 
     # 查询是否存在记录
@@ -211,6 +223,9 @@ def index_reading_note(
                 content=chunks[index],
                 embedding_model=target_model,
                 embedding=vector,
+                search_tsv=func.to_tsvector(
+                    "simple", build_tsvector_text(chunks[index])
+                ),
             )
             for index, vector in enumerate(vectors)
         ]
@@ -294,6 +309,9 @@ def index_reading_note(
                     content=chunks[index],
                     embedding_model=target_model,
                     embedding=vector,
+                    search_tsv=func.to_tsvector(
+                        "simple", build_tsvector_text(chunks[index])
+                    ),
                 )
                 for index, vector in enumerate(vectors)
             ]
@@ -403,3 +421,188 @@ def search_user_chunks(
     db.rollback()
 
     return result
+
+
+def search_user_chunks_lexical(
+    db: Session,
+    user_id: str,
+    query: str,
+    *,
+    top_k: int = DEFAULT_TOP_K,  # 最多返回几条词面最匹配的切片
+) -> list[RetrievedChunk]:
+    """按 PostgreSQL 全文倒排索引（search_tsv + GIN）检索当前用户生效版本的 Top-K 切片。"""
+    # 1. 参数校验：非法 top_k 直接抛错，绝不静默返回 [] 掩盖调用方 Bug
+    if top_k <= 0:
+        raise ValueError("top_k 必须大于 0")
+
+    # 2. 把用户问句转成安全 OR 查询串（例："工单 INC-2026-0814 延迟" -> "inc20260814 | 工单 | inc | 2026 | 0814 | 延迟"）
+    #    如果用户只打了空白或全停用词（如 "的 是 ？？？"），会得到空串 ""，直接早退省掉一次查库
+    or_tsquery_text = build_or_tsquery(query=query)
+    if or_tsquery_text == "":
+        return []
+
+    # 3. 拼装 PostgreSQL 全文检索 SQL 积木（全程在本地数据库执行，零外部模型费用）
+    #    - tsquery_sql：把上面拼好的 OR 字符串交给 PG 解析成 tsquery 对象
+    #    - lexical_rank_sql：调用 PG 内置 ts_rank_cd，按“命中词频 + 覆盖密度”打分（范围 >= 0，越大越相关，与向量距离方向相反）
+    tsquery_sql = func.to_tsquery("simple", or_tsquery_text)
+    lexical_rank_sql = func.ts_rank_cd(DocumentChunk.search_tsv, tsquery_sql)
+
+    # 4. SQL 四道闸门下推（必须先在数据库里过滤干净，再 ORDER BY + LIMIT，绝不捞回 Python 后过滤）：
+    #    - 闸门 1 & 2：Document.user_id 与 DocumentChunk.user_id 双重锁死当前用户，绝不泄漏别人笔记
+    #    - 闸门 3：DocumentChunk.version == Document.active_version，只认当前生效版本，不混出旧版幽灵块
+    #    - 闸门 4：search_tsv @@ tsquery_sql，走 GIN 倒排索引秒级筛选（同时天然跳过 search_tsv 为 NULL 的历史未重建行）
+    stmt = (
+        select(DocumentChunk, Document, lexical_rank_sql)
+        .join(Document, DocumentChunk.document_id == Document.id)
+        .where(
+            Document.user_id == user_id,
+            DocumentChunk.user_id == user_id,
+            DocumentChunk.version == Document.active_version,
+            DocumentChunk.search_tsv.bool_op("@@")(tsquery_sql),
+        )
+        # 按全文相关性降序排；分数完全一样时按 chunk.id 升序稳定破平局
+        .order_by(lexical_rank_sql.desc(), DocumentChunk.id.asc())
+        .limit(top_k)
+    )
+
+    matched_rows = db.execute(stmt).all()
+
+    # 5. 在 db.rollback() 之前把 ORM 字段全部解包进纯 Python dataclass（与数据库连接彻底脱钩）
+    #    踩过的坑：如果在 rollback() 之后再去读 ORM 对象属性（如 document_chunk.id），SQLAlchemy 会悄悄重发 SELECT 重新打开事务
+    lexical_chunks = [
+        RetrievedChunk(
+            chunk_id=document_chunk.id,
+            document_id=document.id,
+            source_type=document.source_type,
+            source_id=document.source_id,
+            title=document.title,
+            chunk_index=document_chunk.chunk_index,
+            content=document_chunk.content,
+            score=float(rank_score),  # ts_rank_cd 分数，范围 >= 0，越大越相关
+        )
+        for document_chunk, document, rank_score in matched_rows
+    ]
+
+    # 6. 主动结束只读事务、把连接归还连接池：防止后续调用外部 Rerank/LLM HTTP 接口时，数据库连接一直挂成 idle in transaction
+    db.rollback()
+
+    return lexical_chunks
+
+
+def rrf_fuse(
+    *ranked_lists: list[RetrievedChunk],  # 多路已排好序的候选榜单（如：向量榜, 全文榜；未来 Multi-Query 也能传 3 路、5 路）
+    k: int = DEFAULT_RRF_K,  # 平滑常数（行业经典 60）：防止某一路的第 1 名分差过大直接碾压两路都稳健命中的切片
+    top_k: int | None = None,  # 融合后最多保留前几条；None 表示全部返回不截断
+) -> list[RetrievedChunk]:
+    """用 RRF（Reciprocal Rank Fusion）合并多路排序榜单，按融合分降序返回去重后的切片列表。"""
+    # 为什么要用 RRF 而不是把向量分和全文分直接相加？
+    #   向量余弦分在 [-1, 1]，全文 ts_rank_cd 分在 [0, +∞)，两路分数尺度和分布完全不兼容，直接相加会被大尺度那一路碾压。
+    #   RRF 干脆扔掉原始分数，只看各路名次：单路得分 = 1 / (k + 名次)，同一切片在多路都上榜就把各路得分累加起来！
+
+    if k <= 0:
+        raise ValueError("k 必须大于 0")
+
+    if top_k is not None and top_k <= 0:
+        raise ValueError("top_k 必须大于 0")
+
+    # 1. 跨路共享的两个字典（定义在两层循环外面，实现“每扫完一路就往同一个总账本里累加”）：
+    #    - rrf_score_by_chunk_id：总得分账本 {chunk_id: 累加后的 RRF 分数}
+    #    - chunk_by_id：元数据底板 {chunk_id: 对应的 RetrievedChunk}，方便最后重新组装返回列表
+    rrf_score_by_chunk_id: dict[str, float] = {}
+    chunk_by_id: dict[str, RetrievedChunk] = {}
+
+    # 2. 逐路遍历每一张榜单（*ranked_lists 类比 JS 剩余参数 ...rankedLists）
+    for ranked_list in ranked_lists:
+        # 每进一条新榜单都新建一个去重集合，防止单路内部意外出现重复 chunk_id 被白白加两次分
+        seen_chunk_ids_in_this_list: set[str] = set()
+
+        # 名次 rank 必须从 1 开始（start=1）：第 1 名 1/(60+1)，第 2 名 1/(60+2)
+        # 踩过的坑：漏写 start=1 会从 0 开始，把第 1 名错算成 1/60
+        for rank, chunk in enumerate(ranked_list, start=1):
+            if chunk.chunk_id in seen_chunk_ids_in_this_list:
+                continue
+            seen_chunk_ids_in_this_list.add(chunk.chunk_id)
+
+            # 假数据手算例子（k=60）：
+            #   - 切片 c1 在向量排 #2、全文排 #1 -> 1/62 + 1/61 = 0.03252
+            #   - 切片 c2 只在向量排 #1、全文没进榜 -> 1/61 = 0.01639
+            #   结果：两路都命中的 c1 稳稳反超只靠单路的 c2！
+            rrf_score_by_chunk_id[chunk.chunk_id] = (
+                rrf_score_by_chunk_id.get(chunk.chunk_id, 0.0) + 1 / (k + rank)
+            )
+            chunk_by_id.setdefault(chunk.chunk_id, chunk)
+
+    # 3. 用 dataclasses.replace 复制出新对象并换上新的 RRF 融合分（绝不原地改入参 chunk.score，保持纯函数无副作用）
+    fused_chunks = [
+        replace(chunk_by_id[chunk_id], score=rrf_score)
+        for chunk_id, rrf_score in rrf_score_by_chunk_id.items()
+    ]
+
+    # 4. 必须按 RRF 融合分降序重新排序！同分时按 chunk_id 升序确定性破平局
+    #    例：切片 a（向量#1+全文#2）和切片 b（向量#2+全文#1）总分完全相等，按 chunk_id 升序确保每次结果顺序一致
+    fused_chunks.sort(key=lambda item: (-item.score, item.chunk_id))
+
+    if top_k is not None:
+        return fused_chunks[:top_k]
+
+    return fused_chunks
+
+
+def search_user_chunks_hybrid(
+    db: Session,
+    user_id: str,
+    query: str,
+    *,
+    top_k: int = DEFAULT_TOP_K,  # 融合完成后最终要返回几条
+    candidate_k: int | None = None,  # 可选：手动指定每路先捞几条；None 时自动按 max(top_k*3, 20) 放大候选池
+    min_score: float | None = None,  # 向量余弦相似度门槛（[-1, 1]），仅用于向量路过滤！
+    model: str | None = None,  # 指定 Embedding 模型，None 时读取 .env 的 LLM_EMBEDDING_MODEL
+    rrf_k: int = DEFAULT_RRF_K,  # RRF 平滑常数，默认 60
+) -> list[RetrievedChunk]:
+    """向量 + 全文双路扩大候选池召回，再用 RRF 融合截断返回 Top-K 切片。"""
+    # 1. 参数守卫
+    if top_k <= 0:
+        raise ValueError("top_k 必须大于 0")
+    if rrf_k <= 0:
+        raise ValueError("rrf_k 必须大于 0")
+    if candidate_k is not None and candidate_k <= 0:
+        raise ValueError("candidate_k 必须大于 0")
+    if min_score is not None and (min_score < -1.0 or min_score > 1.0):
+        raise ValueError("余弦相似度不可能超出 [-1, 1]")
+
+    # 2. 纯空白提问直接早退：省掉 Embedding 外部 API 费用与两次查库
+    cleaned_query = query.strip()
+    if cleaned_query == "":
+        return []
+
+    # 3. 决定每路粗排先捞几条（遵循“漏斗上宽下窄”原则）：
+    #    例：最终要 top_k=5，如果两路都只捞 5 条，那排在向量第 8 名的精确工单切片根本没机会进 RRF 复试；
+    #    因此默认每路至少捞 max(5*3, 20) = 20 条，给后面的 RRF 留足“翻盘池”
+    if candidate_k is None:
+        per_branch_limit = max(top_k * 3, MIN_HYBRID_CANDIDATE_K)
+    else:
+        per_branch_limit = max(candidate_k, top_k)
+
+    # 4. 第 1 路（语义向量路）：擅长“意思相近但用词不同”的召回
+    #    【关键坑点】min_score 是余弦相似度（通常传 0.3~0.6），只能透传给向量路做前置过滤，
+    #    绝不能拿去过滤 RRF 融合后的分数！因为 RRF 就算两路都拿第 1 名，总分最高也只有 1/61 + 1/61 ≈ 0.0328，
+    #    如果拿 min_score=0.3 去滤 RRF 结果，会把所有命中一刀全杀光变成空列表！
+    vector_candidates = search_user_chunks(
+        db,
+        user_id,
+        cleaned_query,
+        top_k=per_branch_limit,
+        min_score=min_score,
+        model=model,
+    )
+
+    # 5. 第 2 路（中文全文倒排路）：擅长精确工单号、错误码、配置参数名（零额外模型费用）
+    lexical_candidates = search_user_chunks_lexical(
+        db,
+        user_id,
+        cleaned_query,
+        top_k=per_branch_limit,
+    )
+
+    # 6. 用 RRF 把两路候选池合并、去重、重排，再截出最终 top_k 条
+    return rrf_fuse(vector_candidates, lexical_candidates, k=rrf_k, top_k=top_k)

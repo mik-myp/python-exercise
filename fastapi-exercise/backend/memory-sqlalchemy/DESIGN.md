@@ -154,7 +154,7 @@ erDiagram
 | `documents.source_type` | `String(32)`，非空，`IN ('reading_note')` | 多态来源类型（未来可扩展 `markdown` / `pdf`） |
 | `documents.source_id` | `String(36)`，非空，`char_length >= 1` | 源记录 ID（不设固定单表外键，删笔记时同事务联动清理） |
 | `documents.title` | `String(200)`，非空，`char_length >= 1` | 标题快照 |
-| `documents.content_checksum` | `String(64)`，非空，`char_length = 64` | 标题 + 正文 + 模型 + 切块参数 + `chunk_strategy` 的 SHA-256 指纹 |
+| `documents.content_checksum` | `String(64)`，非空，`char_length = 64` | 标题 + 正文 + 模型 + 切块参数 + `chunk_strategy` + `lexical_strategy` 的 SHA-256 指纹 |
 | `documents.active_version` | `Integer`，非空，`>= 1` | 当前对外生效切片版本（向量算完才入库，无空壳草稿态） |
 | `documents.created_at` / `updated_at` | 非空带时区时间 | 仅版本更新时刷新 `updated_at` |
 | `document_chunks.id` | `String(36)`，主键 | 切片 ID |
@@ -165,6 +165,7 @@ erDiagram
 | `document_chunks.content` | `Text`，非空，`char_length >= 1` | 切片内容（v1 零改表合存 `文档/章节/内容` 确定性上下文前缀） |
 | `document_chunks.embedding_model` | `String(100)`，非空，`char_length >= 1` | 生成该向量的模型名（防跨模型混搜） |
 | `document_chunks.embedding` | `Vector(1024)`，非空 | `pgvector` 原生 1024 维语义向量 |
+| `document_chunks.search_tsv` | `TSVECTOR`，可空 | `jieba` 复合编号前置分词后的 PostgreSQL `simple` 词袋列，建 `GIN` 倒排索引 `ix_document_chunks_search_tsv`（迁移 `c93b0e6300e1`） |
 | `document_chunks.created_at` | 非空带时区时间 | 创建时间 |
 
 - `documents` 设 `UNIQUE (user_id, source_type, source_id)`；`document_chunks` 设 `UNIQUE (document_id, version, chunk_index)`；
@@ -253,39 +254,39 @@ erDiagram
 
 ---
 
-## 6. RAG 知识库检索与问答接口（Stage 3 · RAG v1 已验收）
+## 6. RAG 知识库检索与问答接口（Stage 3 · RAG v2 已验收）
 
 | 方法与路径 | 请求 | 成功响应 | 其他状态 |
 |---|---|---|---|
-| `POST /rag/search` | `RagSearchRequest`（`query`、`top_k: 1～20`、可选 `min_score: -1～1`） | 200，`RagSearchPublic` | 401、422、502 |
-| `POST /rag/ask` | `RagAskRequest`（`question`、`top_k: 1～10`、可选 `min_score: -1～1`） | 200，`RagAskPublic` | 401、422、429、502 |
+| `POST /rag/search` | `RagSearchRequest`（`query`、`top_k: 1～20`、可选 `min_score: -1～1`、`mode: vector\|hybrid\|hybrid_rerank`，默认 `"vector"`） | 200，`RagSearchPublic` | 401、422、502 |
+| `POST /rag/ask` | `RagAskRequest`（`question`、`top_k: 1～10`、可选 `min_score: -1～1`、`mode: vector\|hybrid\|hybrid_rerank`，默认 `"vector"`） | 200，`RagAskPublic` | 401、422、429、502 |
 
 ### 核心工程边界
 
-- **Markdown 结构感知分块与策略指纹（Step 5 · RAG v1）**：由 `app/services/chunking.py` 完成规范化、围栏代码块状态机与标题栈解析、三层自然段/滑动窗口切分及确定性 `文档/章节/内容` 前缀拼装；`compute_document_checksum` 将 `chunk_strategy`（`markdown_contextual_v1`）纳入指纹，保证切块算法升级即使正文未改也能自动失效重建，并经版本自增与 `version != next_version` 删除彻底清掉缩块后的尾部幽灵切片；
-- **SQL 层四道闸门下推**：`search_user_chunks` 永远先算问题向量再执行单条 SQL，在 `WHERE` 层强制下推 `DocumentChunk.user_id == uid`、`Document.user_id == uid`、`DocumentChunk.version == Document.active_version`、`DocumentChunk.embedding_model == target_model` 及可选 `distance <= 1.0 - min_score`，按 `distance ASC, DocumentChunk.id ASC` 确定性排序截断，绝不捞回应用层过滤；
-- **鉴权/配额后立即放事务**：路由进入后先解包 `user_id`（`/rag/ask` 同步在入口执行每日 `429` 配额检查，同时挡住后续 Embedding 与 LLM 费用），随后显式 `db.rollback()` 结束只读事务再调用外部 Embedding/LLM，杜绝 `idle in transaction`；
-- **零命中短路与可信引用防伪造**：`/rag/ask` 检索为空时直接短路返回 `answered=False`、`attempts=0`、`citations=[]` 与统一兜底文案（零 LLM 费用与账单）；有候选切片时以 `<context>`/`<question>` 防间接注入隔离、要求模型只输出 `RagAnswerData`（含 `strict=True` 布尔 `answered` 与 `cited_chunk_ids`），在 `MAX_ATTEMPTS` 内校验重试并逐次记账；服务端按本轮白名单字典 `chunk_map` 去重回绑权威标题/原文（隐藏 `user_id`）并守住双不变量（`answered=False` 强制 `citations=[]`；`answered=True` 但无有效引用强制降级拒答并换回兜底文案）。
+- **Markdown 结构感知分块与双策略指纹（Step 5～6）**：由 `app/services/chunking.py` 完成规范化、围栏代码块状态机与标题栈解析、三层自然段/滑动窗口切分及确定性 `文档/章节/内容` 前缀拼装；`app/services/lexical.py` 负责复合编号压扁前置（防 32 词截断）+ `jieba` 搜索引擎分词 + 停用词清理；`compute_document_checksum` 同时纳入 `chunk_strategy`（`markdown_contextual_v1`）与 `lexical_strategy`（`jieba_simple_v1`），算法或分词升级时旧笔记自动失效重建并经版本原子切换清除旧块；
+- **SQL 层四道闸门下推（向量路与全文路双路强隔离）**：`search_user_chunks`（向量）与 `search_user_chunks_lexical`（PG `search_tsv @@ tsquery` 走 `GIN` 倒排索引）均在 SQL `WHERE` 层强制下推 `DocumentChunk.user_id == uid`、`Document.user_id == uid` 与 `DocumentChunk.version == Document.active_version`（向量路额外锁死 `embedding_model` 与可选 `distance <= 1.0 - min_score`），确定性排序截断并在解包纯 dataclass 后立即 `db.rollback()` 释放只读事务；
+- **两阶段漏斗、RRF 融合与 Cross-Encoder 精排（Step 6 · RAG v2）**：`search_user_chunks_hybrid` 按上宽下窄原则两路各自放大捞取至少 `max(top_k*3, 20)` 条候选，用无量纲 `rrf_fuse`（`k=60`，`1/(k+rank)` 跨路累加）融合去重，**`min_score` 仅透传给向量路、绝不误杀最高约 `0.0328` 的 RRF 分数**；`app/services/rerank.py` 单向依赖 `rag.py`，`retrieve_user_chunks` 按 `mode` 统一调度，`hybrid_rerank` 先放宽捞出 `max(top_k*3, 15)` 条候选池再经 `rerank_chunks` 直连 `/rerank` 精排，通过 `fallback_on_error` 做到线上默认 `True` 优雅退回 RRF 保可用、离线评测强制 `False` 立刻抛错防造假；
+- **鉴权/配额后立即放事务与可信引用防伪造**：路由进入后先解包 `user_id`（`/rag/ask` 入口执行每日 `429` 配额检查）并 `db.rollback()` 释放读事务；`/rag/ask` 检索为空时短路返回 `answered=False`、`attempts=0`（零 LLM 费用）；有候选切片时以 `<context>`/`<question>` 防间接注入隔离、要求模型只输出 `RagAnswerData`（`strict=True` 布尔 `answered` 与 `cited_chunk_ids`），在 `MAX_ATTEMPTS` 内校验重试并逐次记账；服务端按本轮白名单字典 `chunk_map` 去重回绑权威标题/原文并守住双不变量。
 
 ---
 
 ## 7. 核心验收场景
 
-### 已验收基线（Stage 1～Stage 3 · RAG v1：`153 passed` + 浏览器 v2 联调）
+### 已验收基线（Stage 1～Stage 3 · RAG v2：`160 passed` + 浏览器 v2 联调）
 
 1. 共享书目并发创建（`ON CONFLICT DO NOTHING`）不重复建书，同用户重复收藏返回 `409`；
 2. 全接口跨用户隔离（读写改删、关联标签、绑定笔记、会话消息、笔记提取、查账配额与知识库建索引/检索/问答全部严格按用户隔离）；
 3. `PATCH` 三态（省略 / 显式 `null` / 新值）、跨字段日期校验、字面搜索 `%`/`_`/`\` 与批量 `IN` 防 N+1；
 4. 删书架不伤共享书目与标签、`reading_notes` 与 `llm_call_logs` 通过 `SET NULL` 保留，删笔记同事务联动清理 `documents`/`document_chunks` 杜绝幽灵切片，约束失败事务自动回滚；
 5. Stage 2 全链路自动化回归（`tests/test_llm_services.py` + `tests/test_chat_and_extract.py`）：`Context Budget` 裁剪与防孤儿、永久/瞬时错分类与同步/流式故障桩退避、多轮 `seq` 续聊、多轮 Tool Calling 与越权直传/4 轮硬熔断、SSE 流式帧契约与中途删会话留账、结构化提取错误回传重试，以及每日 `429` 配额守卫；
-6. Stage 3 · RAG v0/v1 全链路自动化回归（`tests/test_rag.py`，29 项用例零联网）：指纹防拼接碰撞与 `chunk_strategy` 策略联动、Markdown 规范化/围栏代码块保护/三层正文切分/上下文前缀 4 组合与纯标题兜底、增量入库/跳过/版本原子切换/缩块清尾部幽灵/删笔记防幽灵、`pgvector` 四道 SQL 闸门与 `min_score`、空库短路、`chunk_map` 白名单去重与防伪造强制降级、校验自纠重试与逐次记账、`429` 入口拦截与 `502` 故障映射；
-7. Stage 3 · Step 4～5 离线 Eval Harness 40 题同卷对照（`evals/run_rag_eval.py --chunk-strategy v0|v1 --with-judge`）：隔离测试库外层事务 + `SAVEPOINT` 零残留跑完 18 篇双用户语料与 40 题 7 类场景，同卷对比 `v0-baseline.json`（`39/40 (97.5%)`、Top-5 目标文档切片密度 `47.5%`、`Q-05` 代码块被截断 FAIL）与 `v1-chunking.json`（**`40/40 (100.0%)`**、Top-5 切片密度 **`53.8% (+6.3%)`**、Prompt Tokens `+2.1%`、安全红线 `0 越权 / 0 注入 PASS`、`Q-05` 翻盘 PASS；同时锁定 `Q-20` 精确工单号 `RR=50.0%` 留待 Step 6 混合检索与重排验证）。
+6. Stage 3 · RAG v0/v1/v2 全链路自动化回归（`tests/test_rag.py`，36 项用例零联网）：覆盖内容指纹防碰撞与双策略联动、Markdown 围栏/标题栈分块与上下文前缀、增量版本切换与删笔记防幽灵、`pgvector` 与 `search_tsv`/`GIN` 双路隔离检索、`lexical.py` 复合编号前置防 32 词截断、RRF 跨路反超/破平局、`min_score` 仅拦向量路、Cross-Encoder `/rerank` 重排回绑与 `fallback_on_error` 降级/严格双分支、三档 `mode` 路由与 `422` 校验、白名单引用回绑与 `429`/`502` 故障边界；
+7. Stage 3 · Step 4～6 离线 Eval Harness 40 题四代同卷对照（`evals/run_rag_eval.py --chunk-strategy v0|v1 --retrieval-mode vector|hybrid|hybrid_rerank --with-judge`）：隔离测试库外层事务 + `SAVEPOINT` 零残留跑完 18 篇语料与 40 题 7 类场景——`v0-baseline.json`（`39/40`、目标块密度 `47.5%`、P50 `1787ms`）→ `v1-chunking.json`（`40/40`、密度 `53.8%`、P50 `1836ms`）→ `v2-hybrid.json`（**`40/40`**、密度 **`55.6%`**、P50 `2150ms`、零额外模型费拉升 `Q-20` 至 `#1`）→ `v2-hybrid-rerank.json`（`38/40`、**`MRR 100.0%`**、密度 **`59.4%`**、安全红线 `0/0 PASS`、P50 `3108ms` / P95 `8249ms`，实证 `Q-17` 纠偏与 `Q-02` 一句三问挤掉边缘块的真实权衡）。
 
-### Stage 2～3 v1 刻意简化的已知边界（留待后续阶段按需补齐）
+### Stage 2～3 v2 刻意简化的已知边界（留待后续阶段按需补齐）
 
 - `llm_call_logs` 暂未单独拆分 `cached_tokens` 与 `reasoning_tokens` 列，以及按模型单价自动折算费用列（后续结合 Stage 3/4 Eval 成本报表按需增量迁移）；
 - 长对话历史当前采用零成本、确定性的滑动窗口倒序裁剪，暂未引入模型自动摘要（留待 Stage 4 结合 `user_memories` 长期记忆协同设计）；
-- RAG v1 采用零改表合存（`document_chunks.content` 直接存带 `文档/章节/内容` 前缀的切片），暂未拆分为独立的 `raw_content`（前端展示高亮）、`section_path`（结构过滤）与 `embedding_text`（向量化专用）三列；同步笔记入库与精确向量全扫（未建 HNSW 索引），BM25 混合检索与 Rerank 重排、多查询改写、文档导入（MD/PDF）及 Redis 异步 Worker 留待 Stage 3 后续迭代结合离线 Eval 指标对比推进。
+- RAG v2 沿用零改表合存（`document_chunks.content` 直接存带 `文档/章节/内容` 前缀的切片），同步笔记入库与精确向量全扫（未建 HNSW 索引），Query Rewrite / Multi-Query 拆问、抽取式上下文压缩、HNSW 多租户过滤实验、文档导入（MD/PDF）及 Redis 异步 Worker 留待 Stage 3 后续迭代结合离线 Eval 指标对比推进。
 
 ---
 

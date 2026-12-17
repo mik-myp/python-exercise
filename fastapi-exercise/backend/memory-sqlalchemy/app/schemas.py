@@ -18,6 +18,8 @@ EntrySort = Literal["created_at_desc", "created_at_asc"]
 
 NoteSort = Literal["created_at_desc", "created_at_asc"]
 
+RetrievalMode = Literal["vector", "hybrid", "hybrid_rerank"]
+
 
 class ForbidBaseModel(BaseModel):
     """禁止未声明额外字段的公共请求基类。"""
@@ -406,6 +408,8 @@ class RagSearchRequest(ForbidBaseModel):
     top_k: Annotated[int, Field(default=5, ge=1, le=20, strict=True)]
     # 不加 strict=True：允许前端传整数 0 或 1 自动转为浮点
     min_score: Annotated[float, Field(ge=-1.0, le=1.0)] | None = None
+    # 检索模式默认保持 "vector" 兼容旧接口契约；支持显式切换 "hybrid"（双路 RRF）或 "hybrid_rerank"（加精排）
+    mode: RetrievalMode = "vector"
 
 
 class RagChunkPublic(BaseModel):
@@ -440,6 +444,8 @@ class RagAskRequest(ForbidBaseModel):
     # 喂给 LLM 上限收紧到 10（纯检索接口是 20），防止一次塞太多切片撑爆上下文与拖慢推理
     top_k: Annotated[int, Field(default=5, ge=1, le=10, strict=True)]
     min_score: Annotated[float, Field(ge=-1.0, le=1.0)] | None = None
+    # 检索模式默认保持 "vector" 兼容旧接口契约；支持显式切换 "hybrid"（双路 RRF）或 "hybrid_rerank"（加精排）
+    mode: RetrievalMode = "vector"
 
 
 CitedChunkId = Annotated[

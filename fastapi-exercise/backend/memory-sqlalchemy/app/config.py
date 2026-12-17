@@ -34,3 +34,6 @@ API_KEY = os.getenv("LLM_API_KEY", "")
 MODEL = os.getenv("LLM_MODEL", "")
 # Embedding 模型名同样延迟校验：真正执行向量入库或检索前再由 app/services/rag.py 检查非空
 EMBEDDING_MODEL = os.getenv("LLM_EMBEDDING_MODEL", "")
+
+# Cross-Encoder Rerank 模型名同样延迟校验：仅在触发 hybrid_rerank 时由 app/services/rerank.py 检查
+RERANK_MODEL = os.getenv("LLM_RERANK_MODEL", "")

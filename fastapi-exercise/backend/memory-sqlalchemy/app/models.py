@@ -2,21 +2,23 @@
 from datetime import date, datetime
 from uuid import uuid4
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
-from pgvector.sqlalchemy import Vector
 
 
 class User(Base):
@@ -337,6 +339,13 @@ class DocumentChunk(Base):
     embedding_model: Mapped[str] = mapped_column(String(100), nullable=False)
     # pgvector 原生 1024 维向量列（对应 bge-m3 维度）
     embedding: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
+    # “切好后的关键词 + 每个词出现的位置清单”，用来做精确词面匹配
+    # 例如：
+    #   1. 切片原文 content： "工单 INC-2026-0814 故障：延迟飙升，排查延迟。"
+    #   2. 经过 build_tsvector_text(content) 切词后变成空格串： "inc20260814 工单 inc 2026 0814 故障 延迟 飙升 排查 延迟"
+    #   3. PostgreSQL 执行 to_tsvector('simple', 上面那串) 后，写进 search_tsv 列的真实内容长这样：
+    #      '0814':5 '2026':4 'inc':3 'inc20260814':1 '工单':2 '延迟':6,9 '排查':8 '故障':5 '飙升':7
+    search_tsv: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -349,5 +358,11 @@ class DocumentChunk(Base):
         CheckConstraint("char_length(content) >= 1", name="content_not_empty"),
         CheckConstraint(
             "char_length(embedding_model) >= 1", name="embedding_model_not_empty"
+        ),
+        # GIN 倒排索引（词 -> [行号列表]）：普通 B-Tree 只适合单值列排大小，TSVECTOR 多词集合必须显式指定 gin
+        Index(
+            "ix_document_chunks_search_tsv",
+            "search_tsv",
+            postgresql_using="gin",
         ),
     )

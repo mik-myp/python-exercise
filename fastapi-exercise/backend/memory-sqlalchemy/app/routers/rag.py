@@ -24,7 +24,7 @@ from app.schemas import (
 )
 from app.services.llm import MAX_ATTEMPTS, generate_chat_reply
 from app.services.quota import DailyQuotaExceededError, check_daily_llm_quota
-from app.services.rag import search_user_chunks
+from app.services.rerank import retrieve_user_chunks
 
 router = APIRouter(prefix="/api/v2", tags=["rag"])
 
@@ -48,12 +48,13 @@ def rag_search(
 
     # ValueError（参数或模型维度不合法）映射 422；APIError/RuntimeError（上游网关故障或 .env 漏配）映射 502，异常先 rollback 清理事务
     try:
-        user_chunks = search_user_chunks(
+        user_chunks = retrieve_user_chunks(
             db=db,
             user_id=user_id,
             query=data.query,
             top_k=data.top_k,
             min_score=data.min_score,
+            mode=data.mode,
         )
     except ValueError as exc:
         db.rollback()
@@ -100,12 +101,13 @@ def rag_ask(
     chunk_map = {}
 
     try:
-        user_chunks = search_user_chunks(
+        user_chunks = retrieve_user_chunks(
             db=db,
             user_id=user_id,
             query=data.question,
             top_k=data.top_k,
             min_score=data.min_score,
+            mode=data.mode,
         )
         for user_chunk in user_chunks:
             chunk_map[user_chunk.chunk_id] = user_chunk
